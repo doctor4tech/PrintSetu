@@ -39,7 +39,7 @@
         <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Shop.apk</a>
         <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
-        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
+        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
       </div>
     </div>
 
@@ -51,7 +51,7 @@
         <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Admin.apk</a>
         <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
-        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
+        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
       </div>
     </div>
 
@@ -73,7 +73,7 @@
         <p class="muted" style="margin:0 0 6px">Combined app supporting Shop Portal, Super Admin, and direct local Wi-Fi Windows Agent counter connection.</p>
         <a class="btn sec" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Counter.apk</a>
         <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
+        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
       </div>
     </div>
 
@@ -105,10 +105,10 @@
         const mb = obj.size_bytes ? " · " + (obj.size_bytes / 1048576).toFixed(1) + " MB" : "";
         document.getElementById(metaId).textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
       };
-      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Persistently signed APK (v1/v2/v3).");
-      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Persistently signed APK (v1/v2/v3).");
+      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Persistently signed APK (v2/v3).");
+      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Persistently signed APK (v2/v3).");
       setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Pre-release (unsigned).");
-      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Persistently signed APK (v1/v2/v3).");
+      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Persistently signed APK (v2/v3).");
       if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
     }).catch(() => {});
   </script>

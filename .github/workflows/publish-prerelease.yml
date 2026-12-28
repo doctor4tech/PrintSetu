@@ -82,7 +82,7 @@ jobs:
             - SHA-256: \`$AND_SHA\`
 
           ### Signing & Upgrading
-          - Android APKs are signed with a **persistent release keystore** using **APK Signature Schemes v1 + v2 + v3** (SHA-256 cert: \`9B:65:26:5A:A1:B7:17:8A:51:68:81:71:73:27:80:FA:C0:0C:FF:4E:18:A3:23:F4:86:2B:B5:87:AF:4B:1D:24\`).
+          - Android APKs are signed with a **persistent release keystore** using **APK Signature Schemes v2 + v3** (SHA-256 cert: \`9B:65:26:5A:A1:B7:17:8A:51:68:81:71:73:27:80:FA:C0:0C:FF:4E:18:A3:23:F4:86:2B:B5:87:AF:4B:1D:24\`).
           - Upgrading from an older pre-alpha.7 debug-signed build requires uninstalling it **once**; all future updates install smoothly in-place inside the app with zero conflicts.
           - **Google Play Protect note:** Because this APK is sideloaded (not yet on Play Store) and includes the in-app updater (\`REQUEST_INSTALL_PACKAGES\`), Play Protect may display *"Harmful app blocked"* — tap **Install anyway** to proceed, or use the **Installable PWA** links above for zero warnings.
           - Unsigned Windows installer (SmartScreen warning expected until code-signing certificate is added).
