@@ -133,6 +133,21 @@
         showPermissionModal(() => plugin.openInstallPermissionSettings?.());
         return res;
       }
+      if (res?.signatureMismatch) {
+        onStatus?.("One-time reinstall needed: installed build uses an older signing key.");
+        showRelaunchModal({
+          title: "One-Time Upgrade Required",
+          message: "Your current app uses an older test signing key, so Android blocks overwriting it directly. Tap 'Download APK' to save the new signed release in your browser, uninstall the old app once, and install the new APK. Every future update will install smoothly inside the app with zero conflicts.",
+          primaryText: "⬇ Download APK",
+          secondaryText: "Close",
+          onRelaunch: () => {
+            document.getElementById("ps-relaunch-modal")?.remove();
+            window.open(url, "_blank", "noopener");
+          },
+          onLater: () => {},
+        });
+        return res;
+      }
       if (res?.started) {
         onProgress?.({ percent: 100 });
         onStatus?.("Installer opened! Confirm install, then relaunch the app.");

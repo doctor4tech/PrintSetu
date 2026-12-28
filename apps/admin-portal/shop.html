@@ -368,11 +368,12 @@
             <div class="feat-desc">Subscription status, upgrades &amp; invoices</div>
           </button>
           <button type="button" class="feat-btn" data-open="updates">
-            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge">In-app</span></div>
+            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge" id="fb-upd-ver">In-app</span></div>
             <div class="feat-name">App Updates</div>
             <div class="feat-desc">Download, verify &amp; relaunch latest version</div>
           </button>
         </div>
+        <div id="shop-home-ver" class="mut" style="text-align:center;margin-top:16px;font-size:12px">PrintSetu Shop</div>
       </div>
 
       <!-- FEATURE BACK BAR (shown when inside an individual feature) -->
@@ -526,11 +527,16 @@
       <section id="tab-updates" class="panel hidden">
         <div class="panel-pad">
           <h3 style="margin:0 0 6px;font-size:17px">App &amp; Installer Updates</h3>
-          <p class="mut" style="margin:0 0 12px;font-size:13px">Download, verify SHA-256 checksum, install inside the app, and relaunch. All shop data stays safe.</p>
+          <p class="mut" style="margin:0 0 12px;font-size:13px">Download, verify SHA-256 checksum, install directly inside this app, and relaunch. All shop data stays safe.</p>
+          <div class="kpis" style="margin:0 0 14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+            <div class="kpi"><div class="kpi-l">Installed Version</div><div class="kpi-v" id="shop-upd-cur-ver" style="font-size:18px">—</div></div>
+            <div class="kpi"><div class="kpi-l">Build / Mode</div><div class="kpi-v" id="shop-upd-cur-code" style="font-size:18px">—</div></div>
+            <div class="kpi"><div class="kpi-l">Latest Available</div><div class="kpi-v" id="shop-upd-lat-ver" style="font-size:18px">—</div></div>
+          </div>
           <div class="sub-card">
             <div class="row" style="gap:8px;flex-wrap:wrap">
               <button type="button" class="btn" id="shop-upd-check">↻ Check for Updates</button>
-              <button type="button" class="btn ok hidden" id="shop-upd-apk">⬇ Install Update APK</button>
+              <button type="button" class="btn ok hidden" id="shop-upd-apk">⬇ Update Inside App</button>
               <a class="btn sec" id="shop-upd-win" href="../downloads.html" target="_blank" rel="noopener">⬇ Windows Installer</a>
             </div>
             <div id="shop-upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:10px"><div id="shop-upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .18s ease"></div></div>
@@ -1372,6 +1378,13 @@
       if (key === "tools" && !$("shop-tools-frame").dataset.tool) openShopTool("doc");
       if (key === "qr") renderPoster();
       if (key === "billing") loadBilling();
+      if (key === "updates") {
+        renderShopVersionUi();
+        if (!shopUpdAutoChecked) {
+          shopUpdAutoChecked = true;
+          $("shop-upd-check").click();
+        }
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function showShopHome() {
@@ -1394,6 +1407,47 @@
       };
     });
     let latestShopApk = null;
+    let shopInstalledVer = "web";
+    let shopInstalledCode = 0;
+    let shopUpdAutoChecked = false;
+    function renderShopVersionUi() {
+      const label = shopInstalledVer === "web" ? "Web / PWA" : `v${shopInstalledVer}`;
+      const badge = $("fb-upd-ver");
+      const foot = $("shop-home-ver");
+      const curVer = $("shop-upd-cur-ver");
+      const curCode = $("shop-upd-cur-code");
+      if (badge) badge.textContent = label;
+      if (foot) foot.textContent = shopInstalledVer === "web"
+        ? "PrintSetu Shop · Web / PWA"
+        : `PrintSetu Shop · Installed v${shopInstalledVer}${shopInstalledCode ? ` (build ${shopInstalledCode})` : ""}`;
+      if (curVer) curVer.textContent = label;
+      if (curCode) curCode.textContent = shopInstalledVer === "web"
+        ? "Browser"
+        : (shopInstalledCode ? `Build #${shopInstalledCode}` : "Android APK");
+    }
+    async function loadShopInstalledVersion() {
+      try {
+        const info = await window.PrintSetuUpdaterClient?.getInstalledVersion?.();
+        if (info?.versionName) {
+          shopInstalledVer = String(info.versionName);
+          shopInstalledCode = Number(info.versionCode || 0);
+          renderShopVersionUi();
+          return;
+        }
+      } catch {}
+      if (isAndroidApp) {
+        try {
+          const r = await fetch("../app-version.json");
+          const m = r.ok ? await r.json() : null;
+          if (m?.version) {
+            shopInstalledVer = String(m.version);
+            shopInstalledCode = Number(m.version_code || 0);
+          }
+        } catch {}
+      }
+      renderShopVersionUi();
+    }
+    loadShopInstalledVersion();
     $("shop-upd-apk").onclick = async () => {
       if (!latestShopApk?.url) return window.open("https://doctor4tech.github.io/PrintSetu/downloads.html", "_blank", "noopener");
       const dl = $("shop-upd-apk");
@@ -1425,6 +1479,7 @@
       const btn = $("shop-upd-check");
       const msg = $("shop-upd-msg");
       const dl = $("shop-upd-apk");
+      const latEl = $("shop-upd-lat-ver");
       btn.disabled = true; btn.textContent = "Checking…";
       msg.className = "msg"; msg.textContent = "Checking for the latest Windows Installer & Android APK…";
       try {
@@ -1434,12 +1489,27 @@
         const m = await r.json();
         latestShopApk = (appKind === "shop" && m.shop?.url) ? m.shop : (m.shop || m.android);
         if (m.windows?.url) $("shop-upd-win").href = m.windows.url;
+        if (latEl) latEl.textContent = latestShopApk?.version ? `v${latestShopApk.version}` : (m.release_tag || "—");
         if (latestShopApk?.url) dl.classList.remove("hidden");
         const winMb = m.windows?.size_bytes ? ` (${(m.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const apkMb = latestShopApk?.size_bytes ? ` (${(latestShopApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const apkLabel = latestShopApk === m.shop ? "Shop APK" : "Android APK";
-        msg.className = "msg ok";
-        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(latestShopApk?.version || "—")}</b>${apkMb}. Tap <b>Install Update APK</b> to update inside this app. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
+        const cmp = window.PrintSetuUpdaterClient?.cmpVer;
+        const newer = shopInstalledVer !== "web" && Boolean(latestShopApk?.version && cmp && cmp(latestShopApk.version, shopInstalledVer) > 0);
+        const notesLink = m.release_url ? ` <a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="font-weight:700">Release notes ↗</a>` : "";
+        if (newer) {
+          dl.textContent = `⬇ Update to v${latestShopApk.version}`;
+          msg.className = "msg warn";
+          msg.innerHTML = `Update available: <b>${apkLabel} v${esc(latestShopApk.version)}</b>${apkMb} (installed <b>v${esc(shopInstalledVer)}</b>). Tap <b>Update to v${esc(latestShopApk.version)}</b> to download &amp; install inside this app. Windows: <b>v${esc(m.windows?.version || "—")}</b>${winMb}.${notesLink}`;
+        } else if (shopInstalledVer !== "web" && latestShopApk?.version) {
+          dl.textContent = `↻ Reinstall v${latestShopApk.version}`;
+          msg.className = "msg ok";
+          msg.innerHTML = `✓ You are up to date on <b>v${esc(shopInstalledVer)}</b>. Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb}.${notesLink}`;
+        } else {
+          dl.textContent = `⬇ Download ${apkLabel}`;
+          msg.className = "msg ok";
+          msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(latestShopApk?.version || "—")}</b>${apkMb}.${notesLink}`;
+        }
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Could not check updates: " + (err.message || "Network error") + ". Use the download buttons above.";

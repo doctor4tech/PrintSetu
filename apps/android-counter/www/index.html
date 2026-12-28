@@ -246,13 +246,25 @@
       return 0;
     }
 
-    fetch("./app-version.json").then((r) => r.ok ? r.json() : null).then((m) => {
-      if (m && m.version) {
-        installedVersion = String(m.version);
-        installedCode = Number(m.version_code || 0);
-        updCurEl.textContent = "Installed: v" + installedVersion + (installedCode ? " (build " + installedCode + ")" : "");
-      }
-    }).catch(() => {});
+    async function loadInstalledVersion() {
+      try {
+        const info = await window.PrintSetuUpdaterClient?.getInstalledVersion?.();
+        if (info?.versionName) {
+          installedVersion = String(info.versionName);
+          installedCode = Number(info.versionCode || 0);
+          updCurEl.textContent = "Installed: v" + installedVersion + (installedCode ? " (build " + installedCode + ")" : "");
+          return;
+        }
+      } catch {}
+      fetch("./app-version.json").then((r) => r.ok ? r.json() : null).then((m) => {
+        if (m && m.version) {
+          installedVersion = String(m.version);
+          installedCode = Number(m.version_code || 0);
+          updCurEl.textContent = "Installed: v" + installedVersion + (installedCode ? " (build " + installedCode + ")" : "");
+        }
+      }).catch(() => {});
+    }
+    loadInstalledVersion();
 
     const updProgWrap = document.getElementById("upd-prog-wrap");
     const updProgBar = document.getElementById("upd-prog-bar");

@@ -129,16 +129,32 @@ test("Native Android updater plugin, FileProvider, Relaunch modal, and CI hooks 
   assert.match(java, /restartApp/);
   assert.match(java, /SHA-256/);
   assert.match(java, /FileProvider\.getUriForFile/);
+  assert.match(java, /signatureMismatch/);
+  assert.match(java, /getPackageArchiveInfo/);
   assert.match(xml, /cache-path/);
   assert.match(patcher, /REQUEST_INSTALL_PACKAGES/);
   assert.match(patcher, /registerPlugin\(PrintSetuUpdaterPlugin\.class\)/);
   assert.match(js, /PrintSetuUpdaterClient/);
   assert.match(js, /Relaunch App/);
+  assert.match(js, /signatureMismatch/);
   for (const h of [shop, sa, counter, localPortal]) {
     assert.match(h, /app-updater\.js/);
   }
+  assert.match(shop, /shop-upd-cur-ver/);
+  assert.match(shop, /fb-upd-ver/);
+  assert.match(shop, /getInstalledVersion/);
+  assert.match(sa, /fb-sa-upd-ver/);
+  assert.match(sa, /getInstalledVersion/);
+  assert.match(counter, /getInstalledVersion/);
   assert.match(localPortal, /\/api\/updates\/download/);
   assert.match(localPortal, /\/api\/updates\/apply/);
   assert.match(roleWf, /patch-android-updater\.py/);
+  assert.match(roleWf, /configure-signing\.py/);
+  assert.match(roleWf, /assembleRelease/);
+  assert.match(roleWf, /ANDROID_KEYSTORE_BASE64/);
   assert.match(counterWf, /patch-android-updater\.py/);
+  assert.match(counterWf, /configure-signing\.py/);
+  assert.match(counterWf, /assembleRelease/);
+  assert.match(counterWf, /ANDROID_KEYSTORE_BASE64/);
+  assert.equal(existsSync("apps/android-shared/configure-signing.py"), true);
 });

@@ -24,7 +24,8 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   assert.match(helpers, /capacitor:\/\/localhost/);
   assert.match(wf, /www\/admin\/cloud-config\.js/);
   assert.match(wf, /www\/customer/);
-  assert.match(wf, /assembleDebug/);
+  assert.match(wf, /assembleRelease/);
+  assert.match(wf, /EXPECTED_CERT_SHA256/);
   assert.match(wf, /apksigner/);
   assert.match(wf, /aapt.*dump badging/);
   assert.match(wf, /PrintSetu-Counter\.apk\.sha256/);

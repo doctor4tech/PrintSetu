@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -26,11 +28,40 @@ public class PrintSetuUpdaterPlugin extends Plugin {
     private static final String PREFS = "printsetu_updater";
     private static final String KEY_PENDING_VER = "pending_relaunch_version";
 
+    private static String getCertSha256(PackageInfo pi) {
+        try {
+            if (pi == null) return "";
+            Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pi.signingInfo != null) {
+                sigs = pi.signingInfo.hasMultipleSigners()
+                    ? pi.signingInfo.getApkContentsSigners()
+                    : pi.signingInfo.getSigningCertificateHistory();
+            } else {
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return "";
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(sigs[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int signingFlags() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? PackageManager.GET_SIGNING_CERTIFICATES
+            : PackageManager.GET_SIGNATURES;
+    }
+
     @PluginMethod
     public void getInstalledVersion(PluginCall call) {
         try {
             Context ctx = getContext();
-            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), signingFlags());
             SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String pending = sp.getString(KEY_PENDING_VER, "");
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? pi.getLongVersionCode() : pi.versionCode;
@@ -38,6 +69,7 @@ public class PrintSetuUpdaterPlugin extends Plugin {
             ret.put("versionName", pi.versionName != null ? pi.versionName : "0.1.0");
             ret.put("versionCode", code);
             ret.put("packageName", ctx.getPackageName());
+            ret.put("certSha256", getCertSha256(pi));
             ret.put("pendingRelaunchVersion", pending != null ? pending : "");
             call.resolve(ret);
         } catch (Exception e) {
@@ -178,6 +210,23 @@ public class PrintSetuUpdaterPlugin extends Plugin {
                 if (outFile.length() < 100000) {
                     outFile.delete();
                     throw new IllegalStateException("Downloaded APK is incomplete.");
+                }
+
+                // Compare signing certificate before launching Android package installer so users never hit a raw conflict dialog
+                PackageManager pm = ctx.getPackageManager();
+                String installedCert = getCertSha256(pm.getPackageInfo(ctx.getPackageName(), signingFlags()));
+                PackageInfo archivePi = pm.getPackageArchiveInfo(outFile.getAbsolutePath(), signingFlags());
+                String updateCert = getCertSha256(archivePi);
+                if (!installedCert.isEmpty() && !updateCert.isEmpty() && !installedCert.equalsIgnoreCase(updateCert)) {
+                    outFile.delete();
+                    JSObject ret = new JSObject();
+                    ret.put("started", false);
+                    ret.put("signatureMismatch", true);
+                    ret.put("installedCertSha256", installedCert);
+                    ret.put("updateCertSha256", updateCert);
+                    ret.put("message", "Installed app uses a different signing key. Download the APK in browser, uninstall the old build once, and install the new signed APK.");
+                    call.resolve(ret);
+                    return;
                 }
 
                 // Mark pending relaunch prompt when user returns after system install dialog

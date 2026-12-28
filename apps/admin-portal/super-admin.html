@@ -266,11 +266,12 @@
             <div class="feat-desc">Review upgrade requests &amp; mark paid</div>
           </button>
           <button type="button" class="feat-btn" data-open="updates">
-            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge">In-app</span></div>
+            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge" id="fb-sa-upd-ver">In-app</span></div>
             <div class="feat-name">App Updates</div>
             <div class="feat-desc">Check, install &amp; relaunch Admin APK</div>
           </button>
         </div>
+        <div id="sa-home-ver" class="mut" style="text-align:center;margin-top:16px;font-size:12px">PrintSetu Admin</div>
       </div>
 
       <!-- FEATURE BACK BAR -->
@@ -845,11 +846,43 @@
       b.onclick = () => openSaFeature(b.dataset.open);
     });
     let saInstalledVer = "web";
-    if (isAndroidApp) {
-      fetch("../app-version.json").then((r) => r.ok ? r.json() : null).then((m) => {
-        if (m?.version) saInstalledVer = String(m.version);
-      }).catch(() => {});
+    let saInstalledCode = 0;
+    function renderSaVersionUi() {
+      const label = saInstalledVer === "web" ? "Web / PWA" : `v${saInstalledVer}`;
+      const badge = $("fb-sa-upd-ver");
+      const foot = $("sa-home-ver");
+      const cur = $("sa-upd-cur");
+      if (badge) badge.textContent = label;
+      if (foot) foot.textContent = saInstalledVer === "web"
+        ? "PrintSetu Admin · Web / PWA"
+        : `PrintSetu Admin · Installed v${saInstalledVer}${saInstalledCode ? ` (build ${saInstalledCode})` : ""}`;
+      if (cur) cur.innerHTML = saInstalledVer === "web"
+        ? "Installed: <b>Web / PWA</b> (always latest)"
+        : `Installed: <b>v${esc(saInstalledVer)}</b>${saInstalledCode ? ` (build ${saInstalledCode})` : ""}`;
     }
+    async function loadSaInstalledVersion() {
+      try {
+        const info = await window.PrintSetuUpdaterClient?.getInstalledVersion?.();
+        if (info?.versionName) {
+          saInstalledVer = String(info.versionName);
+          saInstalledCode = Number(info.versionCode || 0);
+          renderSaVersionUi();
+          return;
+        }
+      } catch {}
+      if (isAndroidApp) {
+        try {
+          const r = await fetch("../app-version.json");
+          const m = r.ok ? await r.json() : null;
+          if (m?.version) {
+            saInstalledVer = String(m.version);
+            saInstalledCode = Number(m.version_code || 0);
+          }
+        } catch {}
+      }
+      renderSaVersionUi();
+    }
+    loadSaInstalledVersion();
     const cmpVer = (a, b) => {
       const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
       const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
@@ -859,8 +892,9 @@
       return 0;
     };
     $("sa-upd-btn").onclick = () => {
-      $("sa-upd-cur").textContent = saInstalledVer === "web" ? "Running live web / PWA version" : `Installed: v${saInstalledVer}`;
+      renderSaVersionUi();
       $("sa-upd-modal").classList.remove("hidden");
+      $("sa-upd-check").click();
     };
     $("sa-upd-close").onclick = () => $("sa-upd-modal").classList.add("hidden");
     let latestAdminApk = null;
@@ -900,13 +934,24 @@
         if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
         const m = await r.json();
         latestAdminApk = m.admin || m.android || null;
-        if (latestAdminApk?.url) { dl.classList.remove("hidden"); }
+        if (latestAdminApk?.url) {
+          dl.classList.remove("hidden");
+        }
         const mb = latestAdminApk?.size_bytes ? ` (${(latestAdminApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const newer = saInstalledVer !== "web" && Boolean(latestAdminApk?.version && cmpVer(latestAdminApk.version, saInstalledVer) > 0);
-        msg.className = "msg ok";
-        msg.textContent = newer
-          ? `Update available! Admin APK v${latestAdminApk.version}${mb} (${m.release_tag || ""}). Tap Install Admin APK to update inside the app.`
-          : `Latest release: ${m.release_tag || "latest"} · Admin APK v${latestAdminApk?.version || "—"}${mb}.`;
+        if (newer) {
+          dl.textContent = `⬇ Update to v${latestAdminApk.version}`;
+          msg.className = "msg warn";
+          msg.innerHTML = `Update available: <b>v${esc(latestAdminApk.version)}</b>${mb} (installed <b>v${esc(saInstalledVer)}</b>). Tap <b>Update to v${esc(latestAdminApk.version)}</b> to install inside this app.`;
+        } else if (saInstalledVer !== "web" && latestAdminApk?.version) {
+          dl.textContent = `↻ Reinstall v${latestAdminApk.version}`;
+          msg.className = "msg ok";
+          msg.innerHTML = `✓ You are up to date on <b>v${esc(saInstalledVer)}</b>. Latest release: <b>${esc(m.release_tag || "latest")}</b>${mb}.`;
+        } else {
+          dl.textContent = `⬇ Install Admin APK`;
+          msg.className = "msg ok";
+          msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Admin APK <b>v${esc(latestAdminApk?.version || "—")}</b>${mb}.`;
+        }
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Update check failed: " + (err.message || "Network error");
