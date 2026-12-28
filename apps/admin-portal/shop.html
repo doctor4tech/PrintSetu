@@ -2,81 +2,199 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
   <title>PrintSetu · Shop Owner Cloud Portal &amp; QR Poster</title>
+  <meta name="description" content="Manage QR-se-Print orders, printable A4 QR standee posters, Windows PC agent pairing, print rates, and subscriptions.">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="./assets/vendor/qrcode.min.js"></script>
   <script src="./cloud-config.js"></script>
   <style>
-    :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--mut:#64748b;--brand:#087ab7;--bd:#dbe6f2;--ok:#15803d;--ok-bg:#dcfce7;--warn:#92400e;--warn-bg:#fef3c7;--err:#b91c1c;--err-bg:#fee2e2}
+    :root{
+      --bg:#f4f7fb;--surface:#ffffff;--surface-2:#f8fafc;--nav:#0c1726;
+      --ink:#0f172a;--ink-2:#334155;--mut:#64748b;--line:#e2e8f0;--line-2:#cbd5e1;
+      --brand:#087ab7;--brand-d:#065f90;--brand-s:#e8f4fb;
+      --ok:#15803d;--ok-bg:#dcfce7;--ok-line:#bbf7d0;
+      --warn:#a16207;--warn-bg:#fef9c3;--warn-line:#fde68a;
+      --err:#b91c1c;--err-bg:#fee2e2;--err-line:#fecaca;
+      --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+      --shadow:0 6px 20px rgba(15,23,42,.07);
+      --r:14px;
+    }
     *{box-sizing:border-box}
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
     .hidden{display:none!important}
-    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f172a,#087ab7)}
-    .auth-card{background:#fff;width:100%;max-width:460px;border-radius:16px;padding:26px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
-    .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-    .auth-tabs button{padding:9px;border:1px solid var(--bd);background:#f8fafc;border-radius:9px;font-weight:700;cursor:pointer;color:var(--mut)}
-    .auth-tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
-    header{background:var(--side);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-    .hdr-brand{display:flex;align-items:center;gap:10px}
-    .hdr-brand img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px}
-    main{max-width:1160px;margin:16px auto;padding:0 14px 48px}
-    .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-    .tabs button{border:1px solid var(--bd);background:#fff;color:var(--ink);padding:9px 14px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
-    .tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
-    .kpi{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:13px}
-    .kpi .v{font-size:21px;font-weight:800;margin-top:3px;color:var(--brand)}
-    .card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:14px;overflow-x:auto}
-    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-    @media(max-width:820px){.grid2{grid-template-columns:1fr}}
-    label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px;color:var(--mut)}
-    input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:9px;font:inherit;background:#fff}
-    .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13.5px;color:var(--ink);cursor:pointer}
-    .chk input{width:auto}
-    .btn{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-    .btn.sec{background:#e2e8f0;color:var(--ink)}
+    .num{font-variant-numeric:tabular-nums}
+
+    /* ── Auth & Onboarding ── */
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 18% 20%,#11486b 0%,#0c1726 55%,#07101b 100%)}
+    .auth-card{background:var(--surface);width:100%;max-width:450px;border-radius:20px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08)}
+    .auth-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .auth-head img{width:46px;height:46px;border-radius:12px;background:var(--brand-s);padding:5px;border:1px solid #cce6f6;flex-shrink:0}
+    .auth-head h1{margin:0;font-size:20px;letter-spacing:-.02em}
+    .auth-head p{margin:2px 0 0;font-size:12.5px;color:var(--mut)}
+    .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface-2);padding:4px;border-radius:11px;border:1px solid var(--line);margin:14px 0}
+    .auth-tabs button{padding:8px;border:0;background:transparent;border-radius:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--mut);transition:all .15s}
+    .auth-tabs button.active{background:var(--surface);color:var(--brand);box-shadow:var(--shadow-sm)}
+
+    /* ── Sticky Topbar ── */
+    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.96);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
+    .hdr-in{max-width:1220px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0}
+    .brand img{width:34px;height:34px;border-radius:9px;background:#fff;padding:3px;flex-shrink:0}
+    .brand-txt{min-width:0}
+    .brand-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15.5px;letter-spacing:-.01em}
+    .brand-sub{font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hdr-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+    /* ── Buttons & Inputs ── */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:1px solid transparent;border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,transform .08s;white-space:nowrap}
+    .btn:hover:not(:disabled){background:var(--brand-d)}
+    .btn:active:not(:disabled){transform:translateY(1px)}
+    .btn:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .btn.sec{background:var(--surface);color:var(--ink-2);border-color:var(--line-2)}
+    .btn.sec:hover:not(:disabled){background:var(--surface-2);border-color:#94a3b8}
+    .btn.ghost-dark{background:rgba(255,255,255,.09);color:#f1f5f9;border-color:rgba(255,255,255,.14)}
+    .btn.ghost-dark:hover{background:rgba(255,255,255,.16)}
     .btn.ok{background:#16a34a;color:#fff}
-    .btn.danger{background:#dc2626;color:#fff}
-    .btn.sm{padding:6px 10px;font-size:12px}
+    .btn.ok:hover{background:#15803d}
+    .btn.danger{background:#fff;color:#b91c1c;border-color:var(--err-line)}
+    .btn.danger:hover{background:var(--err-bg)}
+    .btn.danger-solid{background:#dc2626;color:#fff}
+    .btn.danger-solid:hover{background:#b91c1c}
+    .btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
+    .btn.icon{padding:7px 9px}
+
+    label{display:block;font-size:12px;font-weight:600;margin:11px 0 4px;color:var(--ink-2)}
+    input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;font:inherit;font-size:13.5px;background:var(--surface);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(8,122,183,.14)}
+    .chk{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:13px;font-weight:500;color:var(--ink-2);cursor:pointer}
+    .chk input{width:auto;accent-color:var(--brand)}
+
+    /* ── Main Layout ── */
+    main{max-width:1220px;margin:0 auto;padding:18px 16px 56px}
     .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
-    th{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
-    .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#075985;white-space:nowrap}
-    .pill.ACTIVE,.pill.PAID,.pill.COMPLETED,.pill.READY,.pill.ONLINE{background:var(--ok-bg);color:var(--ok)}
-    .pill.TRIAL,.pill.PENDING,.pill.AWAITING_PAYMENT,.pill.WARNING,.pill.PARTIALLY_PAID{background:var(--warn-bg);color:var(--warn)}
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+    .mut{color:var(--mut);font-size:12px}
+    .msg{padding:11px 14px;border-radius:11px;margin:0 0 14px;font-size:13px;font-weight:500;border:1px solid transparent;overflow-wrap:anywhere}
+    .msg.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
+    .msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err-line)}
+    .msg.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-line)}
+
+    /* ── KPI Cards ── */
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
+    .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .kpi-label{font-size:11.5px;font-weight:600;color:var(--mut)}
+    .kpi-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:14px;flex-shrink:0}
+    .kpi-ic.ok{background:var(--ok-bg);color:var(--ok)}
+    .kpi-ic.warn{background:var(--warn-bg);color:var(--warn)}
+    .kpi-val{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.2}
+    .kpi-sub{font-size:11.5px;color:var(--mut)}
+    .bar{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:4px}
+    .bar > div{height:100%;background:var(--brand);border-radius:999px;transition:width .25s}
+    .bar > div.high{background:#d97706}
+    .bar > div.full{background:#dc2626}
+
+    /* ── Segmented Single-Row Tabs ── */
+    .tabs-bar{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:14px;box-shadow:var(--shadow-sm);width:fit-content;max-width:100%}
+    .tabs-bar::-webkit-scrollbar{display:none}
+    .tab-btn{border:0;background:transparent;color:var(--mut);padding:8px 13px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+    .tab-btn:hover{color:var(--ink);background:var(--surface-2)}
+    .tab-btn.active{background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(8,122,183,.28)}
+    @media(max-width:780px){.tabs-bar{width:100%}.tab-btn{flex:1 0 auto;justify-content:center;padding:8px 11px;font-size:12.5px}}
+
+    /* ── Panels & Toolbars ── */
+    .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;margin-bottom:14px}
+    .panel-pad{padding:18px}
+    .toolbar{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .search-box{position:relative;flex:1 1 200px;max-width:320px}
+    .search-box input{padding-left:34px;font-size:13px;background:var(--surface-2);border-color:var(--line)}
+    .search-box svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}
+    .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+    .chips::-webkit-scrollbar{display:none}
+    .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:5px 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+    .chip.active{background:var(--nav);color:#fff;border-color:var(--nav)}
+
+    /* ── Pills ── */
+    .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;background:#e0f2fe;color:#075985;white-space:nowrap}
+    .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+    .pill.ACTIVE,.pill.PAID,.pill.COMPLETED,.pill.READY,.pill.ONLINE,.pill.COLLECTED{background:var(--ok-bg);color:var(--ok)}
+    .pill.TRIAL,.pill.PENDING,.pill.AWAITING_PAYMENT,.pill.WARNING,.pill.PARTIALLY_PAID,.pill.PRINTING{background:var(--warn-bg);color:var(--warn)}
     .pill.SUSPENDED,.pill.CANCELLED,.pill.FAILED,.pill.OFFLINE,.pill.ERROR{background:var(--err-bg);color:var(--err)}
-    .msg{padding:10px 12px;border-radius:9px;margin:10px 0;font-size:13.5px;overflow-wrap:anywhere}
-    .msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.err{background:var(--err-bg);color:var(--err)}.msg.warn{background:var(--warn-bg);color:var(--warn)}
-    .mut{color:var(--mut);font-size:12.5px}
-    .bar{height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:6px}
-    .bar > div{height:100%;background:var(--brand);transition:width .25s}
-    pre.codebox{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:12.5px;overflow-x:auto;margin:8px 0}
-    /* Printable QR Standee Poster */
+    .pill.NEUTRAL{background:#f1f5f9;color:#475569}
+
+    /* ── Desktop Table & Mobile Cards ── */
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:11px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+    th{background:var(--surface-2);color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+    tbody tr:last-child td{border-bottom:0}
+    tbody tr:hover{background:#fafcfe}
+    .card-list{display:none;padding:12px;gap:12px;flex-direction:column}
+    .m-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow-sm)}
+    .m-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+    .m-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12.5px}
+    .m-kv span{display:block;font-size:11px;color:var(--mut);font-weight:500}
+    .m-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+    .m-acts .btn{flex:1 1 auto}
+    @media(max-width:780px){
+      .table-wrap.resp{display:none}
+      .card-list.resp{display:flex}
+      main{padding:12px 12px 48px}
+      .hdr-in{padding:10px 12px}
+    }
+    .spec-line{font-size:12px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+    .empty{padding:36px 20px;text-align:center;color:var(--mut)}
+    .empty b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:4px}
+
+    /* ── Printers Mini Grid ── */
+    .printers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;padding:14px 16px}
+    .pr-card{border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:var(--surface-2)}
+
+    /* ── Settings Section Cards ── */
+    .sub-card{border:1px solid var(--line);border-radius:13px;padding:16px;background:var(--surface-2)}
+    .sub-card h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
+
+    /* ── Billing Plans Grid ── */
+    .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:13px}
+    .plan-card{border:1px solid var(--line);border-radius:14px;padding:17px;background:var(--surface);display:flex;flex-direction:column;gap:8px;transition:box-shadow .15s}
+    .plan-card:hover{box-shadow:var(--shadow)}
+    .plan-card.current{border:2px solid var(--brand);background:#f0f8fd}
+    .plan-price{font-size:25px;font-weight:800;letter-spacing:-.025em;color:var(--ink)}
+    .plan-price small{font-size:13px;font-weight:500;color:var(--mut)}
+
+    pre.codebox{background:#0c1726;color:#e2e8f0;padding:12px 14px;border-radius:10px;font-size:12.5px;overflow-x:auto;margin:8px 0}
+    details.adv{margin-top:12px;font-size:12px;color:var(--mut)}
+    details.adv summary{cursor:pointer}
+
+    /* ── Printable QR Standee Poster ── */
     .poster-wrap{display:flex;justify-content:center;padding:8px 0}
-    .poster{width:100%;max-width:440px;background:#fff;border:3px solid var(--brand);border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,.12);text-align:center}
+    .poster{width:100%;max-width:430px;background:#fff;border:3px solid var(--brand);border-radius:20px;overflow:hidden;box-shadow:0 14px 36px rgba(15,23,42,.12);text-align:center}
     .poster-head{background:var(--brand);color:#fff;padding:22px 18px 18px}
-    .poster-head .tag{display:inline-block;background:rgba(255,255,255,.2);padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px}
-    .poster-head h2{margin:0;font-size:26px;line-height:1.15}
-    .poster-head p{margin:6px 0 0;font-size:14px;opacity:.95}
+    .poster-head .tag{display:inline-block;background:rgba(255,255,255,.2);padding:4px 12px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+    .poster-head h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.02em}
+    .poster-head p{margin:6px 0 0;font-size:13.5px;opacity:.95}
     .poster-body{padding:20px 20px 18px}
     .poster-qr{display:inline-flex;padding:14px;background:#fff;border:2px dashed #93c5fd;border-radius:16px;margin:6px 0 12px}
-    .poster-qr canvas,.poster-qr img{display:block;width:230px;height:230px}
-    .poster-code{display:inline-block;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;padding:6px 14px;border-radius:999px;font-weight:800;font-size:15px;letter-spacing:.06em;margin-bottom:10px}
-    .poster-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:12px 0;padding-top:12px;border-top:1px solid #e2e8f0}
+    .poster-qr canvas,.poster-qr img{display:block;width:225px;height:225px}
+    .poster-code{display:inline-block;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;padding:6px 14px;border-radius:999px;font-weight:800;font-size:14.5px;letter-spacing:.06em;margin-bottom:10px}
+    .poster-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:12px 0;padding-top:12px;border-top:1px solid var(--line)}
     .poster-steps b{display:block;font-size:12px;color:var(--ink)}
     .poster-steps span{display:block;font-size:11px;color:var(--mut)}
-    .poster-foot{background:#f8fafc;padding:10px 14px;font-size:11.5px;color:var(--mut);border-top:1px solid #e2e8f0;word-break:break-all}
-    .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-    .plan-card{border:1px solid var(--bd);border-radius:12px;padding:16px;background:#fff}
-    .plan-card.current{border:2px solid var(--brand);background:#f0f9ff}
-    details.adv{margin-top:10px;font-size:12.5px;color:var(--mut)}
-    details.adv summary{cursor:pointer}
+    .poster-foot{background:var(--surface-2);padding:10px 14px;font-size:11.5px;color:var(--mut);border-top:1px solid var(--line);word-break:break-all}
+
     @media print{
       body{background:#fff}
-      header,.tabs,.kpis,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing{display:none!important}
+      header,.tabs-bar,.kpis,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+      #tab-qr .panel-pad{padding:0!important}
       main{max-width:none;margin:0;padding:0}
       .poster-grid{display:block!important}
       .poster-controls{display:none!important}
@@ -90,11 +208,11 @@
   <!-- AUTH SCREEN -->
   <div id="auth-screen" class="auth-wrap">
     <div class="auth-card">
-      <div class="hdr-brand" style="margin-bottom:8px">
-        <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu" style="width:42px;height:42px">
+      <div class="auth-head">
+        <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
         <div>
-          <h1 style="margin:0;font-size:21px">PrintSetu Shop Owner Portal</h1>
-          <p class="mut" style="margin:0">QR-se-Print Cloud · Manage orders, printable QR poster &amp; PC agent</p>
+          <h1>PrintSetu Shop Owner Portal</h1>
+          <p>QR-se-Print Cloud · Orders, QR poster &amp; PC agent</p>
         </div>
       </div>
 
@@ -109,7 +227,7 @@
         <input id="a-email" type="email" required autocomplete="email" placeholder="owner@yourshop.com">
         <label for="a-pass">Password</label>
         <input id="a-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••">
-        <button class="btn" id="auth-submit" type="submit" style="width:100%;justify-content:center;margin-top:14px">Sign In to Shop Portal</button>
+        <button class="btn" id="auth-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Shop Portal</button>
 
         <details class="adv">
           <summary>Advanced: custom Supabase project</summary>
@@ -120,10 +238,12 @@
         </details>
       </form>
 
-      <div class="row" style="justify-content:center;margin-top:14px;font-size:12.5px">
-        <a href="./super-admin.html" style="color:var(--brand);font-weight:700;text-decoration:none">Super Admin</a> ·
-        <a href="../" style="color:var(--brand);font-weight:700;text-decoration:none">Customer Portal</a> ·
-        <a href="../downloads.html" style="color:var(--brand);font-weight:700;text-decoration:none">Download Apps</a>
+      <div class="row" style="justify-content:center;margin-top:16px;font-size:12.5px">
+        <a href="./super-admin.html" style="color:var(--brand);font-weight:600;text-decoration:none">Super Admin</a>
+        <span class="mut">·</span>
+        <a href="../" style="color:var(--brand);font-weight:600;text-decoration:none">Customer Portal</a>
+        <span class="mut">·</span>
+        <a href="../downloads.html" style="color:var(--brand);font-weight:600;text-decoration:none">Apps</a>
       </div>
     </div>
   </div>
@@ -131,8 +251,8 @@
   <!-- ONBOARDING: CREATE FIRST SHOP -->
   <div id="onboarding-screen" class="auth-wrap hidden">
     <div class="auth-card">
-      <h1 style="margin:0 0 6px;font-size:22px">Launch Your Print Shop</h1>
-      <p class="mut" style="margin:0 0 12px">Start a <b>14-Day Free Trial</b> — get your own printable QR code for customers on 4G/5G and pair your Windows counter PC.</p>
+      <h1 style="margin:0 0 6px;font-size:21px;letter-spacing:-.02em">Launch Your Print Shop</h1>
+      <p class="mut" style="margin:0 0 12px;font-size:13px">Start a <b>14-Day Free Trial</b> — get your printable QR standee for customers on 4G/5G and pair your Windows PC.</p>
       <div id="onb-msg" class="msg hidden"></div>
       <form id="onb-form">
         <label for="o-shop">Shop / Business Name</label>
@@ -143,8 +263,8 @@
         <input id="o-phone" type="tel" maxlength="20" placeholder="+91 98765 43210">
         <label for="o-addr">Shop Address (shown on QR poster)</label>
         <input id="o-addr" maxlength="200" placeholder="Main Market, Near Bus Stand">
-        <button class="btn" type="submit" style="width:100%;justify-content:center;margin-top:14px">Create Shop &amp; Generate QR Code</button>
-        <button class="btn sec" type="button" id="onb-logout" style="width:100%;justify-content:center;margin-top:8px">Sign Out</button>
+        <button class="btn" type="submit" style="width:100%;margin-top:16px;padding:11px">Create Shop &amp; Generate QR Code</button>
+        <button class="btn sec" type="button" id="onb-logout" style="width:100%;margin-top:8px">Sign Out</button>
       </form>
     </div>
   </div>
@@ -152,183 +272,216 @@
   <!-- MAIN SHOP DASHBOARD -->
   <div id="app" class="hidden">
     <header>
-      <div class="hdr-brand">
-        <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
-        <div>
-          <strong id="hdr-shop" style="font-size:17px">PrintSetu Shop</strong>
-          <div style="font-size:12px;color:#cbd5e1" id="hdr-sub">—</div>
+      <div class="hdr-in">
+        <div class="brand">
+          <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+          <div class="brand-txt">
+            <div class="brand-title"><span id="hdr-shop">PrintSetu Shop</span> <span class="pill" id="hdr-plan">—</span></div>
+            <div class="brand-sub" id="hdr-sub">—</div>
+          </div>
         </div>
-      </div>
-      <div class="row">
-        <span class="pill" id="hdr-plan">—</span>
-        <button class="btn sec sm" id="hdr-toggle-open">Open</button>
-        <button class="btn sec sm" id="refresh-btn">↻ Refresh</button>
-        <button class="btn danger sm" id="logout-btn">Sign Out</button>
+        <div class="hdr-acts">
+          <button type="button" class="btn sm ok" id="hdr-toggle-open">Open</button>
+          <button type="button" class="btn ghost-dark sm icon" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
+          <button type="button" class="btn danger-solid sm" id="logout-btn">Sign Out</button>
+        </div>
       </div>
     </header>
 
     <main>
-      <div id="toast" class="msg hidden"></div>
-      <div class="kpis" id="kpis"></div>
+      <div id="toast" class="msg hidden" role="status"></div>
+      <section class="kpis" id="kpis" aria-label="Shop overview"></section>
 
-      <div class="tabs no-print">
-        <button type="button" class="active" data-tab="queue">📋 Live Queue</button>
-        <button type="button" data-tab="qr">📱 QR Standee Poster</button>
-        <button type="button" data-tab="agent">🖥 PC Agent Pairing</button>
-        <button type="button" data-tab="settings">⚙ Rates &amp; Settings</button>
-        <button type="button" data-tab="billing">💳 Plan &amp; Billing</button>
-      </div>
+      <nav class="tabs-bar no-print" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="queue">📋 Queue</button>
+        <button type="button" class="tab-btn" data-tab="qr">📱 QR Poster</button>
+        <button type="button" class="tab-btn" data-tab="agent">🖥 PC Agent</button>
+        <button type="button" class="tab-btn" data-tab="settings">⚙ Rates</button>
+        <button type="button" class="tab-btn" data-tab="billing">💳 Billing</button>
+      </nav>
 
       <!-- TAB 1: LIVE QUEUE -->
-      <section id="tab-queue" class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px">
-          <div class="row">
-            <h3 style="margin:0">Incoming QR Print Orders</h3>
-            <label class="chk" style="margin:0"><input type="checkbox" id="auto-refresh" checked> Auto-refresh (15s)</label>
+      <section id="tab-queue" class="panel">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="q-search" placeholder="Search token, customer, or file…">
           </div>
+          <div class="row" style="gap:10px">
+            <div class="chips" id="q-filters">
+              <button type="button" class="chip active" data-status="ALL">All</button>
+              <button type="button" class="chip" data-status="AWAITING_PAYMENT">Awaiting</button>
+              <button type="button" class="chip" data-status="QUEUED">Queued</button>
+              <button type="button" class="chip" data-status="COMPLETED">Done</button>
+              <button type="button" class="chip" data-status="FAILED">Failed</button>
+            </div>
+            <label class="chk" style="margin:0;white-space:nowrap;font-size:12px"><input type="checkbox" id="auto-refresh" checked> Auto 15s</label>
+          </div>
+        </div>
+        <div class="table-wrap resp">
+          <table>
+            <thead><tr><th>Token &amp; Customer</th><th>File &amp; Specs</th><th>Status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead>
+            <tbody id="q-body"></tbody>
+          </table>
+        </div>
+        <div class="card-list resp" id="q-cards"></div>
+
+        <div style="border-top:1px solid var(--line);padding:13px 16px 0;display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:13.5px">Connected Printers</strong>
           <span class="mut" id="q-updated">—</span>
         </div>
-        <table>
-          <thead><tr><th>Token &amp; Customer</th><th>File &amp; Specs</th><th>Status</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead>
-          <tbody id="q-body"></tbody>
-        </table>
-        <h4 style="margin:18px 0 8px">Connected Printers</h4>
-        <table>
-          <thead><tr><th>Printer</th><th>State</th><th>Queue</th><th>Paper / Toner / Ink</th><th>Alerts</th></tr></thead>
-          <tbody id="pr-body"></tbody>
-        </table>
+        <div class="printers-grid" id="pr-grid"></div>
       </section>
 
       <!-- TAB 2: PRINTABLE QR STANDEE POSTER -->
-      <section id="tab-qr" class="card hidden">
-        <div class="grid2 poster-grid">
-          <div class="poster-controls">
-            <h3 style="margin-top:0">Printable QR Standee Poster</h3>
-            <p class="mut">Place this on your shop counter. Customers scan using <b>their own 4G/5G mobile internet</b> — no shop Wi-Fi password required.</p>
-            <label for="p-title">Poster Headline</label>
-            <input id="p-title" value="Scan &amp; Print Instantly" maxlength="40">
-            <label for="p-sub">Subtitle / Tagline</label>
-            <input id="p-sub" value="Send PDFs &amp; Photos from your phone — no app needed!" maxlength="70">
-            <label for="p-color">Brand Color</label>
-            <input id="p-color" type="color" value="#087ab7" style="height:42px;padding:4px">
-            <label for="p-phone">WhatsApp / Contact Phone (optional)</label>
-            <input id="p-phone" maxlength="24" placeholder="+91 98765 43210">
-            <label for="p-addr">Shop Address (optional)</label>
-            <input id="p-addr" maxlength="100" placeholder="Main Market, Shop #12">
-            <label for="p-base">Customer Portal Base URL</label>
-            <input id="p-base" value="https://doctor4tech.github.io/PrintSetu/">
-            <div class="row" style="margin-top:14px">
-              <button type="button" class="btn" id="p-print">🖨 Print A4 Poster</button>
-              <button type="button" class="btn ok" id="p-dl-png">⬇ Download PNG Poster</button>
-              <button type="button" class="btn sec" id="p-copy-url">📋 Copy QR Link</button>
-              <a class="btn sec" id="p-open-url" target="_blank" rel="noopener">Open Customer View ↗</a>
-            </div>
-            <p class="mut" style="margin-top:10px">QR Link: <code id="p-url-code" style="word-break:break-all">—</code></p>
-          </div>
-
-          <div class="poster-wrap">
-            <div class="poster" id="poster-el">
-              <div class="poster-head" id="poster-head">
-                <div class="tag">QR-SE-PRINT · NO APP NEEDED</div>
-                <h2 id="poster-shop-name">Your Print Shop</h2>
-                <p id="poster-headline">Scan &amp; Print Instantly</p>
-              </div>
-              <div class="poster-body">
-                <div class="poster-code" id="poster-code">COUNTER: —</div><br>
-                <div class="poster-qr" id="poster-qr"></div>
-                <div style="font-size:13.5px;font-weight:600;color:#0f172a" id="poster-sub">Send PDFs &amp; Photos from your phone — no app needed!</div>
-                <div class="poster-steps">
-                  <div><b>1. Scan QR</b><span>Use any phone camera</span></div>
-                  <div><b>2. Upload File</b><span>Works on your 4G/5G</span></div>
-                  <div><b>3. Collect Print</b><span>Show your token #</span></div>
+      <section id="tab-qr" class="panel hidden">
+        <div class="panel-pad">
+          <div class="grid2 poster-grid">
+            <div class="poster-controls">
+              <h3 style="margin:0 0 4px;font-size:17px">Printable QR Standee Poster</h3>
+              <p class="mut" style="margin:0 0 8px">Customers scan with <b>their own 4G/5G mobile internet</b> — no shop Wi-Fi password needed.</p>
+              <label for="p-title">Poster Headline</label>
+              <input id="p-title" value="Scan &amp; Print Instantly" maxlength="40">
+              <label for="p-sub">Subtitle / Tagline</label>
+              <input id="p-sub" value="Send PDFs &amp; Photos from your phone — no app needed!" maxlength="70">
+              <div class="grid2" style="gap:10px">
+                <div>
+                  <label for="p-color">Brand Color</label>
+                  <input id="p-color" type="color" value="#087ab7" style="height:40px;padding:3px">
                 </div>
-                <div class="mut" id="poster-contact"></div>
+                <div>
+                  <label for="p-phone">Phone / WhatsApp</label>
+                  <input id="p-phone" maxlength="24" placeholder="+91 98765 43210">
+                </div>
               </div>
-              <div class="poster-foot" id="poster-foot">Powered by PrintSetu</div>
+              <label for="p-addr">Shop Address (optional)</label>
+              <input id="p-addr" maxlength="100" placeholder="Main Market, Shop #12">
+              <label for="p-base">Customer Portal Base URL</label>
+              <input id="p-base" value="https://doctor4tech.github.io/PrintSetu/">
+              <div class="row" style="margin-top:14px">
+                <button type="button" class="btn" id="p-print">🖨 Print A4 Poster</button>
+                <button type="button" class="btn ok" id="p-dl-png">⬇ Download PNG</button>
+                <button type="button" class="btn sec" id="p-copy-url">📋 Copy Link</button>
+                <a class="btn sec" id="p-open-url" target="_blank" rel="noopener">Open ↗</a>
+              </div>
+              <p class="mut" style="margin-top:10px">QR Link: <code id="p-url-code" style="word-break:break-all">—</code></p>
+            </div>
+
+            <div class="poster-wrap">
+              <div class="poster" id="poster-el">
+                <div class="poster-head" id="poster-head">
+                  <div class="tag">QR-SE-PRINT · NO APP NEEDED</div>
+                  <h2 id="poster-shop-name">Your Print Shop</h2>
+                  <p id="poster-headline">Scan &amp; Print Instantly</p>
+                </div>
+                <div class="poster-body">
+                  <div class="poster-code" id="poster-code">COUNTER: —</div><br>
+                  <div class="poster-qr" id="poster-qr"></div>
+                  <div style="font-size:13.5px;font-weight:600;color:#0f172a" id="poster-sub">Send PDFs &amp; Photos from your phone — no app needed!</div>
+                  <div class="poster-steps">
+                    <div><b>1. Scan QR</b><span>Any phone camera</span></div>
+                    <div><b>2. Upload File</b><span>Your 4G/5G data</span></div>
+                    <div><b>3. Collect Print</b><span>Show token #</span></div>
+                  </div>
+                  <div class="mut" id="poster-contact"></div>
+                </div>
+                <div class="poster-foot" id="poster-foot">Powered by PrintSetu</div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       <!-- TAB 3: WINDOWS PC AGENT PAIRING -->
-      <section id="tab-agent" class="card hidden">
-        <h3 style="margin-top:0">Pair Your Shop's Windows Counter PC</h3>
-        <p class="mut">Your Windows PC pulls print jobs securely over outbound HTTPS — no router port-forwarding needed.</p>
-        <div id="agent-status-box" class="msg warn">Checking agent status…</div>
-        <div class="row" style="margin:12px 0">
-          <input id="ag-label" placeholder="PC Label (e.g. Main Counter PC)" value="Main Counter PC" style="max-width:260px">
-          <button type="button" class="btn" id="ag-gen">🔑 Generate / Rotate Agent Key</button>
-          <a class="btn sec" href="../downloads.html" target="_blank">⬇ Download Windows Installer</a>
-        </div>
-        <div id="ag-new-key" class="hidden" style="border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:14px;margin-top:10px">
-          <b>⚠ Copy this Agent Key now (shown once — stored as SHA-256 hash only!)</b>
-          <pre class="codebox" id="ag-key-text"></pre>
-          <div class="row">
-            <button type="button" class="btn sm" id="ag-copy-key">Copy Key</button>
-            <button type="button" class="btn ok sm" id="ag-dl-cfg">⬇ Download config.json</button>
+      <section id="tab-agent" class="panel hidden">
+        <div class="panel-pad">
+          <h3 style="margin:0 0 4px;font-size:17px">Pair Your Shop's Windows Counter PC</h3>
+          <p class="mut" style="margin:0 0 12px">Your counter PC pulls print jobs securely over outbound HTTPS — no router port-forwarding needed.</p>
+          <div id="agent-status-box" class="msg warn">Checking agent status…</div>
+          <div class="row" style="margin:12px 0">
+            <input id="ag-label" placeholder="PC Label (e.g. Main Counter PC)" value="Main Counter PC" style="max-width:260px">
+            <button type="button" class="btn" id="ag-gen">🔑 Generate / Rotate Key</button>
+            <a class="btn sec" href="../downloads.html" target="_blank">⬇ Windows Installer</a>
+          </div>
+          <div id="ag-new-key" class="hidden" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:14px;margin-top:10px">
+            <b style="color:#92400e">⚠ Copy this Agent Key now (shown once — stored as SHA-256 hash only)</b>
+            <pre class="codebox" id="ag-key-text"></pre>
+            <div class="row">
+              <button type="button" class="btn sm" id="ag-copy-key">Copy Key</button>
+              <button type="button" class="btn ok sm" id="ag-dl-cfg">⬇ Download config.json</button>
+            </div>
+          </div>
+          <div class="sub-card" style="margin-top:16px">
+            <h4>3-Step Setup</h4>
+            <ol class="mut" style="font-size:13px;line-height:1.85;margin:0;padding-left:20px">
+              <li>Install <b>PrintSetu-Setup.exe</b> on your Windows shop PC (<a href="../downloads.html" target="_blank" style="color:var(--brand);font-weight:600">Downloads</a>).</li>
+              <li>Generate a key above and click <b>Download config.json</b>.</li>
+              <li>Place <code>config.json</code> inside <code>%LOCALAPPDATA%\PrintSetuData\config.json</code> and restart the PrintSetu Agent.</li>
+            </ol>
           </div>
         </div>
-        <h4 style="margin:16px 0 6px">Setup Steps</h4>
-        <ol class="mut" style="font-size:13.5px;line-height:1.8;padding-left:20px">
-          <li>Install <b>PrintSetu-Setup.exe</b> on your Windows shop PC (from <a href="../downloads.html" target="_blank">Downloads</a>).</li>
-          <li>Click <b>Generate / Rotate Agent Key</b> above, then click <b>Download config.json</b>.</li>
-          <li>Move <code>config.json</code> into <code>%LOCALAPPDATA%\PrintSetuData\config.json</code> and restart the PrintSetu Agent.</li>
-        </ol>
       </section>
 
       <!-- TAB 4: RATES & SETTINGS -->
-      <section id="tab-settings" class="card hidden">
-        <h3 style="margin-top:0">Shop Rates &amp; Counter Settings</h3>
-        <form id="set-form">
-          <div class="grid2">
-            <div>
-              <label class="chk"><input type="checkbox" id="s-open"> Counter Open (accepting customer QR uploads)</label>
-              <label class="chk"><input type="checkbox" id="s-autoprint"> Auto-queue uploads for immediate printing (skip payment gate)</label>
-              <label class="chk"><input type="checkbox" id="s-paused"> Pause Windows print queue</label>
-              <label for="s-exp">Default file auto-delete after print</label>
-              <select id="s-exp">
-                <option value="0">Immediately after print</option>
-                <option value="60">1 hour</option>
-                <option value="360">6 hours</option>
-                <option value="1440">24 hours</option>
-                <option value="10080">7 days</option>
-              </select>
-              <label for="s-color">Brand Color</label>
-              <input id="s-color" type="color" value="#087ab7" style="height:42px;padding:4px">
-              <label for="s-phone">Contact Phone</label>
-              <input id="s-phone" maxlength="20">
-              <label for="s-addr">Shop Address</label>
-              <input id="s-addr" maxlength="200">
+      <section id="tab-settings" class="panel hidden">
+        <div class="panel-pad">
+          <h3 style="margin:0 0 12px;font-size:17px">Shop Rates &amp; Counter Settings</h3>
+          <form id="set-form">
+            <div class="grid2">
+              <div class="sub-card">
+                <h4>Counter Controls &amp; Branding</h4>
+                <label class="chk"><input type="checkbox" id="s-open"> Counter Open (accept QR uploads)</label>
+                <label class="chk"><input type="checkbox" id="s-autoprint"> Auto-queue uploads (skip payment gate)</label>
+                <label class="chk"><input type="checkbox" id="s-paused"> Pause Windows print queue</label>
+                <label for="s-exp">Default file auto-delete after print</label>
+                <select id="s-exp">
+                  <option value="0">Immediately after print</option>
+                  <option value="60">1 hour</option>
+                  <option value="360">6 hours</option>
+                  <option value="1440">24 hours</option>
+                  <option value="10080">7 days</option>
+                </select>
+                <label for="s-color">Brand Color</label>
+                <input id="s-color" type="color" value="#087ab7" style="height:40px;padding:3px">
+                <label for="s-phone">Contact Phone</label>
+                <input id="s-phone" maxlength="20">
+                <label for="s-addr">Shop Address</label>
+                <input id="s-addr" maxlength="200">
+              </div>
+              <div class="sub-card">
+                <h4>A4 Print Rates &amp; Tax</h4>
+                <div class="grid2" style="gap:10px">
+                  <div><label for="r-a4-bw-s">B&amp;W Single (₹/pg)</label><input id="r-a4-bw-s" type="number" step="0.5" min="0" value="2"></div>
+                  <div><label for="r-a4-bw-d">B&amp;W Duplex (₹/sheet)</label><input id="r-a4-bw-d" type="number" step="0.5" min="0" value="3"></div>
+                  <div><label for="r-a4-c-s">Color Single (₹/pg)</label><input id="r-a4-c-s" type="number" step="0.5" min="0" value="10"></div>
+                  <div><label for="r-a4-c-d">Color Duplex (₹/sheet)</label><input id="r-a4-c-d" type="number" step="0.5" min="0" value="18"></div>
+                  <div><label for="r-min">Minimum Order (₹)</label><input id="r-min" type="number" step="1" min="0" value="0"></div>
+                  <div><label for="r-tax">Tax / GST (%)</label><input id="r-tax" type="number" step="0.5" min="0" max="50" value="0"></div>
+                </div>
+              </div>
             </div>
-            <div>
-              <label for="r-a4-bw-s">A4 B&amp;W Single-Side (₹ / page)</label>
-              <input id="r-a4-bw-s" type="number" step="0.5" min="0" value="2">
-              <label for="r-a4-bw-d">A4 B&amp;W Duplex (₹ / sheet)</label>
-              <input id="r-a4-bw-d" type="number" step="0.5" min="0" value="3">
-              <label for="r-a4-c-s">A4 Colour Single-Side (₹ / page)</label>
-              <input id="r-a4-c-s" type="number" step="0.5" min="0" value="10">
-              <label for="r-a4-c-d">A4 Colour Duplex (₹ / sheet)</label>
-              <input id="r-a4-c-d" type="number" step="0.5" min="0" value="18">
-              <label for="r-min">Minimum Order Amount (₹)</label>
-              <input id="r-min" type="number" step="1" min="0" value="0">
-              <label for="r-tax">Tax / GST (%)</label>
-              <input id="r-tax" type="number" step="0.5" min="0" max="50" value="0">
+            <div style="margin-top:14px;display:flex;justify-content:flex-end">
+              <button type="submit" class="btn" style="padding:10px 20px">Save Rates &amp; Settings</button>
             </div>
-          </div>
-          <button type="submit" class="btn" style="margin-top:14px">Save Rates &amp; Settings</button>
-        </form>
+          </form>
+        </div>
       </section>
 
       <!-- TAB 5: PLAN & BILLING -->
-      <section id="tab-billing" class="card hidden">
-        <h3 style="margin-top:0">Subscription Plans &amp; Invoices</h3>
-        <p class="mut">Upgrade requests generate an invoice that the Platform Super Admin activates after payment confirmation.</p>
-        <div class="plans-grid" id="plans-grid"></div>
-        <h4 style="margin:18px 0 8px">Your Subscription Invoices</h4>
-        <table>
-          <thead><tr><th>Invoice</th><th>Plan</th><th>Cycle</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
-          <tbody id="inv-body"></tbody>
-        </table>
+      <section id="tab-billing" class="panel hidden">
+        <div class="panel-pad">
+          <h3 style="margin:0 0 4px;font-size:17px">Subscription Plans &amp; Invoices</h3>
+          <p class="mut" style="margin:0 0 14px">Upgrade requests create an invoice activated by the Super Admin after payment confirmation.</p>
+          <div class="plans-grid" id="plans-grid"></div>
+        </div>
+        <div style="border-top:1px solid var(--line);padding:14px 16px 6px"><strong style="font-size:14px">Invoice History</strong></div>
+        <div class="table-wrap resp">
+          <table>
+            <thead><tr><th>Invoice</th><th>Plan</th><th>Cycle</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
+            <tbody id="inv-body"></tbody>
+          </table>
+        </div>
+        <div class="card-list resp" id="inv-cards"></div>
       </section>
     </main>
   </div>
@@ -337,7 +490,8 @@
   (() => {
     "use strict";
     const $ = (id) => document.getElementById(id);
-    const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
+    const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtInt = (n) => (Number(n) || 0).toLocaleString("en-IN");
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
     const defaults = window.PRINTSETU_CLOUD_CONFIG || {};
@@ -349,6 +503,9 @@
     let activeTenant = null;
     let activeBranch = null;
     let lastGeneratedAgentKey = "";
+    let ordersCache = [];
+    let printersCache = [];
+    let orderFilter = "ALL";
     let refreshTimer = null;
 
     $("sb-url").value = sbUrl;
@@ -356,7 +513,8 @@
 
     function toast(text, kind = "ok") {
       const el = $("toast"); el.textContent = text; el.className = "msg " + kind;
-      setTimeout(() => el.classList.add("hidden"), 5500);
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 5500);
     }
     function authMsg(text, kind = "err") {
       $("auth-msg").textContent = text; $("auth-msg").className = "msg " + kind;
@@ -377,7 +535,6 @@
       return data;
     }
 
-    // Auth toggle
     $("at-login").onclick = () => { authMode = "login"; $("at-login").classList.add("active"); $("at-signup").classList.remove("active"); $("auth-submit").textContent = "Sign In to Shop Portal"; $("auth-msg").classList.add("hidden"); };
     $("at-signup").onclick = () => { authMode = "signup"; $("at-signup").classList.add("active"); $("at-login").classList.remove("active"); $("auth-submit").textContent = "Create Owner Account"; $("auth-msg").classList.add("hidden"); };
 
@@ -388,21 +545,17 @@
       if (!sbUrl || !sbKey) return authMsg("Supabase URL and Public Anon Key are required.");
       localStorage.setItem("ps-shop-sb-url", sbUrl);
       localStorage.setItem("ps-shop-sb-key", sbKey);
-      const email = $("a-email").value.trim();
-      const password = $("a-pass").value;
       $("auth-submit").disabled = true;
       try {
         const endpoint = authMode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
         const res = await fetch(sbUrl + endpoint, {
           method: "POST",
           headers: { "content-type": "application/json", apikey: sbKey },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: $("a-email").value.trim(), password: $("a-pass").value }),
         });
         const tok = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(tok.error_description || tok.msg || tok.error || "Authentication failed");
-        if (!tok.access_token) {
-          return authMsg("Account created! Please check your email to confirm, then sign in.", "ok");
-        }
+        if (!tok.access_token) return authMsg("Account created! Check your email to confirm, then sign in.", "ok");
         jwt = tok.access_token;
         localStorage.setItem("ps-shop-jwt", jwt);
         await bootSession();
@@ -421,7 +574,7 @@
         });
         if (!res.tenant) throw new Error("Shop creation failed.");
         await bootSession();
-        toast("Welcome! Your 14-day trial and QR code are ready.", "ok");
+        toast("Welcome! Your 14-day trial and QR code are ready.");
       } catch (err) {
         $("onb-msg").textContent = err.message;
         $("onb-msg").className = "msg err";
@@ -438,9 +591,8 @@
 
     async function bootSession() {
       if (!jwt || !sbUrl || !sbKey) return;
-      try {
-        session = await callFn("my-session");
-      } catch (err) {
+      try { session = await callFn("my-session"); }
+      catch (err) {
         localStorage.removeItem("ps-shop-jwt"); jwt = "";
         authMsg(err.message || "Session expired — please sign in again.");
         return;
@@ -464,7 +616,7 @@
 
     function agentOnlineStatus() {
       const ag = (session?.agents || []).find((a) => a.branch_id === activeBranch?.id);
-      if (!ag) return { state: "NOT PAIRED", pill: "OFFLINE", ag: null };
+      if (!ag) return { state: "NOT PAIRED", pill: "NEUTRAL", ag: null };
       const online = ag.last_seen_at && (Date.now() - Date.parse(ag.last_seen_at)) < 90000;
       return { state: online ? "ONLINE" : "OFFLINE", pill: online ? "ONLINE" : "OFFLINE", ag };
     }
@@ -475,23 +627,25 @@
         document.documentElement.style.setProperty("--brand", t.brand_color);
       }
       $("hdr-shop").textContent = t.name;
-      $("hdr-sub").textContent = `${b.name} · QR Code: ${b.short_code}`;
-      $("hdr-plan").textContent = `${(t.ps_plans?.name || t.plan_id).toUpperCase()} · ${t.status}`;
+      $("hdr-sub").textContent = `${b.name} · QR: ${b.short_code}`;
+      $("hdr-plan").innerHTML = `<span class="dot"></span>${esc(t.status)}`;
       $("hdr-plan").className = "pill " + t.status;
-      $("hdr-toggle-open").textContent = b.is_open ? "Counter: OPEN" : "Counter: CLOSED";
-      $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger");
+      $("hdr-toggle-open").textContent = b.is_open ? "● Open" : "○ Closed";
+      $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger-solid");
 
-      const limit = t.custom_job_quota || t.ps_plans?.max_jobs_per_month || 150;
-      const pct = Math.min(100, Math.round(((t.monthly_jobs_used || 0) / limit) * 100));
+      const used = Number(t.monthly_jobs_used || 0);
+      const limit = Number(t.custom_job_quota || t.ps_plans?.max_jobs_per_month || 150);
+      const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+      const barCls = pct >= 100 ? "full" : pct >= 80 ? "high" : "";
       const agInfo = agentOnlineStatus();
       const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
-      $("kpis").innerHTML = `
-        <div class="kpi"><div class="mut">QR Short Code</div><div class="v">${esc(b.short_code)}</div></div>
-        <div class="kpi"><div class="mut">Subscription</div><div class="v">${esc(t.status)}</div><div class="mut">${expiry ? "Until " + new Date(expiry).toLocaleDateString() : "—"}</div></div>
-        <div class="kpi"><div class="mut">Monthly Jobs Quota</div><div class="v">${t.monthly_jobs_used || 0} / ${limit}</div><div class="bar"><div style="width:${pct}%"></div></div></div>
-        <div class="kpi"><div class="mut">Windows PC Agent</div><div class="v"><span class="pill ${agInfo.pill}">${agInfo.state}</span></div><div class="mut">${agInfo.ag?.last_seen_at ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString() : "Not connected yet"}</div></div>`;
 
-      // Agent box
+      $("kpis").innerHTML = `
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">QR Code</span><span class="kpi-ic">QR</span></div><div class="kpi-val num">${esc(b.short_code)}</div><div class="kpi-sub">Scan-to-print link</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Plan &amp; Validity</span><span class="kpi-ic warn">★</span></div><div class="kpi-val" style="font-size:18px">${esc(t.ps_plans?.name || t.plan_id)}</div><div class="kpi-sub">${expiry ? "Until " + new Date(expiry).toLocaleDateString("en-IN") : esc(t.status)}</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Monthly Quota</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(used)} <span class="mut" style="font-weight:600">/ ${fmtInt(limit)}</span></div><div class="bar"><div class="${barCls}" style="width:${pct}%"></div></div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">PC Agent</span><span class="kpi-ic ${agInfo.state === "ONLINE" ? "ok" : ""}">🖥</span></div><div class="kpi-val" style="font-size:16px"><span class="pill ${agInfo.pill}"><span class="dot"></span>${agInfo.state}</span></div><div class="kpi-sub">${agInfo.ag?.last_seen_at ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN") : "Pair Windows PC"}</div></div>`;
+
       if (agInfo.ag) {
         $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
         $("agent-status-box").textContent = `${agInfo.ag.label} (${agInfo.ag.key_prefix}…) is ${agInfo.state}` +
@@ -502,12 +656,10 @@
         $("agent-status-box").textContent = "No Windows PC Agent paired yet. Generate a key below to start automatic printing.";
       }
 
-      // Poster defaults
       if (!$("p-phone").dataset.touched) $("p-phone").value = t.contact_phone || "";
       if (!$("p-addr").dataset.touched) $("p-addr").value = t.address || "";
       if (!$("p-color").dataset.touched) $("p-color").value = t.brand_color || "#087ab7";
 
-      // Settings form
       $("s-open").checked = Boolean(b.is_open);
       $("s-autoprint").checked = Boolean(b.auto_print);
       $("s-paused").checked = Boolean(b.queue_paused);
@@ -524,46 +676,89 @@
       $("r-tax").value = ((b.pricing_config?.tax_rate_bps ?? 0) / 100);
     }
 
+    function orderActionBtns(o) {
+      const due = Math.max(0, Number(o.total_paise) - Number(o.paid_paise));
+      return (
+        (!o.file_deleted_at && o.storage_path ? `<button type="button" class="btn sec sm" onclick="window.__dlJob('${esc(o.id)}')">File</button>` : "") +
+        (o.payment_status !== "PAID" && due > 0 && o.status !== "CANCELLED"
+          ? `<button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'CASH')">Cash</button>
+             <button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">UPI</button>` : "") +
+        (o.status === "AWAITING_PAYMENT" ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-approve','${esc(o.id)}')">Print</button>` : "") +
+        (o.status === "FAILED" || o.reconcile_required ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-retry','${esc(o.id)}')">Retry</button>` : "") +
+        (!["COMPLETED","CANCELLED","COLLECTED"].includes(o.status) ? `<button type="button" class="btn danger sm" onclick="window.__jobAct('job-cancel','${esc(o.id)}')">Cancel</button>` : "")
+      );
+    }
+
+    function renderQueue() {
+      const q = $("q-search").value.trim().toLowerCase();
+      const rows = ordersCache.filter((o) => {
+        if (orderFilter !== "ALL" && o.status !== orderFilter) return false;
+        if (!q) return true;
+        return (o.token_number || "").toLowerCase().includes(q) || (o.customer_name || "").toLowerCase().includes(q) || (o.file_name || "").toLowerCase().includes(q);
+      });
+
+      if (!rows.length) {
+        const empty = `<div class="empty"><b>${ordersCache.length ? "No matching orders" : "Waiting for your first QR order"}</b>${ordersCache.length ? "Try clearing your search or status filter." : "Open the QR Poster tab, print it, and scan with your phone camera!"}</div>`;
+        $("q-body").innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+        $("q-cards").innerHTML = empty;
+      } else {
+        $("q-body").innerHTML = rows.map((o) => {
+          const specs = `${esc(o.paper_size)} · ${o.is_color ? "Color" : "B&W"} · ${o.is_duplex ? "Duplex" : "Single"} · ${o.copies}×${o.page_count ? " (" + o.page_count + "p)" : ""}`;
+          return `<tr>
+            <td><b>${esc(o.token_number)}</b><div class="spec-line">${esc(o.customer_name || "Guest")}${o.customer_phone ? " · " + esc(o.customer_phone) : ""}</div></td>
+            <td><div style="font-weight:500;max-width:240px;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div><div class="spec-line">${specs}</div></td>
+            <td><span class="pill ${esc(o.status)}"><span class="dot"></span>${esc(o.status)}</span>${o.last_error ? `<div class="spec-line" style="color:#b91c1c">${esc(o.last_error)}</div>` : ""}</td>
+            <td><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span></td>
+            <td class="num"><b>${fmt(o.total_paise)}</b><div class="spec-line">Paid ${fmt(o.paid_paise)}</div></td>
+            <td><div class="row" style="gap:5px">${orderActionBtns(o)}</div></td>
+          </tr>`;
+        }).join("");
+
+        $("q-cards").innerHTML = rows.map((o) => {
+          const specs = `${esc(o.paper_size)} · ${o.is_color ? "Color" : "B&W"} · ${o.is_duplex ? "Duplex" : "Single"} · ${o.copies}×${o.page_count ? " (" + o.page_count + "p)" : ""}`;
+          return `<article class="m-card">
+            <div class="m-card-head">
+              <div style="min-width:0">
+                <div style="font-weight:700;font-size:14.5px">${esc(o.token_number)}</div>
+                <div class="spec-line">${esc(o.customer_name || "Guest")}${o.customer_phone ? " · " + esc(o.customer_phone) : ""}</div>
+              </div>
+              <span class="pill ${esc(o.status)}"><span class="dot"></span>${esc(o.status)}</span>
+            </div>
+            <div style="font-size:13px;font-weight:500;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div>
+            <div class="spec-line" style="margin-bottom:8px">${specs}</div>
+            <div class="m-grid">
+              <div class="m-kv"><span>Payment</span><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span></div>
+              <div class="m-kv"><span>Total / Paid</span><b class="num">${fmt(o.total_paise)}</b> <span class="mut">(${fmt(o.paid_paise)})</span></div>
+            </div>
+            ${o.last_error ? `<div class="spec-line" style="color:#b91c1c;margin-top:6px">${esc(o.last_error)}</div>` : ""}
+            <div class="m-acts">${orderActionBtns(o)}</div>
+          </article>`;
+        }).join("");
+      }
+
+      $("pr-grid").innerHTML = printersCache.map((p) => {
+        const lvl = (v) => (v === null || v === undefined ? "—" : v + "%");
+        const supplies = (p.paper_level_percent == null && p.toner_level_percent == null && p.ink_level_percent == null)
+          ? "Status unavailable"
+          : `Paper ${lvl(p.paper_level_percent)} · Toner ${lvl(p.toner_level_percent)} · Ink ${lvl(p.ink_level_percent)}`;
+        return `<div class="pr-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+            <b style="font-size:13px">${esc(p.printer_name)}</b>
+            <span class="pill ${esc(p.state)}"><span class="dot"></span>${esc(p.state)}</span>
+          </div>
+          <div class="mut">Queue: <b>${p.queue_length || 0}</b> · ${esc(supplies)}</div>
+          ${p.alerts?.length ? `<div class="mut" style="color:#b91c1c;margin-top:3px">${esc(p.alerts.join(", "))}</div>` : ""}
+        </div>`;
+      }).join("") || `<div class="mut">No printer telemetry yet — pair your Windows PC Agent to see live printers.</div>`;
+    }
+
     async function loadQueue(quiet = false) {
       try {
         const res = await callFn("queue-list", { tenant_id: activeTenant.id });
-        const orders = res.orders || [];
-        $("q-updated").textContent = "Updated " + new Date().toLocaleTimeString();
-        $("q-body").innerHTML = orders.map((o) => {
-          const specs = `${esc(o.paper_size)} · ${o.is_color ? "Color" : "B&W"} · ${o.is_duplex ? "Duplex" : "Single"} · ${o.copies}×${o.page_count ? " (" + o.page_count + "p)" : ""}`;
-          const due = Math.max(0, Number(o.total_paise) - Number(o.paid_paise));
-          const fileBtn = !o.file_deleted_at && o.storage_path
-            ? `<button type="button" class="btn sec sm" onclick="window.__dlJob('${esc(o.id)}')">File</button>` : "";
-          const payBtns = o.payment_status !== "PAID" && due > 0 && o.status !== "CANCELLED"
-            ? `<button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'CASH')">Cash</button>
-               <button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">UPI</button>` : "";
-          const actBtns =
-            (o.status === "AWAITING_PAYMENT" ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-approve','${esc(o.id)}')">Print</button>` : "") +
-            (o.status === "FAILED" || o.reconcile_required ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-retry','${esc(o.id)}')">Retry</button>` : "") +
-            (!["COMPLETED","CANCELLED","COLLECTED"].includes(o.status) ? `<button type="button" class="btn danger sm" onclick="window.__jobAct('job-cancel','${esc(o.id)}')">Cancel</button>` : "");
-          return `<tr>
-            <td><b>${esc(o.token_number)}</b><div class="mut">${esc(o.customer_name || "Guest")}${o.customer_phone ? " · " + esc(o.customer_phone) : ""}</div></td>
-            <td>${esc(o.file_name || "—")}<div class="mut">${specs}</div></td>
-            <td><span class="pill ${esc(o.status)}">${esc(o.status)}</span>${o.last_error ? `<div class="mut" style="color:#b91c1c">${esc(o.last_error)}</div>` : ""}</td>
-            <td><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span></td>
-            <td><b>${fmt(o.total_paise)}</b><div class="mut">Paid ${fmt(o.paid_paise)}</div></td>
-            <td class="row">${fileBtn}${payBtns}${actBtns}</td>
-          </tr>`;
-        }).join("") || '<tr><td colspan="6" class="mut">No QR orders yet. Print your QR Standee Poster and scan it with a phone to test!</td></tr>';
-
-        $("pr-body").innerHTML = (res.printers || []).map((p) => {
-          const lvl = (v) => (v === null || v === undefined ? "—" : v + "%");
-          const supplies = (p.paper_level_percent == null && p.toner_level_percent == null && p.ink_level_percent == null)
-            ? "Status unavailable"
-            : `Paper ${lvl(p.paper_level_percent)} · Toner ${lvl(p.toner_level_percent)} · Ink ${lvl(p.ink_level_percent)}`;
-          return `<tr>
-            <td><b>${esc(p.printer_name)}</b></td>
-            <td><span class="pill ${esc(p.state)}">${esc(p.state)}</span></td>
-            <td>${p.queue_length || 0}</td>
-            <td class="mut">${esc(supplies)}</td>
-            <td class="mut">${esc((p.alerts || []).join(", ") || "—")}</td>
-          </tr>`;
-        }).join("") || '<tr><td colspan="5" class="mut">No printer telemetry yet — pair your Windows PC Agent to report printers.</td></tr>';
+        ordersCache = res.orders || [];
+        printersCache = res.printers || [];
+        $("q-updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN");
+        renderQueue();
       } catch (e) { if (!quiet) toast(e.message, "err"); }
     }
 
@@ -582,7 +777,6 @@
       } catch (e) { toast(e.message, "err"); }
     };
 
-    // Quick Open/Closed toggle
     $("hdr-toggle-open").onclick = async () => {
       try {
         const r = await callFn("branch-update-settings", { tenant_id: activeTenant.id, branch_id: activeBranch.id, is_open: !activeBranch.is_open });
@@ -591,7 +785,7 @@
       } catch (e) { toast(e.message, "err"); }
     };
 
-    // Printable QR Poster + High-Res A4 PNG Export
+    // Printable QR Standee Poster + High-Res A4 PNG Export
     function currentQrUrl() {
       const base = ($("p-base").value.trim() || "https://doctor4tech.github.io/PrintSetu/").replace(/\/?$/, "/");
       return `${base}?c=${encodeURIComponent(activeBranch?.short_code || "")}`;
@@ -617,10 +811,9 @@
       $("p-url-code").textContent = url;
       $("p-open-url").href = url;
 
-      const box = $("poster-qr");
-      box.innerHTML = "";
+      const box = $("poster-qr"); box.innerHTML = "";
       if (window.QRCode) {
-        new window.QRCode(box, { text: url, width: 230, height: 230, colorDark: "#0f172a", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
+        new window.QRCode(box, { text: url, width: 225, height: 225, colorDark: "#0f172a", colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H });
       } else {
         box.textContent = "QR library unavailable";
       }
@@ -636,49 +829,38 @@
     };
     $("p-dl-png").onclick = () => {
       renderPoster();
-      const qrCanvas = $("poster-qr").querySelector("canvas");
-      const qrImg = $("poster-qr").querySelector("img");
-      const srcEl = qrCanvas || qrImg;
+      const srcEl = $("poster-qr").querySelector("canvas") || $("poster-qr").querySelector("img");
       if (!srcEl) return toast("QR code is not ready yet.", "err");
 
-      const W = 1240, H = 1754; // A4 @ 150 DPI
+      const W = 1240, H = 1754;
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const ctx = cv.getContext("2d");
       const color = $("p-color").value || "#087ab7";
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
-      // Outer border
       ctx.strokeStyle = color; ctx.lineWidth = 18; ctx.strokeRect(36, 36, W - 72, H - 72);
-      // Header band
       ctx.fillStyle = color; ctx.fillRect(45, 45, W - 90, 340);
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
       ctx.font = "700 28px system-ui,sans-serif"; ctx.fillText("QR-SE-PRINT  ·  NO APP NEEDED", W / 2, 128);
       ctx.font = "800 72px system-ui,sans-serif"; ctx.fillText(activeTenant.name.slice(0, 28), W / 2, 232);
       ctx.font = "600 40px system-ui,sans-serif"; ctx.fillText(($("p-title").value || "Scan & Print Instantly").slice(0, 38), W / 2, 315);
-      // Counter badge
       ctx.fillStyle = "#f0f9ff"; ctx.fillRect(W / 2 - 230, 445, 460, 74);
       ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 3; ctx.strokeRect(W / 2 - 230, 445, 460, 74);
       ctx.fillStyle = "#075985"; ctx.font = "800 36px system-ui,sans-serif";
       ctx.fillText(`COUNTER: ${activeBranch.short_code}`, W / 2, 494);
-      // QR box
       const qs = 620, qx = (W - qs) / 2, qy = 570;
       ctx.strokeStyle = "#93c5fd"; ctx.setLineDash([16, 12]); ctx.lineWidth = 6; ctx.strokeRect(qx - 24, qy - 24, qs + 48, qs + 48);
       ctx.setLineDash([]);
       ctx.drawImage(srcEl, qx, qy, qs, qs);
-      // Subtitle
       ctx.fillStyle = "#0f172a"; ctx.font = "700 34px system-ui,sans-serif";
       ctx.fillText(($("p-sub").value || "Send PDFs & Photos from your phone").slice(0, 56), W / 2, 1295);
-      // 3 steps
       ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(110, 1345); ctx.lineTo(W - 110, 1345); ctx.stroke();
-      const steps = [["1. Scan QR", "Any phone camera"], ["2. Upload File", "Works on your 4G/5G"], ["3. Collect Print", "Show token number"]];
-      steps.forEach(([t, s], idx) => {
+      [["1. Scan QR", "Any phone camera"], ["2. Upload File", "Works on your 4G/5G"], ["3. Collect Print", "Show token number"]].forEach(([t, s], idx) => {
         const cx = 240 + idx * 380;
         ctx.fillStyle = "#0f172a"; ctx.font = "800 32px system-ui,sans-serif"; ctx.fillText(t, cx, 1420);
         ctx.fillStyle = "#64748b"; ctx.font = "500 24px system-ui,sans-serif"; ctx.fillText(s, cx, 1462);
       });
-      // Contact
       const contact = [$("p-addr").value.trim(), $("p-phone").value.trim() ? "Ph: " + $("p-phone").value.trim() : ""].filter(Boolean).join("  ·  ");
       if (contact) { ctx.fillStyle = "#334155"; ctx.font = "600 28px system-ui,sans-serif"; ctx.fillText(contact.slice(0, 68), W / 2, 1560); }
-      // Footer
       ctx.fillStyle = "#f8fafc"; ctx.fillRect(45, H - 135, W - 90, 90);
       ctx.fillStyle = "#64748b"; ctx.font = "600 24px system-ui,sans-serif";
       ctx.fillText(currentQrUrl() + "  ·  Powered by PrintSetu", W / 2, H - 80);
@@ -687,7 +869,7 @@
       a.download = `PrintSetu-QR-${activeBranch.short_code}.png`;
       a.href = cv.toDataURL("image/png");
       a.click();
-      toast("High-res A4 QR Poster PNG downloaded!", "ok");
+      toast("High-res A4 QR Poster PNG downloaded!");
     };
 
     // Windows Agent Key pairing
@@ -697,7 +879,7 @@
         lastGeneratedAgentKey = res.agent_key;
         $("ag-key-text").textContent = lastGeneratedAgentKey;
         $("ag-new-key").classList.remove("hidden");
-        toast("New Windows Agent key created — old key revoked.", "ok");
+        toast("New Windows Agent key created — old key revoked.");
       } catch (e) { toast(e.message, "err"); }
     };
     $("ag-copy-key").onclick = async () => {
@@ -708,7 +890,7 @@
       const cfg = { mode: "cloud", supabaseUrl: sbUrl, anonKey: sbKey, agentKey: lastGeneratedAgentKey, pollSeconds: 5, dryRun: false };
       const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "config.json"; a.click();
-      toast("config.json downloaded — place inside %LOCALAPPDATA%\\PrintSetuData\\", "ok");
+      toast("config.json downloaded — place inside %LOCALAPPDATA%\\PrintSetuData\\");
     };
 
     // Rates & Settings save
@@ -716,15 +898,10 @@
       e.preventDefault();
       try {
         const res = await callFn("branch-update-settings", {
-          tenant_id: activeTenant.id,
-          branch_id: activeBranch.id,
-          is_open: $("s-open").checked,
-          auto_print: $("s-autoprint").checked,
-          queue_paused: $("s-paused").checked,
-          default_expire_minutes: Number($("s-exp").value),
-          brand_color: $("s-color").value,
-          contact_phone: $("s-phone").value.trim(),
-          address: $("s-addr").value.trim(),
+          tenant_id: activeTenant.id, branch_id: activeBranch.id,
+          is_open: $("s-open").checked, auto_print: $("s-autoprint").checked,
+          queue_paused: $("s-paused").checked, default_expire_minutes: Number($("s-exp").value),
+          brand_color: $("s-color").value, contact_phone: $("s-phone").value.trim(), address: $("s-addr").value.trim(),
           pricing_config: {
             rates_paise: {
               ...(activeBranch.pricing_config?.rates_paise || {}),
@@ -745,7 +922,7 @@
         activeTenant.address = $("s-addr").value.trim();
         hydrateHeaderAndForms();
         renderPoster();
-        toast("Rates & shop settings saved!", "ok");
+        toast("Rates & shop settings saved!");
       } catch (err) { toast(err.message, "err"); }
     };
 
@@ -760,46 +937,69 @@
         $("plans-grid").innerHTML = paidPlans.map((p) => {
           const isCur = activeTenant.plan_id === p.id;
           return `<div class="plan-card ${isCur ? "current" : ""}">
-            <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b>${isCur ? '<span class="pill ACTIVE">CURRENT</span>' : ""}</div>
-            <div style="font-size:22px;font-weight:800;margin:8px 0;color:var(--brand)">${fmt(p.price_monthly_paise)}<span class="mut">/mo</span></div>
-            <div class="mut">${fmt(p.price_yearly_paise)}/yr · ${p.max_jobs_per_month} jobs/mo · ${p.max_branches} branch(es) · ${p.max_printers} printers</div>
-            <div class="row" style="margin-top:12px">
-              <button type="button" class="btn sm" onclick="window.__reqPlan('${esc(p.id)}','MONTHLY')">Request Monthly</button>
-              <button type="button" class="btn sec sm" onclick="window.__reqPlan('${esc(p.id)}','YEARLY')">Yearly</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <b style="font-size:15px">${esc(p.name)}</b>
+              ${isCur ? '<span class="pill ACTIVE">CURRENT</span>' : ""}
+            </div>
+            <div class="plan-price num">${fmt(p.price_monthly_paise)} <small>/ mo</small></div>
+            <div class="mut num">${fmt(p.price_yearly_paise)}/yr · ${fmtInt(p.max_jobs_per_month)} jobs/mo · ${p.max_branches} branch(es) · ${p.max_printers} printers</div>
+            <div class="row" style="margin-top:8px">
+              <button type="button" class="btn sm" style="flex:1" onclick="window.__reqPlan('${esc(p.id)}','MONTHLY')">Monthly</button>
+              <button type="button" class="btn sec sm" style="flex:1" onclick="window.__reqPlan('${esc(p.id)}','YEARLY')">Yearly</button>
             </div>
           </div>`;
         }).join("");
 
-        $("inv-body").innerHTML = (iRes.invoices || []).map((i) => `
-          <tr>
-            <td><code>${esc(i.invoice_number)}</code></td>
-            <td>${esc(i.plan_id)}</td>
-            <td>${esc(i.billing_cycle)}</td>
-            <td>${fmt(i.amount_paise)}</td>
-            <td><span class="pill ${esc(i.status)}">${esc(i.status)}</span></td>
-            <td class="mut">${new Date(i.created_at).toLocaleDateString()}</td>
-          </tr>`).join("") || '<tr><td colspan="6" class="mut">No invoices yet.</td></tr>';
+        const invs = iRes.invoices || [];
+        if (!invs.length) {
+          const empty = `<div class="empty"><b>No invoices yet</b>Request a plan upgrade above when you're ready.</div>`;
+          $("inv-body").innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+          $("inv-cards").innerHTML = empty;
+        } else {
+          $("inv-body").innerHTML = invs.map((i) => `<tr>
+            <td><code>${esc(i.invoice_number)}</code></td><td>${esc(i.plan_id)}</td><td>${esc(i.billing_cycle)}</td>
+            <td class="num"><b>${fmt(i.amount_paise)}</b></td><td><span class="pill ${esc(i.status)}"><span class="dot"></span>${esc(i.status)}</span></td>
+            <td class="mut">${new Date(i.created_at).toLocaleDateString("en-IN")}</td>
+          </tr>`).join("");
+          $("inv-cards").innerHTML = invs.map((i) => `<article class="m-card">
+            <div class="m-card-head">
+              <div><code style="font-weight:700">${esc(i.invoice_number)}</code><div class="mut">${new Date(i.created_at).toLocaleDateString("en-IN")}</div></div>
+              <span class="pill ${esc(i.status)}"><span class="dot"></span>${esc(i.status)}</span>
+            </div>
+            <div class="m-grid">
+              <div class="m-kv"><span>Plan</span><b>${esc(i.plan_id)} (${esc(i.billing_cycle)})</b></div>
+              <div class="m-kv"><span>Amount</span><b class="num">${fmt(i.amount_paise)}</b></div>
+            </div>
+          </article>`).join("");
+        }
       } catch (e) { toast(e.message, "err"); }
     }
     window.__reqPlan = async (planId, cycle) => {
       try {
         const res = await callFn("subscription-request-upgrade", { tenant_id: activeTenant.id, plan_id: planId, billing_cycle: cycle });
-        toast(`Upgrade invoice ${res.invoice.invoice_number} created (${fmt(res.invoice.amount_paise)}). Super Admin will activate after payment.`, "ok");
+        toast(`Upgrade invoice ${res.invoice.invoice_number} created (${fmt(res.invoice.amount_paise)}). Super Admin will activate after payment.`);
         loadBilling();
       } catch (e) { toast(e.message, "err"); }
     };
 
-    // Tabs
-    document.querySelectorAll(".tabs button").forEach((b) => {
+    // Filters & Tabs
+    $("q-search").addEventListener("input", renderQueue);
+    document.querySelectorAll("#q-filters .chip").forEach((c) => {
+      c.onclick = () => {
+        document.querySelectorAll("#q-filters .chip").forEach((x) => x.classList.remove("active"));
+        c.classList.add("active"); orderFilter = c.dataset.status; renderQueue();
+      };
+    });
+    document.querySelectorAll(".tabs-bar .tab-btn").forEach((b) => {
       b.onclick = () => {
-        document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("active"));
+        document.querySelectorAll(".tabs-bar .tab-btn").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
         ["queue", "qr", "agent", "settings", "billing"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
         if (b.dataset.tab === "qr") renderPoster();
         if (b.dataset.tab === "billing") loadBilling();
       };
     });
-    $("refresh-btn").onclick = () => { bootSession(); };
+    $("refresh-btn").onclick = bootSession;
 
     bootSession();
   })();
