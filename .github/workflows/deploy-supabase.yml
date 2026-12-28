@@ -82,6 +82,26 @@ jobs:
           cat /tmp/sa_resp.json
           if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then exit 1; fi
 
+      - name: Configure Auth Site URL & Redirect URLs
+        run: |
+          set -euo pipefail
+          SITE_URL="https://doctor4tech.github.io/PrintSetu/admin/shop.html"
+          ALLOW_LIST="https://doctor4tech.github.io/PrintSetu/admin/shop.html,https://doctor4tech.github.io/PrintSetu/admin/super-admin.html,https://doctor4tech.github.io/PrintSetu/**"
+          jq -n --arg s "$SITE_URL" --arg a "$ALLOW_LIST" '{site_url: $s, uri_allow_list: $a}' > /tmp/auth_patch.json
+          code=$(curl -sS -o /tmp/auth_resp.json -w "%{http_code}" \
+            -X PATCH "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/config/auth" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/auth_patch.json)
+          echo "Auth config PATCH HTTP=$code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Auth config update failed (HTTP $code): $(jq -c '{message,error}' /tmp/auth_resp.json 2>/dev/null || cat /tmp/auth_resp.json)"
+            exit 1
+          fi
+          curl -sfS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/config/auth" \
+            | jq '{site_url, uri_allow_list}'
+
       - name: Smoke-test deployed DB, RLS, and Edge Function
         run: |
           set -euo pipefail
