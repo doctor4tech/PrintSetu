@@ -53,7 +53,7 @@
         <div class="grid3" style="margin-top:12px">
           <button type="button" class="btn2" id="idScanClear">🧹 Clear</button>
           <button type="button" class="btn2" id="idScanDl">⬇ Download A4 PDF</button>
-          <button type="button" class="btn" id="idScanUse">Use in Upload &amp; Print</button>
+          <button type="button" class="btn" id="idScanUse">🖨 Print Directly</button>
         </div>
       </div>
 
@@ -91,7 +91,7 @@
         <div class="msg warn">Visual signatures or stamps are graphical marks only and are <b>not</b> cryptographic digital signatures.</div>
         <div class="grid2">
           <button type="button" class="btn2" id="idMakeDl">⬇ Download Front &amp; Back PDF</button>
-          <button type="button" class="btn" id="idMakeUse">Use in Upload &amp; Print</button>
+          <button type="button" class="btn" id="idMakeUse">🖨 Print Directly</button>
         </div>
       </div>
     `;
@@ -327,7 +327,7 @@
       try {
         const blob = await buildScanPdfBlob();
         const name = "ID-card" + (slots.back.bmp ? "-front-back" : "-front") + ".pdf";
-        if (onUseFile) onUseFile(new File([blob], name, { type: "application/pdf" }));
+        if (onUseFile) onUseFile(new File([blob], name, { type: "application/pdf" }), { paper: "A4", color: true });
       } catch (e) { say(e.message, "err"); }
     };
 
@@ -390,7 +390,7 @@
     };
     q("idMakeUse").onclick = async () => {
       const blob = await buildMakePdfBlob();
-      if (onUseFile) onUseFile(new File([blob], "id-card.pdf", { type: "application/pdf" }));
+      if (onUseFile) onUseFile(new File([blob], "id-card.pdf", { type: "application/pdf" }), { paper: "A4", color: true });
     };
 
     renderId();

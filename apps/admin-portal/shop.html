@@ -425,10 +425,10 @@
             <button type="button" class="chip" data-tool="tpl">📝 Templates</button>
             <button type="button" class="chip" data-tool="pdf">🛠 PDF Tools</button>
           </div>
-          <span class="mut">Runs right in your browser</span>
+          <span class="mut" id="tools-target-badge" style="font-weight:600;color:var(--brand)">🖨 Direct print to counter</span>
         </div>
         <div style="padding:10px">
-          <iframe id="shop-tools-frame" title="PrintSetu Print Tools" style="width:100%;min-height:780px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+          <iframe id="shop-tools-frame" title="PrintSetu Print Tools" style="width:100%;min-height:820px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
         </div>
       </section>
 
@@ -1347,15 +1347,28 @@
     function openShopTool(tool) {
       const frame = $("shop-tools-frame");
       const baseTools = isAndroidApp ? "../customer/index.html" : "../index.html";
-      const target = `${baseTools}?tool=${encodeURIComponent(tool)}`;
-      if (frame.dataset.tool !== tool) {
+      const sc = activeBranch?.short_code || "";
+      const qSc = sc ? `&c=${encodeURIComponent(sc)}` : "";
+      const target = `${baseTools}?tool=${encodeURIComponent(tool)}${qSc}`;
+      if ($("tools-target-badge")) {
+        $("tools-target-badge").textContent = sc ? `🖨 Direct print → ${sc}` : "🖨 Print Tools";
+      }
+      if (frame.dataset.tool !== tool || frame.dataset.sc !== sc) {
         frame.src = target;
         frame.dataset.tool = tool;
+        frame.dataset.sc = sc;
       }
       document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
         c.classList.toggle("active", c.dataset.tool === tool);
       });
     }
+    window.addEventListener("message", (ev) => {
+      if (ev.data?.type === "printsetu-order-sent") {
+        const tok = ev.data.order?.token_number || "";
+        toast(tok ? `🖨 Sent to print queue! Token ${tok}` : "🖨 Print job sent to queue!");
+        loadQueue(true);
+      }
+    });
     document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
       c.onclick = () => openShopTool(c.dataset.tool);
     });

@@ -77,7 +77,7 @@
       <textarea id="tpl-b3" rows="2"></textarea>
       <div class="grid2" style="margin-top:12px">
         <button type="button" class="btn" id="tpl-dl">Download A4 PDF</button>
-        <button type="button" class="btn sec" id="tpl-use">Use in Upload &amp; Print</button>
+        <button type="button" class="btn sec" id="tpl-use">🖨 Print Directly</button>
       </div>
     `;
     const q = (id) => root.querySelector("#" + id);
@@ -99,7 +99,7 @@
     q("tpl-use").onclick = async () => {
       const kind = q("tpl-kind").value;
       const blob = await buildTemplatePdf(kind, readFields());
-      if (typeof onUseFile === "function") onUseFile(new File([blob], `printsetu-${kind}.pdf`, { type: "application/pdf" }));
+      if (typeof onUseFile === "function") onUseFile(new File([blob], `printsetu-${kind}.pdf`, { type: "application/pdf" }), { paper: "A4", color: false });
     };
   }
 

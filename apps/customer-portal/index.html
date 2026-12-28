@@ -87,6 +87,8 @@
     #psCropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
     body.tool{background:transparent}
     body.tool header,body.tool #introBanner,body.tool .tabs,body.tool #commonSendBox{display:none!important}
+    body.tool.shop-send #commonSendBox{display:block!important;margin-top:14px;padding-top:14px;border-top:1.5px solid var(--bd)}
+    body.tool.shop-send #introBanner:not(.hide){display:block!important}
     body.tool main{max-width:960px;padding:4px 2px 16px}
     body.tool .card{border:0;padding:4px;background:transparent}
     .shop-initial{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--g);font-weight:800;font-size:15px;display:grid;place-items:center;flex-shrink:0;letter-spacing:.02em;box-shadow:0 1px 4px rgba(0,0,0,.15)}
@@ -214,9 +216,10 @@
         <div id="pvbox" role="status"></div>
 
         <!-- Embedded Tool Actions -->
-        <div id="toolActs" class="row hide" style="margin-top:12px">
-          <button type="button" class="btn" id="tDlPdf">⬇ Export Prepared PDF</button>
-          <button type="button" class="btn2" id="tClear">🧹 Clear All</button>
+        <div id="toolActs" class="grid3 hide" style="margin-top:12px">
+          <button type="button" class="btn" id="tPrintNow">🖨 Print Now</button>
+          <button type="button" class="btn2" id="tDlPdf">⬇ Export PDF</button>
+          <button type="button" class="btn2" id="tClear">🧹 Clear</button>
         </div>
 
         <!-- Common Print Settings & Submit -->
@@ -629,11 +632,20 @@
       draw();
     }
 
-    function useGeneratedFile(file) {
+    function useGeneratedFile(file, opts = {}) {
       files = [file];
+      if (opts?.paper && $("pp").querySelector(`option[value="${opts.paper}"]`)) $("pp").value = opts.paper;
+      if (typeof opts?.color === "boolean") $("cl").value = opts.color ? "1" : "0";
       switchTab("doc");
       draw();
-      say(`"${file.name}" is ready in Document / Photo tab. Tap Print Preview or Submit Print Request.`, "ok");
+      if (TOOL && shortCode) {
+        $("toolActs").classList.remove("hide");
+        say(`"${file.name}" is ready! Adjust copies/paper if needed, then tap 🖨 Send to Shop Printer below.`, "ok");
+        setTimeout(() => ($("send") || $("commonSendBox")).scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      } else {
+        say(`"${file.name}" is ready in Document / Photo tab. Tap Print Preview or Submit Print Request.`, "ok");
+        setTimeout(() => ($("commonSendBox") || $("out")).scrollIntoView({ behavior: "smooth", block: "nearest" }), 120);
+      }
     }
 
     const drop = $("drop"), inp = $("file");
@@ -651,25 +663,54 @@
       } catch (e) { say(e.message, "err"); }
       b.disabled = false; b.textContent = old;
     };
+    async function buildPreparedPdfBlob() {
+      if (!files.length) throw new Error("Choose files first.");
+      const out = await window.PDFLib.PDFDocument.create();
+      for (const f of files) {
+        if (isPdf(f)) {
+          const prep = await preparePdf(f, files.length === 1 ? selectedPageSpec() : "", $("or").value);
+          const src = await window.PDFLib.PDFDocument.load(await prep.blob.arrayBuffer());
+          (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+        } else if (isImg(f)) {
+          const pdf = await S.photosPdf([f], $("pp").value, $("or").value, $("en").value);
+          const src = await window.PDFLib.PDFDocument.load(await pdf.arrayBuffer());
+          (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+        } else throw new Error("Direct PDF print supports PDF and image files. Use Send to Shop Printer for Office files.");
+      }
+      return new Blob([await out.save()], { type: "application/pdf" });
+    }
     $("tClear").onclick = () => { files = []; $("pvbox").replaceChildren(); $("or").value = "auto"; $("pgMode").value = "all"; $("pg").value = ""; $("en").value = "off"; draw(); };
     $("tDlPdf").onclick = async () => {
-      if (!files.length) return say("Choose files first.", "err");
       try {
-        const out = await window.PDFLib.PDFDocument.create();
-        for (const f of files) {
-          if (isPdf(f)) {
-            const prep = await preparePdf(f, files.length === 1 ? selectedPageSpec() : "", $("or").value);
-            const src = await window.PDFLib.PDFDocument.load(await prep.blob.arrayBuffer());
-            (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
-          } else if (isImg(f)) {
-            const pdf = await S.photosPdf([f], $("pp").value, $("or").value, $("en").value);
-            const src = await window.PDFLib.PDFDocument.load(await pdf.arrayBuffer());
-            (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
-          } else throw new Error("Export to PDF supports PDF and image files.");
-        }
-        const blob = new Blob([await out.save()], { type: "application/pdf" });
+        const blob = await buildPreparedPdfBlob();
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PrintSetu-Prepared.pdf"; a.click();
       } catch (e) { say(e.message, "err"); }
+    };
+    $("tPrintNow").onclick = async () => {
+      const btn = $("tPrintNow"), old = btn.textContent;
+      btn.disabled = true; btn.textContent = "Preparing…";
+      try {
+        const blob = await buildPreparedPdfBlob();
+        const url = URL.createObjectURL(blob);
+        // If connected to shop cloud queue, also guide user clearly on direct printer vs browser dialog
+        const pf = document.createElement("iframe");
+        pf.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+        pf.src = url;
+        pf.onload = () => {
+          try {
+            pf.contentWindow.focus();
+            pf.contentWindow.print();
+          } catch {
+            window.open(url, "_blank", "noopener");
+          }
+          setTimeout(() => { pf.remove(); URL.revokeObjectURL(url); }, 60000);
+        };
+        document.body.appendChild(pf);
+        say(TOOL && shortCode
+          ? "Browser print dialog opened. For your paired Windows PC printer queue, tap 🖨 Send to Shop Printer below."
+          : "Print dialog opened for your prepared PDF.", "ok");
+      } catch (e) { say(e.message, "err"); }
+      finally { btn.disabled = false; btn.textContent = old; }
     };
 
     ["or", "en", "pg", "pgMode", "pp", "cp", "cl", "dx"].forEach((id) => {
@@ -803,7 +844,7 @@
     }
 
     async function loadBranch() {
-      if (TOOL) return;
+      if (TOOL && !shortCode) return;
       if (shortCode && cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey) {
         try {
           const info = await cloudCall("shop-info", { short_code: shortCode });
@@ -997,6 +1038,11 @@
             extra.textContent = "All tokens: " + submitted.map((r) => `${r.order.token_number} (${fmt(r.order.total_paise)})`).join(" · ");
             $("out").append(extra);
           }
+          try {
+            if (TOOL && window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: "printsetu-order-sent", order: last.order }, "*");
+            }
+          } catch {}
           startLiveTracking(last.tracking_token, $("out"));
         }
       } catch (e) { say(e.message, "err"); }
@@ -1047,9 +1093,13 @@
     window.PrintSetuTemplates?.mount($("tplRoot"), { onUseFile: useGeneratedFile });
     window.PrintSetuPdfTools?.mount($("pdfRoot"), { onUseFile: useGeneratedFile });
 
-    // Embedded counter mode (?tool=doc|id|pp|tpl|pdf)
+    // Embedded counter mode (?tool=doc|id|pp|tpl|pdf[&c=SHORT_CODE])
     if (TOOL && ["doc", "id", "pp", "tpl", "pdf"].includes(TOOL)) {
       document.body.classList.add("tool");
+      if (shortCode) {
+        document.body.classList.add("shop-send");
+        $("send").textContent = "🖨 Send to Shop Printer";
+      }
       if (TOOL === "doc") $("toolActs").classList.remove("hide");
       switchTab(TOOL);
     }

@@ -62,7 +62,7 @@
       <div class="grid3" style="margin-top:12px">
         <button type="button" class="btn sec" id="ppm-dl-png">Download Sheet PNG</button>
         <button type="button" class="btn" id="ppm-dl-pdf">Download Sheet PDF</button>
-        <button type="button" class="btn" id="ppm-use" style="background:#0e7490">Use in Upload &amp; Print</button>
+        <button type="button" class="btn" id="ppm-use" style="background:#0e7490">🖨 Print Directly</button>
       </div>
       <p class="muted" style="margin-bottom:0">Note: Automated AI background removal requires a server-side provider (Cloudflare/Replicate); manual backdrop fill is always available offline.</p>
     `;
@@ -205,7 +205,9 @@
     q("ppm-use").onclick = async () => {
       const blob = await buildSheetPdf();
       if (typeof onUseFile === "function") {
-        onUseFile(new File([blob], "passport-sheet.pdf", { type: "application/pdf" }));
+        const pKey = q("ppm-paper").value;
+        const paper = ["A4", "A5", "4X6"].includes(pKey) ? pKey : "A4";
+        onUseFile(new File([blob], "passport-sheet.pdf", { type: "application/pdf" }), { paper, color: true });
       }
     };
 

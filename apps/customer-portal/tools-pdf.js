@@ -41,7 +41,7 @@
       </div>
       <div class="grid2" style="margin-top:10px">
         <button type="button" class="btn" id="pdf-run">Download Processed PDF</button>
-        <button type="button" class="btn sec" id="pdf-use">Use in Upload &amp; Print</button>
+        <button type="button" class="btn sec" id="pdf-use">🖨 Print Directly</button>
       </div>
 
       <hr style="border:0;border-top:1px solid #e2e8f0;margin:18px 0">
@@ -51,7 +51,7 @@
       <div id="pdf-merge-list" class="muted" style="margin:6px 0">Select 2 or more PDFs to merge in order.</div>
       <div class="grid2" style="margin-top:8px">
         <button type="button" class="btn" id="pdf-merge-dl">Merge &amp; Download PDF</button>
-        <button type="button" class="btn sec" id="pdf-merge-use">Merge &amp; Use for Print</button>
+        <button type="button" class="btn sec" id="pdf-merge-use">🖨 Merge &amp; Print</button>
       </div>
 
       <div id="pdf-msg" class="msg hidden" style="margin-top:12px"></div>

@@ -61,7 +61,11 @@ if "PrintSetuUpdaterPlugin" not in act:
         "import com.getcapacitor.BridgeActivity;",
         """import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.printsetu.updater.PrintSetuUpdaterPlugin;""",
@@ -69,13 +73,25 @@ import com.printsetu.updater.PrintSetuUpdaterPlugin;""",
     )
     insets_code = """registerPlugin(PrintSetuUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#0c1726"));
-        getWindow().setNavigationBarColor(Color.parseColor("#0c1726"));
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        int sysBarColor = Color.parseColor("#0c1726");
+        getWindow().setStatusBarColor(sysBarColor);
+        getWindow().setNavigationBarColor(sysBarColor);
+        getWindow().getDecorView().setBackgroundColor(sysBarColor);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (ic != null) {
             ic.setAppearanceLightStatusBars(false);
             ic.setAppearanceLightNavigationBars(false);
+        }
+        View contentView = findViewById(android.R.id.content);
+        if (contentView != null) {
+            contentView.setBackgroundColor(sysBarColor);
+            ViewCompat.setOnApplyWindowInsetsListener(contentView, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(contentView);
         }"""
     if "onCreate(Bundle" in act:
         act = re.sub(r"super\.onCreate\([^)]*\);", insets_code, act, count=1)
