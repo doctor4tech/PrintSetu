@@ -173,8 +173,6 @@
     .plan-price small{font-size:13px;font-weight:500;color:var(--mut)}
 
     pre.codebox{background:#0c1726;color:#e2e8f0;padding:12px 14px;border-radius:10px;font-size:12.5px;overflow-x:auto;margin:8px 0}
-    details.adv{margin-top:12px;font-size:12px;color:var(--mut)}
-    details.adv summary{cursor:pointer}
 
     /* ── Printable QR Standee Poster ── */
     .poster-wrap{display:flex;justify-content:center;padding:8px 0}
@@ -239,14 +237,6 @@
         </div>
         <input id="a-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" style="margin-top:5px">
         <button class="btn" id="auth-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Shop Portal</button>
-
-        <details class="adv">
-          <summary>Connection settings</summary>
-          <label for="sb-url">Cloud API URL</label>
-          <input id="sb-url" type="url" placeholder="https://api.yourprintsetu.com">
-          <label for="sb-key">Public Client Key</label>
-          <input id="sb-key" placeholder="Auto-configured">
-        </details>
       </form>
 
       <form id="forgot-form" class="hidden">
@@ -584,8 +574,9 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
     const defaults = window.PRINTSETU_CLOUD_CONFIG || {};
-    let sbUrl = (localStorage.getItem("ps-shop-sb-url") || defaults.supabaseUrl || "").replace(/\/+$/, "");
-    let sbKey = (localStorage.getItem("ps-shop-sb-key") || defaults.supabaseAnonKey || "").trim();
+    let sbUrl = (defaults.supabaseUrl || "").replace(/\/+$/, "");
+    let sbKey = (defaults.supabaseAnonKey || "").trim();
+    try { localStorage.removeItem("ps-shop-sb-url"); localStorage.removeItem("ps-shop-sb-key"); } catch {}
     let jwt = localStorage.getItem("ps-shop-jwt") || "";
     let authMode = "login";
     let session = null;
@@ -619,9 +610,6 @@
         if (appsLink.previousElementSibling?.classList.contains("mut")) appsLink.previousElementSibling.classList.add("hidden");
       }
     }
-
-    $("sb-url").value = sbUrl;
-    $("sb-key").value = sbKey;
 
     function toast(text, kind = "ok") {
       const el = $("toast"); el.textContent = text; el.className = "msg " + kind;
@@ -683,25 +671,17 @@
 
     $("forgot-form").onsubmit = async (e) => {
       e.preventDefault();
-      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
-      sbKey = ($("sb-key").value.trim() || sbKey);
       if (!sbUrl || !sbKey) return authMsg("Cloud connection is not configured yet.");
       const email = $("f-email").value.trim();
       if (!email) return authMsg("Please enter your registered email address.");
       const btn = $("forgot-submit");
-      btn.disabled = true; btn.textContent = "Sending…";
+      btn.disabled = true; btn.textContent = "Checking account…";
       try {
         const redirectTo = isAndroidApp
           ? "https://doctor4tech.github.io/PrintSetu/admin/shop.html"
           : (location.origin + location.pathname);
-        const res = await fetch(sbUrl + "/auth/v1/recover?redirect_to=" + encodeURIComponent(redirectTo), {
-          method: "POST",
-          headers: { "content-type": "application/json", apikey: sbKey },
-          body: JSON.stringify({ email, redirect_to: redirectTo }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Could not send reset link (HTTP " + res.status + ")");
-        authMsg("If an account exists for " + email + ", a password reset link has been sent. Check your inbox (and Spam folder), then click the link to set a new password.", "ok");
+        const data = await callFn("shop-request-password-reset", { email, redirect_to: redirectTo });
+        authMsg(data.message || ("Password reset link sent to " + email + ". Please check your inbox (and Spam folder)."), "ok");
       } catch (err) {
         authMsg(err.message, "err");
       } finally {
@@ -716,8 +696,6 @@
       if (pw.length < 6) return authMsg("Password must be at least 6 characters.");
       if (pw !== pw2) return authMsg("Passwords do not match.");
       if (!recoveryToken) return authMsg("Reset link expired or missing. Request a new link.");
-      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
-      sbKey = ($("sb-key").value.trim() || sbKey);
       const btn = $("reset-submit");
       btn.disabled = true; btn.textContent = "Updating…";
       try {
@@ -742,11 +720,7 @@
 
     $("auth-form").onsubmit = async (e) => {
       e.preventDefault();
-      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
-      sbKey = ($("sb-key").value.trim() || sbKey);
       if (!sbUrl || !sbKey) return authMsg("Cloud connection is not configured yet.");
-      localStorage.setItem("ps-shop-sb-url", sbUrl);
-      localStorage.setItem("ps-shop-sb-key", sbKey);
       $("auth-submit").disabled = true;
       try {
         const endpoint = authMode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";

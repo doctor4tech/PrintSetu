@@ -179,8 +179,6 @@
     .modal-head h3{margin:0;font-size:17px}
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     @media(max-width:480px){.grid2{grid-template-columns:1fr}}
-    details.adv{margin-top:12px;font-size:12px;color:var(--mut)}
-    details.adv summary{cursor:pointer;font-weight:500}
   </style>
 </head>
 <body>
@@ -202,14 +200,6 @@
         <label for="sa-pass">Password</label>
         <input id="sa-pass" type="password" autocomplete="current-password" placeholder="••••••••" required>
         <button class="btn" id="sa-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Console</button>
-
-        <details class="adv">
-          <summary>Connection settings</summary>
-          <label for="sb-url">Cloud API URL</label>
-          <input id="sb-url" type="url" placeholder="https://api.yourprintsetu.com">
-          <label for="sb-key">Public Client Key</label>
-          <input id="sb-key" placeholder="Auto-configured">
-        </details>
       </form>
       <div id="sa-auth-links" style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;font-size:12.5px">
         <a id="back-apps-auth" class="hidden" href="../index.html" style="color:var(--brand);font-weight:600;text-decoration:none">← All Modes</a>
@@ -397,8 +387,9 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
     const cloudDefaults = window.PRINTSETU_CLOUD_CONFIG || {};
-    let sbUrl = localStorage.getItem("ps-sb-url") || cloudDefaults.supabaseUrl || "";
-    let sbKey = localStorage.getItem("ps-sb-key") || cloudDefaults.supabaseAnonKey || "";
+    let sbUrl = (cloudDefaults.supabaseUrl || "").replace(/\/+$/, "");
+    let sbKey = (cloudDefaults.supabaseAnonKey || "").trim();
+    try { localStorage.removeItem("ps-sb-url"); localStorage.removeItem("ps-sb-key"); } catch {}
     let jwt = localStorage.getItem("ps-sa-jwt") || "";
     let plans = [];
     let tenants = [];
@@ -419,9 +410,6 @@
       ["sa-shop-link-auth", "sa-shop-link-hdr"].forEach((id) => $(id)?.classList.add("hidden"));
     }
 
-    if (sbUrl) $("sb-url").value = sbUrl;
-    if (sbKey) $("sb-key").value = sbKey;
-
     function toast(text, kind = "ok") {
       const el = $("toast"); el.textContent = text; el.className = "msg " + kind;
       clearTimeout(toast._t);
@@ -441,15 +429,11 @@
 
     $("cfg-form").onsubmit = async (e) => {
       e.preventDefault();
-      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
-      sbKey = ($("sb-key").value.trim() || sbKey);
       if (!sbUrl || !sbKey) {
         $("auth-msg").textContent = "Cloud connection is not configured yet.";
         $("auth-msg").className = "msg err";
         return;
       }
-      localStorage.setItem("ps-sb-url", sbUrl);
-      localStorage.setItem("ps-sb-key", sbKey);
       const btn = $("sa-submit"); btn.disabled = true; btn.textContent = "Signing in…";
       try {
         const res = await fetch(sbUrl + "/auth/v1/token?grant_type=password", {

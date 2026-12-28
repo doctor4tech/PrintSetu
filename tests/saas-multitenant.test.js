@@ -80,9 +80,15 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   assert.match(shop, /id="forgot-form"/);
   assert.match(shop, /id="reset-form"/);
   assert.match(shop, /id="chg-pass-form"/);
-  assert.match(shop, /\/auth\/v1\/recover/);
+  assert.match(shop, /shop-request-password-reset/);
   assert.match(shop, /\/auth\/v1\/user/);
   assert.match(shop, /recovery/);
+  assert.match(fn, /shop-request-password-reset/);
+  assert.match(fn, /ps_auth_user_exists/);
+  const rpcSql = readFileSync("supabase/migrations/20261228000400_printsetu_auth_exists_rpc.sql", "utf8");
+  assert.match(rpcSql, /ps_auth_user_exists/);
+  assert.match(rpcSql, /revoke all on function public\.ps_auth_user_exists\(text\) from public, anon, authenticated/i);
+  assert.match(rpcSql, /grant execute on function public\.ps_auth_user_exists\(text\) to service_role/i);
 
   // Customer portal live Token/Printing/Queue/Completed animations, logo/initials & clean footer
   assert.match(cust, /printer-anim/);
@@ -94,10 +100,14 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   const pp = readFileSync("apps/customer-portal/tools-passport.js", "utf8");
   assert.match(pp, /max="6"/);
 
-  // White-label check: hide project ID and visible Supabase branding in web portals
+  // White-label check: hide project ID, Connection settings UI, and visible Supabase branding in web portals
   for (const html of [sa, shop, cust]) {
     assert.doesNotMatch(html, /aentgtjbgwhjksjcjuio/i);
     assert.doesNotMatch(html, /custom Supabase project|Supabase URL|Supabase Cloud|this Supabase project/i);
+  }
+  for (const html of [sa, shop]) {
+    assert.doesNotMatch(html, /Connection settings/i);
+    assert.doesNotMatch(html, /id="sb-url"|id="sb-key"/);
   }
 });
 

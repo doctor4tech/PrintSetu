@@ -206,6 +206,38 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "shop-request-password-reset") {
+      const email = String(input.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json({ error: "Please enter a valid email address." }, 400);
+      }
+      const { data: exists, error: exErr } = await admin.rpc("ps_auth_user_exists", { p_email: email });
+      if (exErr) return json({ error: "Could not verify account right now: " + exErr.message }, 500);
+      if (!exists) {
+        return json({ error: "Account not found. Please check your email or register a shop first." }, 404);
+      }
+
+      const defaultRedirect = "https://doctor4tech.github.io/PrintSetu/admin/shop.html";
+      const reqRedirect = String(input.redirect_to || "").trim();
+      const redirectTo = reqRedirect.startsWith("https://doctor4tech.github.io/PrintSetu/") ? reqRedirect : defaultRedirect;
+      const recoverKey = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || serviceKey;
+
+      const recRes = await fetch(`${supabaseUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: recoverKey },
+        body: JSON.stringify({ email, redirect_to: redirectTo }),
+      });
+      const recData = await recRes.json().catch(() => ({}));
+      if (!recRes.ok) {
+        const msg = recData.error_description || recData.msg || recData.error || `Could not send reset email (HTTP ${recRes.status})`;
+        return json({ error: msg }, recRes.status >= 400 && recRes.status < 600 ? recRes.status : 502);
+      }
+      return json({
+        ok: true,
+        message: `Password reset link sent to ${email}. Please check your inbox (and Spam folder).`,
+      });
+    }
+
     if (action === "estimate-price") {
       const code = String(input.short_code || "").trim().toUpperCase();
       const { data: branch } = await admin.from("ps_branches").select("id,pricing_config").eq("short_code", code).maybeSingle();
