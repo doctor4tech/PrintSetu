@@ -41,20 +41,28 @@ jobs:
           set -euo pipefail
           WIN_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Setup.exe.sha256)
           AND_SHA=$(awk '{print $1}' rel/android/PrintSetu-Counter.apk.sha256)
+          WIN_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Windows Installer" --status success --limit 1 --json databaseId,number --jq '.[0].number')
+          AND_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build & Validate Android Counter APK" --status success --limit 1 --json databaseId,number --jq '.[0].number')
+          WIN_VER="0.1.${WIN_RUN}"
+          AND_VER="0.1.${AND_RUN}"
           cat > rel/notes.md <<EOF
           ## PrintSetu $TAG (Pre-release)
 
-          Standalone local-first smart printing, photocopy & document-services platform.
+          Standalone multi-tenant QR-se-Print & local-first smart printing platform.
 
-          ### Live PWA Preview
+          - Windows Build: \`v$WIN_VER\`
+          - Android Build: \`v$AND_VER\`
+
+          ### Live Web & PWA
           - Customer Portal PWA: https://doctor4tech.github.io/PrintSetu/
-          - Counter & Admin Portal: https://doctor4tech.github.io/PrintSetu/admin/
+          - Shop Owner Cloud Portal: https://doctor4tech.github.io/PrintSetu/admin/shop.html
+          - Super Admin Console: https://doctor4tech.github.io/PrintSetu/admin/super-admin.html
           - Downloads Hub: https://doctor4tech.github.io/PrintSetu/downloads.html
 
           ### Included Installers
-          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`)** — self-contained per-user Inno Setup installer bundling SHA-256-verified Node.js 22 LTS (\`node:sqlite\`), portable SumatraPDF 3.6.1, and symlink-free production dependencies. Preserves \`%LOCALAPPDATA%\\PrintSetuData\` across upgrades.
+          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`, v$WIN_VER)** — self-contained per-user Inno Setup installer bundling SHA-256-verified Node.js 22 LTS (\`node:sqlite\`), portable SumatraPDF 3.6.1, symlink-free dependencies, and in-app update checker. Preserves \`%LOCALAPPDATA%\\PrintSetuData\` across upgrades.
             - SHA-256: \`$WIN_SHA\`
-          - **Android Counter App (\`PrintSetu-Counter.apk\`)** — standalone \`com.printsetu.counter\` debug-signed APK with LAN/cloud health-checked connection screen and bundled offline Counter Portal.
+          - **Android Counter App (\`PrintSetu-Counter.apk\`, v$AND_VER)** — standalone \`com.printsetu.counter\` debug-signed APK with Shop Owner & Super Admin PWA login, local Wi-Fi Agent mode, bundled Print Tools, and in-app update checker.
             - SHA-256: \`$AND_SHA\`
 
           ### Known Limitations

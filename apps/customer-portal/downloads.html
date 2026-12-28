@@ -29,17 +29,17 @@
     <div class="card">
       <h2 style="margin-top:0">Windows PrintSetu Agent Installer</h2>
       <p class="muted">Self-contained per-user installer bundling Node.js 22 LTS (<code>node:sqlite</code>), SumatraPDF 3.6.1, and production dependencies. Business data is kept separately in <code>%LOCALAPPDATA%\PrintSetuData</code> and preserved across upgrades.</p>
-      <a class="btn" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe">Download PrintSetu-Setup.exe</a>
-      <a class="btn sec" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe.sha256">SHA-256</a>
-      <p class="muted" style="margin-bottom:0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
+      <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe">Download PrintSetu-Setup.exe</a>
+      <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe.sha256">SHA-256</a>
+      <p class="muted" id="dl-win-meta" style="margin-bottom:0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
     </div>
 
     <div class="card">
       <h2 style="margin-top:0">Android Counter Portal APK (<code>com.printsetu.counter</code>)</h2>
-      <p class="muted">Connects to your shop's Windows PrintSetu Agent over local Wi-Fi or an optional PrintSetu Cloud Relay URL. Includes bundled offline Counter Portal UI.</p>
-      <a class="btn" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk">Download PrintSetu-Counter.apk</a>
-      <a class="btn sec" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk.sha256">SHA-256</a>
-      <p class="muted" style="margin-bottom:0">Debug-signed pre-release APK for sideload testing.</p>
+      <p class="muted">Shop Owner &amp; Super Admin PWA login plus local Wi-Fi Windows Agent connection. Includes bundled offline portals and in-app update checker.</p>
+      <a class="btn" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk">Download PrintSetu-Counter.apk</a>
+      <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk.sha256">SHA-256</a>
+      <p class="muted" id="dl-apk-meta" style="margin-bottom:0">Debug-signed pre-release APK for sideload testing.</p>
     </div>
 
     <div class="card">
@@ -49,8 +49,26 @@
       <a class="btn" href="./admin/shop.html">Shop Owner Cloud Portal &amp; QR Poster</a>
       <a class="btn sec" href="./admin/">Open Local Counter Portal</a>
       <a class="btn sec" href="./admin/super-admin.html">Super Admin Console</a>
-      <a class="btn sec" href="https://github.com/doctor4tech/PrintSetu/releases/tag/v0.1.0-alpha.1">View Release Notes</a>
+      <a class="btn sec" id="dl-notes" href="https://github.com/doctor4tech/PrintSetu/releases/tag/v0.1.0-alpha.1">View Release Notes</a>
     </div>
   </main>
+  <script>
+    fetch("./latest-version.json?t=" + Date.now()).then((r) => r.ok ? r.json() : null).then((m) => {
+      if (!m) return;
+      if (m.windows?.url) document.getElementById("dl-win").href = m.windows.url;
+      if (m.windows?.sha256_url) document.getElementById("dl-win-sha").href = m.windows.sha256_url;
+      if (m.windows?.version) {
+        const mb = m.windows.size_bytes ? " · " + (m.windows.size_bytes / 1048576).toFixed(1) + " MB" : "";
+        document.getElementById("dl-win-meta").textContent = "Latest: v" + m.windows.version + " (" + (m.release_tag || "") + ")" + mb + " · Pre-release (unsigned).";
+      }
+      if (m.android?.url) document.getElementById("dl-apk").href = m.android.url;
+      if (m.android?.sha256_url) document.getElementById("dl-apk-sha").href = m.android.sha256_url;
+      if (m.android?.version) {
+        const mb = m.android.size_bytes ? " · " + (m.android.size_bytes / 1048576).toFixed(1) + " MB" : "";
+        document.getElementById("dl-apk-meta").textContent = "Latest: v" + m.android.version + " (" + (m.release_tag || "") + ")" + mb + " · Debug-signed pre-release APK.";
+      }
+      if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
+    }).catch(() => {});
+  </script>
 </body>
 </html>

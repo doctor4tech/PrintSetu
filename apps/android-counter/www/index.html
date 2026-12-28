@@ -102,6 +102,21 @@
       <div id="status" class="status" role="status" aria-live="polite">Ready. Enter your shop Agent URL to connect.</div>
     </details>
 
+    <div class="upd-card" style="margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#0d1626;padding:12px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#e2e8f0">App &amp; Installer Updates</div>
+          <div id="upd-cur" style="font-size:11.5px;color:var(--muted)">Installed: v0.1.x</div>
+        </div>
+        <button id="upd-check" type="button" style="width:auto;margin:0;padding:8px 12px;font-size:12.5px">↻ Check Update</button>
+      </div>
+      <div id="upd-status" class="status hidden" role="status" aria-live="polite"></div>
+      <div id="upd-links" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <a id="upd-apk" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="flex:1;min-width:130px;text-align:center;text-decoration:none;background:#16a34a;color:#fff;font-size:12.5px;font-weight:700;padding:9px 10px;border-radius:9px">⬇ Update APK</a>
+        <a id="upd-win" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="flex:1;min-width:130px;text-align:center;text-decoration:none;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:12.5px;font-weight:600;padding:9px 10px;border-radius:9px">⬇ Windows Installer</a>
+      </div>
+    </div>
+
     <div class="quick-row">
       <a href="./customer/index.html">Open Print Tools ↗</a>
     </div>
@@ -208,6 +223,69 @@
       setStatus("Device appears offline. Connect to internet for Cloud login or shop Wi-Fi for local Agent.", "warn");
     }
     refreshSavedButtons();
+
+    // App & Installer update checker
+    const UPD_FEED = "https://doctor4tech.github.io/PrintSetu/latest-version.json";
+    const updCurEl = document.getElementById("upd-cur");
+    const updBtn = document.getElementById("upd-check");
+    const updStatus = document.getElementById("upd-status");
+    const updLinks = document.getElementById("upd-links");
+    const updApk = document.getElementById("upd-apk");
+    const updWin = document.getElementById("upd-win");
+    let installedVersion = "0.1.0";
+    let installedCode = 0;
+
+    function cmpVer(a, b) {
+      const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+      }
+      return 0;
+    }
+
+    fetch("./app-version.json").then((r) => r.ok ? r.json() : null).then((m) => {
+      if (m && m.version) {
+        installedVersion = String(m.version);
+        installedCode = Number(m.version_code || 0);
+        updCurEl.textContent = "Installed: v" + installedVersion + (installedCode ? " (build " + installedCode + ")" : "");
+      }
+    }).catch(() => {});
+
+    updBtn.onclick = async () => {
+      updBtn.disabled = true;
+      updBtn.textContent = "Checking…";
+      updStatus.classList.remove("hidden", "ok", "err", "warn");
+      updStatus.textContent = "Checking for latest APK & Windows Installer…";
+      try {
+        const res = await fetch(UPD_FEED + "?t=" + Date.now());
+        if (!res.ok) throw new Error("Feed returned HTTP " + res.status);
+        const m = await res.json();
+        const remoteApkVer = m.android?.version || m.release_tag || "";
+        const remoteWinVer = m.windows?.version || m.release_tag || "";
+        if (m.android?.url) updApk.href = m.android.url;
+        if (m.windows?.url) updWin.href = m.windows.url;
+        updLinks.classList.remove("hidden");
+
+        const newer = Boolean(remoteApkVer && cmpVer(remoteApkVer, installedVersion) > 0);
+        const apkMb = m.android?.size_bytes ? " (" + (m.android.size_bytes / 1048576).toFixed(1) + " MB)" : "";
+        const winMb = m.windows?.size_bytes ? " (" + (m.windows.size_bytes / 1048576).toFixed(1) + " MB)" : "";
+        if (newer) {
+          updStatus.className = "status ok";
+          updStatus.textContent = "Update available! APK v" + remoteApkVer + apkMb + " · Windows v" + remoteWinVer + winMb + ". Tap Update APK to download.";
+        } else {
+          updStatus.className = "status ok";
+          updStatus.textContent = "You are up to date (v" + installedVersion + "). Latest release: " + (m.release_tag || "latest") + apkMb + " · Windows v" + remoteWinVer + winMb + ".";
+        }
+      } catch (err) {
+        updStatus.className = "status err";
+        updStatus.textContent = "Could not check updates: " + (err && err.message ? err.message : "Network error") + ". Open Downloads below to update manually.";
+        updLinks.classList.remove("hidden");
+      } finally {
+        updBtn.disabled = false;
+        updBtn.textContent = "↻ Check Update";
+      }
+    };
   </script>
 </body>
 </html>

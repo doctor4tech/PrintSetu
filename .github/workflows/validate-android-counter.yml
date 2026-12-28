@@ -137,6 +137,11 @@ jobs:
           manifest_path.write_text(manifest, encoding="utf-8")
 
           build_num = int(os.environ["BUILD_NUM"])
+          import json
+          Path("www/app-version.json").write_text(
+              json.dumps({"app": "android", "version": f"0.1.{build_num}", "version_code": build_num}, indent=2),
+              encoding="utf-8",
+          )
           gradle_path = Path("android/app/build.gradle")
           gradle = gradle_path.read_text(encoding="utf-8")
           gradle = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', gradle, count=1)

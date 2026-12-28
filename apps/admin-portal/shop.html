@@ -449,6 +449,16 @@
               <li>Place <code>config.json</code> inside <code>%LOCALAPPDATA%\PrintSetuData\config.json</code> and restart the PrintSetu Agent.</li>
             </ol>
           </div>
+          <div class="sub-card" style="margin-top:16px">
+            <h4>App &amp; Installer Updates</h4>
+            <p class="mut" style="font-size:12.5px;margin:0 0 10px">Check for the latest Windows PC Installer (<code>PrintSetu-Setup.exe</code>) and Android Counter APK (<code>PrintSetu-Counter.apk</code>). Upgrading preserves all shop data.</p>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="shop-upd-check">↻ Check for Updates</button>
+              <a class="btn sec sm" id="shop-upd-win" href="../downloads.html" target="_blank" rel="noopener">⬇ Windows Installer</a>
+              <a class="btn sec sm" id="shop-upd-apk" href="../downloads.html" target="_blank" rel="noopener">⬇ Android APK</a>
+            </div>
+            <div id="shop-upd-msg" class="msg hidden" style="margin-top:10px"></div>
+          </div>
         </div>
       </section>
 
@@ -1168,6 +1178,30 @@
         if (b.dataset.tab === "billing") loadBilling();
       };
     });
+    $("shop-upd-check").onclick = async () => {
+      const btn = $("shop-upd-check");
+      const msg = $("shop-upd-msg");
+      btn.disabled = true; btn.textContent = "Checking…";
+      msg.className = "msg"; msg.textContent = "Checking for the latest Windows Installer & Android APK…";
+      try {
+        const feedBase = isAndroidApp ? "https://doctor4tech.github.io/PrintSetu/latest-version.json" : "../latest-version.json";
+        const r = await fetch(feedBase + "?t=" + Date.now());
+        if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
+        const m = await r.json();
+        if (m.windows?.url) $("shop-upd-win").href = m.windows.url;
+        if (m.android?.url) $("shop-upd-apk").href = m.android.url;
+        const winMb = m.windows?.size_bytes ? ` (${(m.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const apkMb = m.android?.size_bytes ? ` (${(m.android.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        msg.className = "msg ok";
+        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · Android <b>v${esc(m.android?.version || "—")}</b>${apkMb}. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = "Could not check updates: " + (err.message || "Network error") + ". Use the download buttons above.";
+      } finally {
+        btn.disabled = false; btn.textContent = "↻ Check for Updates";
+      }
+    };
+
     $("refresh-btn").onclick = bootSession;
 
     bootSession();

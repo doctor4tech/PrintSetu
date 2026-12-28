@@ -33,4 +33,13 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   assert.match(shop, /back-apps-hdr/);
   assert.match(sa, /back-apps-hdr/);
+
+  // In-app update check buttons & real build version stamping
+  assert.match(entry, /id="upd-check"/);
+  assert.match(entry, /app-version\.json/);
+  assert.match(entry, /latest-version\.json/);
+  assert.match(wf, /app-version\.json/);
+  assert.match(portal, /id="upd-check-btn"/);
+  assert.match(portal, /\/api\/updates\/check/);
+  assert.match(shop, /id="shop-upd-check"/);
 });

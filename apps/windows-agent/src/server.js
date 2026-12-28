@@ -70,7 +70,32 @@ const REPO_ROOT = resolve(__dirname, "../../..");
 const CUSTOMER_PORTAL_DIR = join(REPO_ROOT, "apps/customer-portal");
 const ADMIN_PORTAL_DIR = join(REPO_ROOT, "apps/admin-portal");
 
-export const AGENT_VERSION = "0.1.0";
+function readStampedVersion() {
+  try {
+    const p = resolve(__dirname, "../app-version.json");
+    if (existsSync(p)) {
+      const meta = JSON.parse(readFileSync(p, "utf8"));
+      if (meta && typeof meta.version === "string" && meta.version.trim()) return meta.version.trim();
+    }
+  } catch {}
+  return "0.1.0";
+}
+
+export const AGENT_VERSION = readStampedVersion();
+const DEFAULT_UPDATE_FEED_URL = "https://doctor4tech.github.io/PrintSetu/latest-version.json";
+
+function compareVersions(a, b) {
+  const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
 
 export function createPrintSetuServer(options = {}) {
   const dataDir = resolve(options.dataDir || process.env.PRINTSETU_DATA_DIR || join(REPO_ROOT, "data"));
@@ -1805,8 +1830,42 @@ export function createPrintSetuServer(options = {}) {
         current_version: AGENT_VERSION,
         channel: "stable",
         update_feed_configured: Boolean(process.env.PRINTSETU_UPDATE_FEED_URL),
+        feed_url: process.env.PRINTSETU_UPDATE_FEED_URL || DEFAULT_UPDATE_FEED_URL,
         logs,
       });
+    }
+
+    if (method === "GET" && path === "/api/updates/check") {
+      const feedUrl = process.env.PRINTSETU_UPDATE_FEED_URL || DEFAULT_UPDATE_FEED_URL;
+      try {
+        const resp = await fetch(`${feedUrl}${feedUrl.includes("?") ? "&" : "?"}t=${Date.now()}`, {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const manifest = await resp.json();
+        const remoteWinVer = manifest?.windows?.version || manifest?.release_tag || "";
+        const updateAvailable = Boolean(remoteWinVer && compareVersions(remoteWinVer, AGENT_VERSION) > 0);
+        return sendJson(res, 200, {
+          ok: true,
+          current_version: AGENT_VERSION,
+          feed_url: feedUrl,
+          release_tag: manifest?.release_tag || null,
+          release_url: manifest?.release_url || null,
+          published_at: manifest?.published_at || null,
+          update_available: updateAvailable,
+          windows: manifest?.windows || null,
+          android: manifest?.android || null,
+          downloads_page: manifest?.downloads_page || "https://doctor4tech.github.io/PrintSetu/downloads.html",
+        });
+      } catch (err) {
+        return sendJson(res, 200, {
+          ok: false,
+          current_version: AGENT_VERSION,
+          feed_url: feedUrl,
+          error: err?.message || "Could not reach update feed",
+          downloads_page: "https://doctor4tech.github.io/PrintSetu/downloads.html",
+        });
+      }
     }
 
     throw new AppError("NOT_FOUND", `Route not found: ${method} ${path}`, 404);

@@ -171,6 +171,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          @{ app = "windows"; version = $version; build = [int]$env:GITHUB_RUN_NUMBER } | ConvertTo-Json | Set-Content -Path "apps/windows-agent/app-version.json" -Encoding UTF8
           $issPath = "installers/windows/PrintSetu-Setup.iss"
           (Get-Content $issPath -Raw) -replace '#define AppVersion "[^"]+"', "#define AppVersion `"$version`"" | Set-Content -Path $issPath -Encoding UTF8 -NoNewline
 

@@ -57,6 +57,61 @@ jobs:
           text = text.replace("/admin/assets/", "./assets/")
           admin_html.write_text(text, encoding="utf-8")
           PY
+          # Generate un-rate-limited latest-version.json for APK, Windows Agent, Shop Portal & downloads.html
+          GH_TOKEN="${{ github.token }}" REPO="${{ github.repository }}" python3 - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          token = os.environ.get("GH_TOKEN", "")
+          out = {
+              "release_tag": "v0.1.0-alpha.1",
+              "release_url": f"https://github.com/{repo}/releases",
+              "published_at": None,
+              "downloads_page": "https://doctor4tech.github.io/PrintSetu/downloads.html",
+              "windows": None,
+              "android": None,
+          }
+          try:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/releases?per_page=1",
+                  headers={"Accept": "application/vnd.github+json", **({"Authorization": f"Bearer {token}"} if token else {})},
+              )
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  rels = json.loads(r.read().decode("utf-8"))
+              if rels:
+                  rel = rels[0]
+                  body = rel.get("body") or ""
+                  m_win = re.search(r"Windows Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
+                  m_and = re.search(r"Android Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
+                  assets = {a["name"]: a for a in rel.get("assets", [])}
+                  win_a = assets.get("PrintSetu-Setup.exe")
+                  win_s = assets.get("PrintSetu-Setup.exe.sha256")
+                  and_a = assets.get("PrintSetu-Counter.apk")
+                  and_s = assets.get("PrintSetu-Counter.apk.sha256")
+                  out = {
+                      "release_tag": rel.get("tag_name"),
+                      "release_url": rel.get("html_url"),
+                      "published_at": rel.get("published_at"),
+                      "downloads_page": "https://doctor4tech.github.io/PrintSetu/downloads.html",
+                      "windows": {
+                          "version": m_win.group(1) if m_win else rel.get("tag_name", "0.1.0").lstrip("v").split("-")[0],
+                          "url": win_a.get("browser_download_url") if win_a else None,
+                          "sha256_url": win_s.get("browser_download_url") if win_s else None,
+                          "size_bytes": win_a.get("size") if win_a else None,
+                      } if win_a else None,
+                      "android": {
+                          "version": m_and.group(1) if m_and else rel.get("tag_name", "0.1.0").lstrip("v").split("-")[0],
+                          "url": and_a.get("browser_download_url") if and_a else None,
+                          "sha256_url": and_s.get("browser_download_url") if and_s else None,
+                          "size_bytes": and_a.get("size") if and_a else None,
+                      } if and_a else None,
+                  }
+          except Exception as e:
+              print(f"Warning: could not generate latest-version.json from releases API: {e}")
+          Path("_site/latest-version.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+          print("Generated _site/latest-version.json:", out.get("release_tag"))
+          PY
           touch _site/.nojekyll
           ls -la _site _site/admin
 

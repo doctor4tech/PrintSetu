@@ -29,4 +29,11 @@ test("Windows installer bundles node.exe, SumatraPDF.exe, and symlink-free node_
   assert.match(wf, /SumatraPDF-/);
   assert.match(wf, /Smoke-test bundled Windows runtime layout/);
   assert.match(wf, /PrintSetu-Setup\.exe\.sha256/);
+  assert.match(wf, /app-version\.json/);
+
+  const srv = readFileSync("apps/windows-agent/src/server.js", "utf8");
+  const pagesWf = readFileSync(".github/workflows/pages-pwa.yml", "utf8");
+  assert.match(srv, /\/api\/updates\/check/);
+  assert.match(srv, /app-version\.json/);
+  assert.match(pagesWf, /latest-version\.json/);
 });
