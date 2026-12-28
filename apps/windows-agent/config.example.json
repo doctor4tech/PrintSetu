@@ -1,6 +1,6 @@
 {
   "mode": "cloud",
-  "supabaseUrl": "https://YOUR_PROJECT_REF.supabase.co",
+  "supabaseUrl": "https://aentgtjbgwhjksjcjuio.supabase.co",
   "anonKey": "YOUR_SUPABASE_ANON_KEY",
   "agentKey": "pst_YOUR_SCOPED_BRANCH_AGENT_KEY",
   "pollSeconds": 5,

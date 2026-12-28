@@ -104,11 +104,13 @@
     </main>
   </div>
 
+  <script src="./cloud-config.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
-    let sbUrl = localStorage.getItem("ps-sb-url") || "";
-    let sbKey = localStorage.getItem("ps-sb-key") || "";
+    const cloudDefaults = window.PRINTSETU_CLOUD_CONFIG || {};
+    let sbUrl = localStorage.getItem("ps-sb-url") || cloudDefaults.supabaseUrl || "https://aentgtjbgwhjksjcjuio.supabase.co";
+    let sbKey = localStorage.getItem("ps-sb-key") || cloudDefaults.supabaseAnonKey || "";
     let jwt = localStorage.getItem("ps-sa-jwt") || "";
     let plans = [];
 
