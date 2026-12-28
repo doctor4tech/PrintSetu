@@ -39,7 +39,7 @@
         <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Shop.apk</a>
         <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
-        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Debug-signed standalone Android APK.</p>
+        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
       </div>
     </div>
 
@@ -51,7 +51,7 @@
         <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Admin.apk</a>
         <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
-        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Debug-signed standalone Android APK.</p>
+        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
       </div>
     </div>
 
@@ -60,8 +60,8 @@
       <div class="body">
         <h2 style="margin:0 0 4px">Windows PrintSetu Agent Installer</h2>
         <p class="muted" style="margin:0 0 6px">Self-contained per-user installer bundling Node.js 22 LTS (<code>node:sqlite</code>), SumatraPDF 3.6.1, and in-app updater. Data in <code>%LOCALAPPDATA%\PrintSetuData</code> is preserved across upgrades.</p>
-        <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Setup.exe">Download PrintSetu-Setup.exe</a>
-        <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Setup.exe.sha256">SHA-256</a>
+        <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Setup.exe</a>
+        <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <p class="muted" id="dl-win-meta" style="margin:8px 0 0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
       </div>
     </div>
@@ -71,9 +71,19 @@
       <div class="body">
         <h2 style="margin:0 0 4px">All-in-One / Local Wi-Fi Counter APK (<code>com.printsetu.counter</code>)</h2>
         <p class="muted" style="margin:0 0 6px">Combined app supporting Shop Portal, Super Admin, and direct local Wi-Fi Windows Agent counter connection.</p>
-        <a class="btn sec" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Counter.apk">Download PrintSetu-Counter.apk</a>
-        <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Counter.apk.sha256">SHA-256</a>
-        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Debug-signed pre-release APK.</p>
+        <a class="btn sec" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Counter.apk</a>
+        <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Persistently signed release APK (v1/v2/v3).</p>
+      </div>
+    </div>
+
+    <div class="card" style="background:#eff6ff;border-color:#bfdbfe">
+      <div class="body">
+        <h2 style="margin:0 0 4px;font-size:16px">Android Install Tips</h2>
+        <ul class="muted" style="margin:6px 0 0;padding-left:18px;font-size:13px">
+          <li><b>Google Play Protect warning:</b> Because sideloaded APKs with an in-app updater are not yet on Google Play, Play Protect may show <i>"Harmful app blocked"</i> — tap <b>Install anyway</b> to install, or use <b>Open Web / PWA</b> above for zero warnings.</li>
+          <li><b>Upgrading from older test builds:</b> If coming from a pre-<code>alpha.7</code> debug-signed build, uninstall it once first. All future updates install directly inside the app with zero conflicts.</li>
+        </ul>
       </div>
     </div>
 
@@ -95,10 +105,10 @@
         const mb = obj.size_bytes ? " · " + (obj.size_bytes / 1048576).toFixed(1) + " MB" : "";
         document.getElementById(metaId).textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
       };
-      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Debug-signed standalone APK.");
-      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Debug-signed standalone APK.");
+      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Persistently signed APK (v1/v2/v3).");
+      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Persistently signed APK (v1/v2/v3).");
       setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Pre-release (unsigned).");
-      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Debug-signed pre-release APK.");
+      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Persistently signed APK (v1/v2/v3).");
       if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
     }).catch(() => {});
   </script>

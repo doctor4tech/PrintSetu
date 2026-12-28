@@ -29,6 +29,9 @@ signing_block = """
                 storePassword System.getenv("PRINTSETU_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("PRINTSETU_KEY_ALIAS")
                 keyPassword System.getenv("PRINTSETU_KEY_PASSWORD")
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }
