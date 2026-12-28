@@ -202,11 +202,11 @@
         <button class="btn" id="sa-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Console</button>
 
         <details class="adv">
-          <summary>Server configuration (Supabase)</summary>
-          <label for="sb-url">Project URL</label>
-          <input id="sb-url" type="url" placeholder="https://aentgtjbgwhjksjcjuio.supabase.co" required>
-          <label for="sb-key">Public Anon / Publishable Key</label>
-          <input id="sb-key" placeholder="Auto-filled on GitHub Pages" required>
+          <summary>Connection settings</summary>
+          <label for="sb-url">Cloud API URL</label>
+          <input id="sb-url" type="url" placeholder="https://api.yourprintsetu.com" required>
+          <label for="sb-key">Public Client Key</label>
+          <input id="sb-key" placeholder="Auto-configured" required>
         </details>
       </form>
       <p class="mut" style="margin:14px 0 0;text-align:center">Strict privacy: no default access to customer documents.</p>
@@ -328,6 +328,41 @@
     </div>
   </div>
 
+  <!-- RENEW SUBSCRIPTION MODAL -->
+  <div id="renew-modal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="rm-title">Renew Subscription</h3>
+        <button type="button" class="btn sec sm icon" id="rm-close" aria-label="Close">✕</button>
+      </div>
+      <div class="mut" id="rm-sub" style="margin-bottom:8px">—</div>
+      <form id="rm-form">
+        <input type="hidden" id="rm-id">
+        <label for="rm-plan">Plan</label>
+        <select id="rm-plan" required></select>
+        <label>Duration</label>
+        <div class="chips" id="rm-dur-chips" style="margin:4px 0 8px">
+          <button type="button" class="chip active" data-days="30">30 days (1 mo)</button>
+          <button type="button" class="chip" data-days="90">90 days (3 mo)</button>
+          <button type="button" class="chip" data-days="180">180 days (6 mo)</button>
+          <button type="button" class="chip" data-days="365">365 days (1 yr)</button>
+        </div>
+        <div class="grid2">
+          <div><label for="rm-days">Days to Add</label><input id="rm-days" type="number" min="1" max="1825" value="30" required></div>
+          <div><label for="rm-amt">Amount Received (₹)</label><input id="rm-amt" type="number" min="0" step="1" value="0" required></div>
+        </div>
+        <label for="rm-ref">Payment Reference (optional)</label>
+        <input id="rm-ref" maxlength="80" placeholder="UPI / Cash receipt #">
+        <label for="rm-note">Note (optional)</label>
+        <input id="rm-note" maxlength="200" placeholder="e.g. Renewed via WhatsApp / Cash">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button type="button" class="btn sec" id="rm-cancel">Cancel</button>
+          <button type="submit" class="btn ok" id="rm-submit">Confirm Renewal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="./cloud-config.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -336,7 +371,7 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
     const cloudDefaults = window.PRINTSETU_CLOUD_CONFIG || {};
-    let sbUrl = localStorage.getItem("ps-sb-url") || cloudDefaults.supabaseUrl || "https://aentgtjbgwhjksjcjuio.supabase.co";
+    let sbUrl = localStorage.getItem("ps-sb-url") || cloudDefaults.supabaseUrl || "";
     let sbKey = localStorage.getItem("ps-sb-key") || cloudDefaults.supabaseAnonKey || "";
     let jwt = localStorage.getItem("ps-sa-jwt") || "";
     let plans = [];
@@ -369,6 +404,11 @@
       e.preventDefault();
       sbUrl = $("sb-url").value.trim().replace(/\/+$/, "");
       sbKey = $("sb-key").value.trim();
+      if (!sbUrl || !sbKey) {
+        $("auth-msg").textContent = "Cloud connection is not configured yet.";
+        $("auth-msg").className = "msg err";
+        return;
+      }
       localStorage.setItem("ps-sb-url", sbUrl);
       localStorage.setItem("ps-sb-key", sbKey);
       const btn = $("sa-submit"); btn.disabled = true; btn.textContent = "Signing in…";
@@ -395,7 +435,7 @@
       const overview = await callFn("admin-overview");
       $("auth-screen").classList.add("hidden");
       $("console").classList.remove("hidden");
-      $("sa-meta").textContent = sbUrl.replace(/^https?:\/\//, "");
+      $("sa-meta").textContent = overview.admin_email || "Cloud SaaS · Live";
       renderKpis(overview);
       await loadAll();
     }
@@ -426,7 +466,7 @@
 
     function tenantActionsHtml(t) {
       return `
-        <button type="button" class="btn sm ok" onclick="window.updateTenant('${esc(t.id)}',{status:'ACTIVE',extend_days:30})">+30d Active</button>
+        <button type="button" class="btn sm ok" onclick="window.openRenew('${esc(t.id)}')">↻ Renew</button>
         <button type="button" class="btn sm sec" onclick="window.updateTenant('${esc(t.id)}',{extend_days:14})">+14d</button>
         ${t.status !== "SUSPENDED"
           ? `<button type="button" class="btn sm danger" onclick="window.updateTenant('${esc(t.id)}',{status:'SUSPENDED'})">Suspend</button>`
@@ -587,6 +627,81 @@
     window.markPaid = async (id) => {
       try { const r = await callFn("admin-invoice-mark-paid", { invoice_id: id }); toast("Activated until " + new Date(r.activated_until).toLocaleDateString("en-IN")); loadAll(); }
       catch (e) { toast(e.message, "err"); }
+    };
+
+    function calcRenewAmount(planId, days) {
+      const p = plans.find((x) => x.id === planId);
+      if (!p) return 0;
+      const d = Number(days) || 30;
+      const paise = d >= 300
+        ? Number(p.price_yearly_paise || 0)
+        : Math.round(Number(p.price_monthly_paise || 0) * Math.max(1, Math.round(d / 30)));
+      return Math.round(paise / 100);
+    }
+
+    window.openRenew = (id) => {
+      const t = tenants.find((x) => x.id === id);
+      if (!t) return;
+      const paidPlans = plans.filter((p) => p.id !== "trial");
+      const planChoices = paidPlans.length ? paidPlans : plans;
+      const defaultPlan = planChoices.some((p) => p.id === t.plan_id)
+        ? t.plan_id
+        : (planChoices.find((p) => p.id === "starter")?.id || planChoices[0]?.id || "starter");
+
+      $("rm-id").value = t.id;
+      $("rm-title").textContent = "Renew — " + (t.name || "Shop");
+      const exp = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
+      $("rm-sub").textContent = `${t.ps_plans?.name || t.plan_id} · ${t.status} · ${exp ? "Current expiry: " + new Date(exp).toLocaleDateString("en-IN") : "No expiry set"}`;
+      $("rm-plan").innerHTML = planChoices.map((p) => `<option value="${esc(p.id)}" ${p.id === defaultPlan ? "selected" : ""}>${esc(p.name)} (${fmt(p.price_monthly_paise)}/mo · ${fmt(p.price_yearly_paise)}/yr)</option>`).join("");
+
+      document.querySelectorAll("#rm-dur-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.days === "30"));
+      $("rm-days").value = "30";
+      $("rm-amt").value = String(calcRenewAmount(defaultPlan, 30));
+      $("rm-ref").value = "";
+      $("rm-note").value = "";
+      $("renew-modal").classList.remove("hidden");
+    };
+    $("rm-close").onclick = $("rm-cancel").onclick = () => $("renew-modal").classList.add("hidden");
+    document.querySelectorAll("#rm-dur-chips .chip").forEach((c) => {
+      c.onclick = () => {
+        document.querySelectorAll("#rm-dur-chips .chip").forEach((x) => x.classList.remove("active"));
+        c.classList.add("active");
+        $("rm-days").value = c.dataset.days;
+        $("rm-amt").value = String(calcRenewAmount($("rm-plan").value, c.dataset.days));
+      };
+    });
+    $("rm-plan").addEventListener("change", () => {
+      $("rm-amt").value = String(calcRenewAmount($("rm-plan").value, $("rm-days").value));
+    });
+    $("rm-days").addEventListener("input", () => {
+      const val = String($("rm-days").value);
+      document.querySelectorAll("#rm-dur-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.days === val));
+      $("rm-amt").value = String(calcRenewAmount($("rm-plan").value, val));
+    });
+    $("rm-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $("rm-submit");
+      btn.disabled = true;
+      btn.textContent = "Renewing…";
+      try {
+        const amtRupees = Number($("rm-amt").value);
+        const r = await callFn("admin-tenant-renew", {
+          tenant_id: $("rm-id").value,
+          plan_id: $("rm-plan").value,
+          days: Number($("rm-days").value),
+          amount_paise: Number.isFinite(amtRupees) ? Math.max(0, Math.round(amtRupees * 100)) : 0,
+          provider_ref: $("rm-ref").value.trim() || undefined,
+          note: $("rm-note").value.trim() || undefined,
+        });
+        $("renew-modal").classList.add("hidden");
+        toast("Renewed until " + new Date(r.renewed_until).toLocaleDateString("en-IN"));
+        await loadAll();
+      } catch (err) {
+        toast(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirm Renewal";
+      }
     };
 
     window.openPlanEdit = (id) => {

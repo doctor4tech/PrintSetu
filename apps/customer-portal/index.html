@@ -380,7 +380,7 @@
 
     async function cloudCall(action, payload = {}) {
       if (!cloudCfg.supabaseUrl || !cloudCfg.supabaseAnonKey) {
-        throw new Error("Supabase Cloud QR settings are not configured.");
+        throw new Error("Cloud QR service is not configured yet.");
       }
       const r = await fetch(cloudCfg.supabaseUrl + "/functions/v1/printsetu-api", {
         method: "POST",
@@ -837,7 +837,7 @@
         previewMode = true;
         $("shop-sub").textContent = `Counter ${shortCode}`;
         $("net-badge").textContent = "Setup";
-        showBanner(`QR code ${shortCode} detected, but Supabase Cloud URL / anon key are not configured on this host yet. Open with ?c=${shortCode}&sb=YOUR_SUPABASE_URL&key=YOUR_ANON_KEY or connect a local Agent below.`, "warn", true);
+        showBanner(`QR counter ${shortCode} detected, but cloud printing is not configured on this host yet. Connect a local Agent below.`, "warn", true);
         refreshEstimate();
         return;
       }
@@ -1024,7 +1024,7 @@
     // OTP-gated Loyalty
     $("loyReq").onclick = async () => {
       if (cloudMode) {
-        $("loyOut").innerHTML = '<div class="msg warn">Cloud SMS/WhatsApp OTP loyalty is not enabled on this Supabase project yet.</div>';
+        $("loyOut").innerHTML = '<div class="msg warn">Cloud SMS/WhatsApp OTP loyalty is not enabled yet.</div>';
         return;
       }
       try {

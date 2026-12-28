@@ -46,7 +46,12 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   // Super Admin console exists and manages tenants/plans/invoices
   assert.match(sa, /admin-overview/);
   assert.match(sa, /admin-tenant-update/);
+  assert.match(sa, /admin-tenant-renew/);
   assert.match(sa, /admin-invoice-mark-paid/);
+  assert.match(sa, /id="renew-modal"/);
+  assert.match(sa, /openRenew/);
+  assert.match(fn, /admin-tenant-renew/);
+  assert.match(fn, /admin_email/);
 
   // Quota refund RPC and customer portal QR cloud upload mode
   assert.match(sql, /ps_refund_monthly_job_quota/);
@@ -82,6 +87,12 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   assert.match(fn, /logo_url/);
   const pp = readFileSync("apps/customer-portal/tools-passport.js", "utf8");
   assert.match(pp, /max="6"/);
+
+  // White-label check: hide project ID and visible Supabase branding in web portals
+  for (const html of [sa, shop, cust]) {
+    assert.doesNotMatch(html, /aentgtjbgwhjksjcjuio/i);
+    assert.doesNotMatch(html, /custom Supabase project|Supabase URL|Supabase Cloud|this Supabase project/i);
+  }
 });
 
 test("Windows cloud-polling agent claims a job over HTTPS, downloads signed file, prints, and reports COMPLETED", async () => {

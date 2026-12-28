@@ -692,7 +692,7 @@ Deno.serve(async (req) => {
           if (p) mrrPaise += t.billing_cycle === "YEARLY" ? Math.round(Number(p.price_yearly_paise) / 12) : Number(p.price_monthly_paise);
         }
       }
-      return json({ counts, jobs_this_month: jobsThisMonth, mrr_paise: mrrPaise, currency: "INR" });
+      return json({ counts, jobs_this_month: jobsThisMonth, mrr_paise: mrrPaise, currency: "INR", admin_email: sa.user.email });
     }
 
     if (action === "admin-tenants-list") {
@@ -703,6 +703,59 @@ Deno.serve(async (req) => {
       const lastSeenMap = new Map<string, { last_seen_at: string; last_version: string }>();
       for (const a of agents || []) if (a.last_seen_at) lastSeenMap.set(a.tenant_id, { last_seen_at: a.last_seen_at, last_version: a.last_version });
       return json({ tenants: (tenants || []).map((t) => ({ ...t, agent: lastSeenMap.get(t.id) || null })) });
+    }
+
+    if (action === "admin-tenant-renew") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const tenantId = String(input.tenant_id || "");
+      const daysRaw = Number(input.days ?? 30);
+      const days = Number.isFinite(daysRaw) ? Math.max(1, Math.min(1825, Math.floor(daysRaw))) : 30;
+      const { data: cur, error: cErr } = await admin.from("ps_tenants").select("*").eq("id", tenantId).single();
+      if (cErr || !cur) return json({ error: "Shop not found." }, 404);
+
+      const planId = String(input.plan_id || cur.plan_id || "starter");
+      const { data: plan } = await admin.from("ps_plans").select("*").eq("id", planId).single();
+      if (!plan) return json({ error: "Selected plan not found." }, 404);
+
+      const cycle = days >= 300 || String(input.billing_cycle || "").toUpperCase() === "YEARLY" ? "YEARLY" : "MONTHLY";
+      const defaultAmt = cycle === "YEARLY" ? Number(plan.price_yearly_paise) : Math.round(Number(plan.price_monthly_paise) * Math.max(1, Math.round(days / 30)));
+      const amountPaise = input.amount_paise !== undefined && input.amount_paise !== "" && Number.isFinite(Number(input.amount_paise))
+        ? Math.max(0, Math.floor(Number(input.amount_paise)))
+        : defaultAmt;
+
+      const curEndStr = cur.status === "TRIAL" ? cur.trial_ends_at : cur.subscription_ends_at;
+      const curEndMs = curEndStr ? Date.parse(String(curEndStr)) : 0;
+      const baseMs = Math.max(Date.now(), Number.isFinite(curEndMs) ? curEndMs : 0);
+      const nowIso = new Date().toISOString();
+      const endIso = new Date(baseMs + days * 86400000).toISOString();
+
+      const { data: updated, error: uErr } = await admin.from("ps_tenants").update({
+        plan_id: plan.id,
+        billing_cycle: cycle,
+        status: "ACTIVE",
+        subscription_started_at: cur.subscription_started_at || nowIso,
+        subscription_ends_at: endIso,
+        updated_at: nowIso,
+      }).eq("id", tenantId).select("*").single();
+      if (uErr) return json({ error: uErr.message }, 500);
+
+      const invNo = `REN-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const provRef = String(input.provider_ref || `RENEW-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`).slice(0, 80);
+      const { data: invoice, error: iErr } = await admin.from("ps_subscription_invoices").insert({
+        tenant_id: tenantId, plan_id: plan.id, billing_cycle: cycle,
+        invoice_number: invNo, amount_paise: amountPaise, status: "PAID",
+        provider: "MANUAL", provider_ref: provRef,
+        paid_at: nowIso, period_start: new Date(baseMs).toISOString(), period_end: endIso,
+        created_by: sa.user.id,
+      }).select("*").single();
+      if (iErr) return json({ error: iErr.message }, iErr.code === "23505" ? 409 : 500);
+
+      await audit(tenantId, sa.user.id, "SUPER_ADMIN_RENEWED", "tenant", tenantId, {
+        plan_id: plan.id, days, amount_paise: amountPaise, subscription_ends_at: endIso, invoice_number: invNo,
+      }, input.note ? String(input.note).slice(0, 200) : undefined);
+
+      return json({ ok: true, tenant: updated, invoice, renewed_until: endIso });
     }
 
     if (action === "admin-tenant-update") {
