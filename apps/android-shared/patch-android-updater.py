@@ -59,25 +59,30 @@ act = act_path.read_text(encoding="utf-8")
 if "PrintSetuUpdaterPlugin" not in act:
     act = act.replace(
         "import com.getcapacitor.BridgeActivity;",
-        "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\nimport com.printsetu.updater.PrintSetuUpdaterPlugin;",
+        """import android.graphics.Color;
+import android.os.Bundle;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+import com.printsetu.updater.PrintSetuUpdaterPlugin;""",
         1,
     )
+    insets_code = """registerPlugin(PrintSetuUpdaterPlugin.class);
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(Color.parseColor("#0c1726"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0c1726"));
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (ic != null) {
+            ic.setAppearanceLightStatusBars(false);
+            ic.setAppearanceLightNavigationBars(false);
+        }"""
     if "onCreate(Bundle" in act:
-        act = re.sub(
-            r"(super\.onCreate\([^)]*\);)",
-            r"registerPlugin(PrintSetuUpdaterPlugin.class);\n        \1",
-            act,
-            count=1,
-        )
+        act = re.sub(r"super\.onCreate\([^)]*\);", insets_code, act, count=1)
     else:
         act = re.sub(
             r"(class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)",
-            r"""\1
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(PrintSetuUpdaterPlugin.class);
-        super.onCreate(savedInstanceState);
-    }""",
+            f"\\1\n    @Override\n    public void onCreate(Bundle savedInstanceState) {{\n        {insets_code}\n    }}",
             act,
             count=1,
         )

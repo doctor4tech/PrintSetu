@@ -43,13 +43,14 @@
     .auth-tabs button{padding:8px;border:0;background:transparent;border-radius:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--mut);transition:all .15s}
     .auth-tabs button.active{background:var(--surface);color:var(--brand);box-shadow:var(--shadow-sm)}
 
-    /* ── Sticky Topbar ── */
-    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.96);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
+    /* ── Sticky Topbar (Safe-Area Aware) ── */
+    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.98);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08);padding-top:env(safe-area-inset-top,0px)}
     .hdr-in{max-width:1220px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-    .brand{display:flex;align-items:center;gap:10px;min-width:0}
-    .brand img{width:34px;height:34px;border-radius:9px;background:#fff;padding:3px;flex-shrink:0}
-    .brand-txt{min-width:0}
-    .brand-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15.5px;letter-spacing:-.01em}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 200px}
+    .brand img{width:36px;height:36px;border-radius:10px;background:#fff;padding:2px;flex-shrink:0}
+    .brand-txt{min-width:0;flex:1}
+    .brand-title{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15.5px;letter-spacing:-.01em;min-width:0}
+    .brand-title > #hdr-shop{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .brand-sub{font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .hdr-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 
@@ -79,7 +80,7 @@
     .chk input{width:auto;accent-color:var(--brand)}
 
     /* ── Main Layout ── */
-    main{max-width:1220px;margin:0 auto;padding:18px 16px 56px}
+    main{max-width:1220px;margin:0 auto;padding:16px 14px max(56px,env(safe-area-inset-bottom,24px))}
     .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     @media(max-width:820px){.grid2{grid-template-columns:1fr}}
@@ -90,28 +91,46 @@
     .msg.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-line)}
 
     /* ── KPI Cards ── */
-    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
     @media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
+    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
     .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
     .kpi-label{font-size:11.5px;font-weight:600;color:var(--mut)}
     .kpi-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:14px;flex-shrink:0}
     .kpi-ic.ok{background:var(--ok-bg);color:var(--ok)}
     .kpi-ic.warn{background:var(--warn-bg);color:var(--warn)}
-    .kpi-val{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.2}
+    .kpi-val{font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.2;word-break:break-word}
     .kpi-sub{font-size:11.5px;color:var(--mut)}
     .bar{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:4px}
     .bar > div{height:100%;background:var(--brand);border-radius:999px;transition:width .25s}
     .bar > div.high{background:#d97706}
     .bar > div.full{background:#dc2626}
 
-    /* ── Segmented Single-Row Tabs ── */
-    .tabs-bar{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:14px;box-shadow:var(--shadow-sm);width:fit-content;max-width:100%}
-    .tabs-bar::-webkit-scrollbar{display:none}
-    .tab-btn{border:0;background:transparent;color:var(--mut);padding:8px 13px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
-    .tab-btn:hover{color:var(--ink);background:var(--surface-2)}
-    .tab-btn.active{background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(8,122,183,.28)}
-    @media(max-width:780px){.tabs-bar{width:100%}.tab-btn{flex:1 0 auto;justify-content:center;padding:8px 11px;font-size:12.5px}}
+    /* ── Dashboard Individual Feature Tiles ── */
+    .sec-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:4px 0 10px 2px}
+    .feat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+    @media(max-width:860px){.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+    .feat-btn{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:15px 14px;box-shadow:var(--shadow-sm);cursor:pointer;font:inherit;color:var(--ink);transition:transform .12s,border-color .15s,box-shadow .15s}
+    .feat-btn:hover{border-color:var(--brand);box-shadow:var(--shadow)}
+    .feat-btn:active{transform:scale(.98)}
+    .feat-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .feat-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:var(--brand-s);color:var(--brand)}
+    .feat-ic.blue{background:#e0f2fe;color:#0369a1}
+    .feat-ic.violet{background:#ede9fe;color:#6d28d9}
+    .feat-ic.green{background:#dcfce7;color:#15803d}
+    .feat-ic.slate{background:#f1f5f9;color:#334155}
+    .feat-ic.amber{background:#fef3c7;color:#b45309}
+    .feat-ic.rose{background:#ffe4e6;color:#be123c}
+    .feat-ic.cyan{background:#cffafe;color:#0e7490}
+    .feat-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+    .feat-badge.live{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+    .feat-badge.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+    .feat-name{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25}
+    .feat-desc{font-size:11.8px;color:var(--mut);line-height:1.35}
+
+    /* ── Feature Back Header Bar ── */
+    .back-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shadow-sm)}
+    .back-bar h2{margin:0;font-size:16px;font-weight:700;color:var(--ink);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     /* ── Panels & Toolbars ── */
     .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;margin-bottom:14px}
@@ -120,9 +139,8 @@
     .search-box{position:relative;flex:1 1 200px;max-width:320px}
     .search-box input{padding-left:34px;font-size:13px;background:var(--surface-2);border-color:var(--line)}
     .search-box svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}
-    .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
-    .chips::-webkit-scrollbar{display:none}
-    .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:5px 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:6px 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
     .chip.active{background:var(--nav);color:#fff;border-color:var(--nav)}
 
     /* ── Pills ── */
@@ -199,7 +217,7 @@
 
     @media print{
       body{background:#fff}
-      header,.tabs-bar,.kpis,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools{display:none!important}
+      header,#shop-home,#shop-back-bar,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
       main{max-width:none;margin:0;padding:0}
@@ -314,19 +332,57 @@
 
     <main>
       <div id="toast" class="msg hidden" role="status"></div>
-      <section class="kpis" id="kpis" aria-label="Shop overview"></section>
+      <!-- HOME DASHBOARD: KPIs + INDIVIDUAL FEATURE BUTTONS -->
+      <div id="shop-home">
+        <section class="kpis" id="kpis" aria-label="Shop overview"></section>
+        <div class="sec-title">Shop Features</div>
+        <div class="feat-grid" id="shop-feat-grid">
+          <button type="button" class="feat-btn" data-open="queue">
+            <div class="feat-top"><span class="feat-ic blue">📋</span><span class="feat-badge live" id="fb-queue">0 active</span></div>
+            <div class="feat-name">Live Queue</div>
+            <div class="feat-desc">Incoming orders, tokens &amp; printer status</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="tools">
+            <div class="feat-top"><span class="feat-ic violet">🛠</span><span class="feat-badge">5 tools</span></div>
+            <div class="feat-name">Print Tools</div>
+            <div class="feat-desc">Document, ID Card, Passport, Templates &amp; PDF</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="qr">
+            <div class="feat-top"><span class="feat-ic cyan">📱</span><span class="feat-badge" id="fb-qr">A4 Standee</span></div>
+            <div class="feat-name">QR Poster</div>
+            <div class="feat-desc">Printable shop QR standee &amp; PNG download</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="agent">
+            <div class="feat-top"><span class="feat-ic slate">🖥</span><span class="feat-badge" id="fb-agent">—</span></div>
+            <div class="feat-name">PC Agent</div>
+            <div class="feat-desc">Pair Windows counter PC &amp; config.json</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="settings">
+            <div class="feat-top"><span class="feat-ic amber">⚙</span><span class="feat-badge">Shop</span></div>
+            <div class="feat-name">Rates &amp; Logo</div>
+            <div class="feat-desc">Pricing, shop branding &amp; change password</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="billing">
+            <div class="feat-top"><span class="feat-ic green">💳</span><span class="feat-badge" id="fb-plan">Plan</span></div>
+            <div class="feat-name">Plan &amp; Billing</div>
+            <div class="feat-desc">Subscription status, upgrades &amp; invoices</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="updates">
+            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge">In-app</span></div>
+            <div class="feat-name">App Updates</div>
+            <div class="feat-desc">Download, verify &amp; relaunch latest version</div>
+          </button>
+        </div>
+      </div>
 
-      <nav class="tabs-bar no-print" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="queue">📋 Queue</button>
-        <button type="button" class="tab-btn" data-tab="tools">🛠 Tools</button>
-        <button type="button" class="tab-btn" data-tab="qr">📱 QR Poster</button>
-        <button type="button" class="tab-btn" data-tab="agent">🖥 PC Agent</button>
-        <button type="button" class="tab-btn" data-tab="settings">⚙ Rates</button>
-        <button type="button" class="tab-btn" data-tab="billing">💳 Billing</button>
-      </nav>
+      <!-- FEATURE BACK BAR (shown when inside an individual feature) -->
+      <div id="shop-back-bar" class="back-bar hidden no-print">
+        <button type="button" class="btn sec sm" id="shop-back-btn">← Dashboard</button>
+        <h2 id="shop-feat-title">Feature</h2>
+      </div>
 
       <!-- TAB 1: LIVE QUEUE -->
-      <section id="tab-queue" class="panel">
+      <section id="tab-queue" class="panel hidden">
         <div class="toolbar">
           <div class="search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -463,16 +519,22 @@
               <li>Place <code>config.json</code> inside <code>%LOCALAPPDATA%\PrintSetuData\config.json</code> and restart the PrintSetu Agent.</li>
             </ol>
           </div>
-          <div class="sub-card" style="margin-top:16px">
-            <h4>App &amp; Installer Updates</h4>
-            <p class="mut" style="font-size:12.5px;margin:0 0 10px">Check for the latest Windows PC Installer (<code>PrintSetu-Setup.exe</code>) and Android App APK. Upgrading preserves all shop data.</p>
+        </div>
+      </section>
+
+      <!-- TAB: APP & INSTALLER UPDATES -->
+      <section id="tab-updates" class="panel hidden">
+        <div class="panel-pad">
+          <h3 style="margin:0 0 6px;font-size:17px">App &amp; Installer Updates</h3>
+          <p class="mut" style="margin:0 0 12px;font-size:13px">Download, verify SHA-256 checksum, install inside the app, and relaunch. All shop data stays safe.</p>
+          <div class="sub-card">
             <div class="row" style="gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn sm" id="shop-upd-check">↻ Check for Updates</button>
-              <button type="button" class="btn ok sm hidden" id="shop-upd-apk">⬇ Install Update APK</button>
-              <a class="btn sec sm" id="shop-upd-win" href="../downloads.html" target="_blank" rel="noopener">⬇ Windows Installer</a>
+              <button type="button" class="btn" id="shop-upd-check">↻ Check for Updates</button>
+              <button type="button" class="btn ok hidden" id="shop-upd-apk">⬇ Install Update APK</button>
+              <a class="btn sec" id="shop-upd-win" href="../downloads.html" target="_blank" rel="noopener">⬇ Windows Installer</a>
             </div>
-            <div id="shop-upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px"><div id="shop-upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .18s ease"></div></div>
-            <div id="shop-upd-msg" class="msg hidden" style="margin-top:10px"></div>
+            <div id="shop-upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:10px"><div id="shop-upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .18s ease"></div></div>
+            <div id="shop-upd-msg" class="msg hidden" style="margin-top:12px"></div>
           </div>
         </div>
       </section>
@@ -867,6 +929,13 @@
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Monthly Quota</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(used)} <span class="mut" style="font-weight:600">/ ${fmtInt(limit)}</span></div><div class="bar"><div class="${barCls}" style="width:${pct}%"></div></div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">PC Agent</span><span class="kpi-ic ${agInfo.state === "ONLINE" ? "ok" : ""}">🖥</span></div><div class="kpi-val" style="font-size:16px"><span class="pill ${agInfo.pill}"><span class="dot"></span>${agInfo.state}</span></div><div class="kpi-sub">${agInfo.ag?.last_seen_at ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN") : "Pair Windows PC"}</div></div>`;
 
+      if ($("fb-qr")) $("fb-qr").textContent = b.short_code || "A4 Standee";
+      if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
+      if ($("fb-agent")) {
+        $("fb-agent").textContent = agInfo.state === "ONLINE" ? "Online" : agInfo.ag ? "Offline" : "Not paired";
+        $("fb-agent").className = "feat-badge " + (agInfo.state === "ONLINE" ? "live" : "warn");
+      }
+
       if (agInfo.ag) {
         $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
         $("agent-status-box").textContent = `${agInfo.ag.label} (${agInfo.ag.key_prefix}…) is ${agInfo.state}` +
@@ -911,6 +980,11 @@
     }
 
     function renderQueue() {
+      const activeCnt = ordersCache.filter((o) => ["AWAITING_PAYMENT", "QUEUED", "PRINTING", "RECEIVED"].includes(o.status)).length;
+      if ($("fb-queue")) {
+        $("fb-queue").textContent = activeCnt ? `${activeCnt} active` : `${ordersCache.length} total`;
+        $("fb-queue").className = "feat-badge " + (activeCnt ? "live" : "");
+      }
       const q = $("q-search").value.trim().toLowerCase();
       const rows = ordersCache.filter((o) => {
         if (orderFilter !== "ALL" && o.status !== orderFilter) return false;
@@ -1263,10 +1337,11 @@
       } catch (e) { toast(e.message, "err"); }
     };
 
-    // Embedded Print Tools switcher (reuses Customer Portal tools on same origin!)
+    // Embedded Print Tools switcher (explicit index.html so Capacitor Android WebView always loads it!)
     function openShopTool(tool) {
       const frame = $("shop-tools-frame");
-      const target = `../?tool=${encodeURIComponent(tool)}`;
+      const baseTools = isAndroidApp ? "../customer/index.html" : "../index.html";
+      const target = `${baseTools}?tool=${encodeURIComponent(tool)}`;
       if (frame.dataset.tool !== tool) {
         frame.src = target;
         frame.dataset.tool = tool;
@@ -1279,22 +1354,43 @@
       c.onclick = () => openShopTool(c.dataset.tool);
     });
 
-    // Filters & Tabs
+    const SHOP_FEAT_TITLES = {
+      queue: "📋 Live Queue",
+      tools: "🛠 Print Tools",
+      qr: "📱 QR Poster",
+      agent: "🖥 PC Agent",
+      settings: "⚙ Rates & Logo",
+      billing: "💳 Plan & Billing",
+      updates: "↻ App Updates",
+    };
+    const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "settings", "billing", "updates"];
+    function openShopFeature(key) {
+      $("shop-home").classList.add("hidden");
+      $("shop-back-bar").classList.remove("hidden");
+      $("shop-feat-title").textContent = SHOP_FEAT_TITLES[key] || "Feature";
+      ALL_SHOP_TABS.forEach((t) => $("tab-" + t)?.classList.toggle("hidden", t !== key));
+      if (key === "tools" && !$("shop-tools-frame").dataset.tool) openShopTool("doc");
+      if (key === "qr") renderPoster();
+      if (key === "billing") loadBilling();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function showShopHome() {
+      ALL_SHOP_TABS.forEach((t) => $("tab-" + t)?.classList.add("hidden"));
+      $("shop-back-bar").classList.add("hidden");
+      $("shop-home").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    $("shop-back-btn").onclick = showShopHome;
+    document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((b) => {
+      b.onclick = () => openShopFeature(b.dataset.open);
+    });
+
+    // Filters
     $("q-search").addEventListener("input", renderQueue);
     document.querySelectorAll("#q-filters .chip").forEach((c) => {
       c.onclick = () => {
         document.querySelectorAll("#q-filters .chip").forEach((x) => x.classList.remove("active"));
         c.classList.add("active"); orderFilter = c.dataset.status; renderQueue();
-      };
-    });
-    document.querySelectorAll(".tabs-bar .tab-btn").forEach((b) => {
-      b.onclick = () => {
-        document.querySelectorAll(".tabs-bar .tab-btn").forEach((x) => x.classList.remove("active"));
-        b.classList.add("active");
-        ["queue", "tools", "qr", "agent", "settings", "billing"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
-        if (b.dataset.tab === "tools" && !$("shop-tools-frame").dataset.tool) openShopTool("doc");
-        if (b.dataset.tab === "qr") renderPoster();
-        if (b.dataset.tab === "billing") loadBilling();
       };
     });
     let latestShopApk = null;

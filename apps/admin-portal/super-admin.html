@@ -37,16 +37,16 @@
     .auth-head h1{margin:0;font-size:20px;letter-spacing:-.02em}
     .auth-head p{margin:2px 0 0;font-size:12.5px;color:var(--mut)}
 
-    /* ── Topbar ── */
-    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.96);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
-    .hdr-in{max-width:1220px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .brand{display:flex;align-items:center;gap:10px;min-width:0}
-    .brand img{width:34px;height:34px;border-radius:9px;background:#fff;padding:3px;flex-shrink:0}
-    .brand-txt{min-width:0}
-    .brand-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15.5px;letter-spacing:-.01em}
-    .brand-tag{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(8,122,183,.35);color:#bae6fd;padding:2px 7px;border-radius:6px}
+    /* ── Topbar (Safe-Area Aware) ── */
+    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.98);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08);padding-top:env(safe-area-inset-top,0px)}
+    .hdr-in{max-width:1220px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 200px}
+    .brand img{width:36px;height:36px;border-radius:10px;background:#fff;padding:2px;flex-shrink:0}
+    .brand-txt{min-width:0;flex:1}
+    .brand-title{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15.5px;letter-spacing:-.01em;white-space:nowrap}
+    .brand-tag{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(217,119,6,.35);color:#fde68a;padding:2px 7px;border-radius:6px}
     .brand-sub{font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .hdr-acts{display:flex;align-items:center;gap:7px;flex-shrink:0}
+    .hdr-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 
     /* ── Buttons & Inputs ── */
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:1px solid transparent;border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,transform .08s,box-shadow .15s;white-space:nowrap}
@@ -72,7 +72,7 @@
     input:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(8,122,183,.14)}
 
     /* ── Main Layout ── */
-    main{max-width:1220px;margin:0 auto;padding:18px 16px 56px}
+    main{max-width:1220px;margin:0 auto;padding:16px 14px max(56px,env(safe-area-inset-bottom,24px))}
     .msg{padding:11px 14px;border-radius:11px;margin:0 0 14px;font-size:13px;font-weight:500;border:1px solid transparent}
     .msg.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-line)}
     .msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err-line)}
@@ -83,24 +83,37 @@
     .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}
     @media(max-width:1060px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
+    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
     .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
     .kpi-label{font-size:11.5px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .kpi-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:14px;flex-shrink:0}
     .kpi-ic.ok{background:var(--ok-bg);color:var(--ok)}
     .kpi-ic.warn{background:var(--warn-bg);color:var(--warn)}
     .kpi-ic.err{background:var(--err-bg);color:var(--err)}
-    .kpi-val{font-size:23px;font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.2}
+    .kpi-val{font-size:22px;font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.2}
     .kpi-sub{font-size:11.5px;color:var(--mut)}
 
-    /* ── Single-Row Segmented Tabs ── */
-    .tabs-bar{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:14px;box-shadow:var(--shadow-sm);width:fit-content;max-width:100%}
-    .tabs-bar::-webkit-scrollbar{display:none}
-    .tab-btn{border:0;background:transparent;color:var(--mut);padding:8px 14px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .15s,color .15s}
-    .tab-btn:hover{color:var(--ink);background:var(--surface-2)}
-    .tab-btn.active{background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(8,122,183,.28)}
-    .tab-count{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(100,116,139,.14);color:var(--ink-2)}
-    .tab-btn.active .tab-count{background:rgba(255,255,255,.24);color:#fff}
+    /* ── Dashboard Individual Feature Tiles ── */
+    .sec-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:4px 0 10px 2px}
+    .feat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+    @media(max-width:900px){.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+    .feat-btn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:15px 14px;box-shadow:var(--shadow-sm);cursor:pointer;font:inherit;color:var(--ink);transition:transform .12s,border-color .15s,box-shadow .15s}
+    .feat-btn:hover{border-color:var(--brand);box-shadow:var(--shadow)}
+    .feat-btn:active{transform:scale(.98)}
+    .feat-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .feat-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:var(--brand-s);color:var(--brand)}
+    .feat-ic.blue{background:#e0f2fe;color:#0369a1}
+    .feat-ic.amber{background:#fef3c7;color:#b45309}
+    .feat-ic.green{background:#dcfce7;color:#15803d}
+    .feat-ic.rose{background:#ffe4e6;color:#be123c}
+    .feat-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+    .feat-badge.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+    .feat-name{font-size:14.5px;font-weight:700;color:var(--ink)}
+    .feat-desc{font-size:11.8px;color:var(--mut);line-height:1.35}
+
+    /* ── Feature Back Bar ── */
+    .back-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shadow-sm)}
+    .back-bar h2{margin:0;font-size:16px;font-weight:700;color:var(--ink);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     /* ── Panel & Toolbar ── */
     .panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden}
@@ -108,9 +121,8 @@
     .search-box{position:relative;flex:1 1 220px;max-width:340px}
     .search-box input{padding-left:34px;font-size:13px;background:var(--surface-2);border-color:var(--line)}
     .search-box svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}
-    .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
-    .chips::-webkit-scrollbar{display:none}
-    .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:5px 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .12s}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);padding:6px 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .12s}
     .chip:hover{border-color:#94a3b8}
     .chip.active{background:var(--nav);color:#fff;border-color:var(--nav)}
 
@@ -233,16 +245,42 @@
 
     <main>
       <div id="toast" class="msg hidden" role="status"></div>
-      <section class="kpis" id="kpis" aria-label="Platform metrics"></section>
+      <!-- HOME DASHBOARD: KPIs + INDIVIDUAL FEATURE BUTTONS -->
+      <div id="sa-home">
+        <section class="kpis" id="kpis" aria-label="Platform metrics"></section>
+        <div class="sec-title">Admin Features</div>
+        <div class="feat-grid" id="sa-feat-grid">
+          <button type="button" class="feat-btn" data-open="tenants">
+            <div class="feat-top"><span class="feat-ic blue">🏪</span><span class="feat-badge" id="cnt-tenants">0</span></div>
+            <div class="feat-name">All Shops</div>
+            <div class="feat-desc">Manage shops, plans, Renew &amp; Suspend</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="plans">
+            <div class="feat-top"><span class="feat-ic amber">📦</span><span class="feat-badge" id="cnt-plans">0</span></div>
+            <div class="feat-name">Plans &amp; Pricing</div>
+            <div class="feat-desc">Edit monthly/yearly rates &amp; quotas</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="invoices">
+            <div class="feat-top"><span class="feat-ic green">🧾</span><span class="feat-badge" id="cnt-invoices">0</span></div>
+            <div class="feat-name">Invoices</div>
+            <div class="feat-desc">Review upgrade requests &amp; mark paid</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="updates">
+            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge">In-app</span></div>
+            <div class="feat-name">App Updates</div>
+            <div class="feat-desc">Check, install &amp; relaunch Admin APK</div>
+          </button>
+        </div>
+      </div>
 
-      <nav class="tabs-bar" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="tenants">Shops <span class="tab-count" id="cnt-tenants">0</span></button>
-        <button type="button" class="tab-btn" data-tab="plans">Plans <span class="tab-count" id="cnt-plans">0</span></button>
-        <button type="button" class="tab-btn" data-tab="invoices">Invoices <span class="tab-count" id="cnt-invoices">0</span></button>
-      </nav>
+      <!-- FEATURE BACK BAR -->
+      <div id="sa-back-bar" class="back-bar hidden">
+        <button type="button" class="btn sec sm" id="sa-back-btn">← Dashboard</button>
+        <h2 id="sa-feat-title">Feature</h2>
+      </div>
 
       <!-- TENANTS -->
-      <section id="tab-tenants" class="panel">
+      <section id="tab-tenants" class="panel hidden">
         <div class="toolbar">
           <div class="search-box">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -779,12 +817,32 @@
         c.classList.add("active"); invoiceStatusFilter = c.dataset.status; renderInvoices();
       };
     });
-    document.querySelectorAll(".tabs-bar .tab-btn").forEach((b) => {
-      b.onclick = () => {
-        document.querySelectorAll(".tabs-bar .tab-btn").forEach((x) => x.classList.remove("active"));
-        b.classList.add("active");
-        ["tenants", "plans", "invoices"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
-      };
+    const SA_FEAT_TITLES = {
+      tenants: "🏪 All Shops",
+      plans: "📦 Plans & Pricing",
+      invoices: "🧾 Invoices",
+    };
+    const ALL_SA_TABS = ["tenants", "plans", "invoices"];
+    function openSaFeature(key) {
+      if (key === "updates") {
+        $("sa-upd-btn").click();
+        return;
+      }
+      $("sa-home").classList.add("hidden");
+      $("sa-back-bar").classList.remove("hidden");
+      $("sa-feat-title").textContent = SA_FEAT_TITLES[key] || "Feature";
+      ALL_SA_TABS.forEach((t) => $("tab-" + t)?.classList.toggle("hidden", t !== key));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function showSaHome() {
+      ALL_SA_TABS.forEach((t) => $("tab-" + t)?.classList.add("hidden"));
+      $("sa-back-bar").classList.add("hidden");
+      $("sa-home").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    $("sa-back-btn").onclick = showSaHome;
+    document.querySelectorAll("#sa-feat-grid .feat-btn").forEach((b) => {
+      b.onclick = () => openSaFeature(b.dataset.open);
     });
     let saInstalledVer = "web";
     if (isAndroidApp) {

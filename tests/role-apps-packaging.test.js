@@ -38,6 +38,16 @@ test("Separate PrintSetu Shop and PrintSetu Admin Android APKs and PWA manifests
   assert.match(adminHtml, /isStandaloneApp/);
   assert.match(adminHtml, /id="sa-upd-modal"/);
   assert.match(adminHtml, /id="sa-upd-btn"/);
+  assert.match(shopHtml, /id="shop-feat-grid"/);
+  assert.match(shopHtml, /id="shop-back-bar"/);
+  assert.match(shopHtml, /id="tab-updates"/);
+  assert.match(shopHtml, /\.\.\/customer\/index\.html/);
+  assert.match(shopHtml, /safe-area-inset-top/);
+  assert.match(adminHtml, /id="sa-feat-grid"/);
+  assert.match(adminHtml, /id="sa-back-bar"/);
+  assert.match(adminHtml, /safe-area-inset-top/);
+  const patcher = readFileSync("apps/android-shared/patch-android-updater.py", "utf8");
+  assert.match(patcher, /setDecorFitsSystemWindows/);
 
   // CI, Release, Version feed, and Downloads page cover both APKs
   assert.match(roleWf, /PrintSetu-Shop\.apk/);

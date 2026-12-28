@@ -38,3 +38,4 @@ apps/android-counter/ios/
 Thumbs.db
 .vscode/
 .idea/
+__pycache__/
