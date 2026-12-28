@@ -55,6 +55,7 @@ import {
 import { CloudSyncWorker, reconcileInterruptedJobs } from "@printsetu/synchronization";
 
 import {
+  applyCorsHeaders,
   createRateLimiter,
   csvEscape,
   readJsonBody,
@@ -1813,6 +1814,12 @@ export function createPrintSetuServer(options = {}) {
 
   const server = http.createServer(async (req, res) => {
     try {
+      applyCorsHeaders(req, res);
+      if (req.method === "OPTIONS") {
+        setSecurityHeaders(res);
+        res.writeHead(204);
+        return res.end();
+      }
       const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
       if (url.pathname.startsWith("/api/")) {
         return await handleApi(req, res, url);

@@ -1,4 +1,4 @@
-name: Validate Android Counter App
+name: Build & Validate Android Counter APK
 
 on:
   workflow_dispatch:
@@ -6,24 +6,164 @@ on:
     branches: [main]
     paths:
       - "apps/android-counter/**"
+      - "apps/admin-portal/**"
       - ".github/workflows/validate-android-counter.yml"
 
 permissions:
   contents: read
 
 jobs:
-  validate:
+  build-android-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate dedicated com.printsetu.counter identity
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate dedicated com.printsetu.counter identity & bundle inputs
         run: |
           python3 - <<'PY'
           from pathlib import Path
           cfg = Path("apps/android-counter/capacitor.config.ts").read_text()
           html = Path("apps/android-counter/www/index.html").read_text()
+          portal = Path("apps/admin-portal/index.html").read_text()
           assert 'appId: "com.printsetu.counter"' in cfg, "Missing dedicated package id"
           assert 'appName: "PrintSetu Counter"' in cfg, "Missing app name"
           assert "com.printsetu.counter" in html, "Missing app id in entrypoint"
+          assert "API_BASE" in portal, "Admin portal missing Android API_BASE support"
+          assert Path("apps/android-counter/www/icon.png").is_file(), "Missing icon.png"
           print("PASS: Standalone Android Counter configuration verified.")
           PY
+
+      - name: Stage bundled Counter Portal assets into Android www
+        run: |
+          set -euo pipefail
+          cd apps/android-counter
+          rm -rf www/assets www/portal.html
+          mkdir -p www/assets
+          cp -R ../admin-portal/assets/. www/assets/
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path("../admin-portal/index.html").read_text(encoding="utf-8")
+          # Rewrite agent-served absolute asset paths to relative APK bundle paths
+          src = src.replace("/admin/assets/", "./assets/")
+          Path("www/portal.html").write_text(src, encoding="utf-8")
+          PY
+          ls -la www/ www/assets/
+
+      - name: Install Capacitor dependencies
+        working-directory: apps/android-counter
+        run: |
+          npm install --no-audit --no-fund
+          npx cap doctor || true
+
+      - name: Generate native Android project & configure LAN cleartext + version
+        working-directory: apps/android-counter
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          rm -rf android
+          npx cap add android
+
+          # Allow local Wi-Fi HTTP connections to shop Windows Agent (remote cloud still uses HTTPS)
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          if "android:usesCleartextTraffic=" not in manifest:
+              manifest = manifest.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+          if "android.permission.INTERNET" not in manifest:
+              manifest = manifest.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
+                  1,
+              )
+          manifest_path.write_text(manifest, encoding="utf-8")
+
+          build_num = int(os.environ["BUILD_NUM"])
+          gradle_path = Path("android/app/build.gradle")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', gradle, count=1)
+          gradle = re.sub(r'versionName\s+"[^"]+"', f'versionName "0.1.{build_num}"', gradle, count=1)
+          gradle_path.write_text(gradle, encoding="utf-8")
+          print(f"Configured AndroidManifest.xml and version 0.1.{build_num} (code {build_num})")
+          PY
+
+      - name: Generate PrintSetu launcher icons (mipmap-*)
+        working-directory: apps/android-counter
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          src = Image.open("www/icon.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res = Path("android/app/src/main/res")
+          for folder, px in sizes.items():
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              icon = src.resize((px, px), Image.Resampling.LANCZOS)
+              icon.save(d / "ic_launcher.png")
+              icon.save(d / "ic_launcher_round.png")
+              icon.save(d / "ic_launcher_foreground.png")
+          print("Generated PrintSetu launcher icons for all densities.")
+          PY
+
+      - name: Sync Capacitor web bundle
+        working-directory: apps/android-counter
+        run: npx cap sync android
+
+      - name: Build Android Counter APK (debug-signed)
+        working-directory: apps/android-counter/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK archive, package ID, version, and signature
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK_SRC="apps/android-counter/android/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p dist-android
+          APK_OUT="dist-android/PrintSetu-Counter.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          test -s "$APK_OUT"
+          unzip -t "$APK_OUT" >/dev/null
+
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_OUT"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK_OUT")"
+          echo "$BADGING" | head -n 5
+          echo "$BADGING" | grep -F "package: name='com.printsetu.counter' versionCode='$BUILD_NUM' versionName='0.1.$BUILD_NUM'"
+
+          sha256sum "$APK_OUT" | awk '{print $1 "  PrintSetu-Counter.apk"}' > "$APK_OUT.sha256"
+          cat "$APK_OUT.sha256"
+          ls -lh dist-android/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintSetu-Counter-APK
+          path: |
+            dist-android/PrintSetu-Counter.apk
+            dist-android/PrintSetu-Counter.apk.sha256

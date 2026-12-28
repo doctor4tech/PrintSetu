@@ -13,6 +13,6 @@
 - Fixed `DEFAULT_MIGRATIONS_DIR` resolution in `packages/database` for bundled `node_modules/@printsetu/database` installations.
 - Responsive Customer Portal PWA (`apps/customer-portal/`) with QR upload, server pricing estimate, offline queue, guest tracking, passport photo maker, ID card designer, document templates, and PDF utilities.
 - RBAC-enforced Counter & Business Admin Portal (`apps/admin-portal/`).
-- Standalone Android Counter App Capacitor scaffold (`apps/android-counter/`, `com.printsetu.counter`).
+- Standalone Android Counter App (`apps/android-counter/`, `com.printsetu.counter`) with health-checked LAN/cloud connection screen, bundled offline Counter Portal (`API_BASE` + Capacitor CORS/preflight support), launcher icon generation, and CI debug-signed APK build/verification (`apksigner`, `aapt`, SHA-256).
 - CI/CD workflows (`.github/workflows/`) and automated decoupling check (`scripts/check-decoupling.js`).
 - Comprehensive automated unit and HTTP integration test suite (`tests/`).

@@ -17,6 +17,25 @@ const STATIC_MIME = {
   ".webmanifest": "application/manifest+json",
 };
 
+const ALLOWED_APP_ORIGINS = new Set([
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  "ionic://localhost",
+]);
+
+export function applyCorsHeaders(req, res) {
+  const origin = req?.headers?.origin;
+  if (origin && ALLOWED_APP_ORIGINS.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "content-type, authorization, x-device-token, x-printsetu-signature, x-idempotency-key");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    return true;
+  }
+  return false;
+}
+
 export function setSecurityHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
