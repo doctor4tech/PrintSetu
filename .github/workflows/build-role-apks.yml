@@ -7,6 +7,7 @@ on:
     paths:
       - "apps/android-shop/**"
       - "apps/android-admin/**"
+      - "apps/android-shared/**"
       - "apps/admin-portal/**"
       - "apps/customer-portal/**"
       - ".github/workflows/build-role-apks.yml"
@@ -165,6 +166,7 @@ jobs:
         working-directory: ${{ matrix.app_dir }}
         run: |
           set -euo pipefail
+          python3 ../android-shared/patch-android-updater.py .
           npx cap sync android
           cd android
           chmod +x gradlew

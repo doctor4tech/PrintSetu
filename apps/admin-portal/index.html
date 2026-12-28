@@ -6,6 +6,7 @@
   <title>PrintSetu · Counter &amp; Admin Portal</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/admin/assets/brand/printsetu-favicon-32.png">
   <script src="/admin/assets/vendor/qrcode.min.js"></script>
+  <script src="/admin/assets/app-updater.js"></script>
   <style>
     :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--muted:#64748b;--brand:#087ab7;--line:#dbe6f2;--ok:#15803d;--ok-bg:#dcfce7;--err:#b91c1c;--err-bg:#fee2e2;--warn:#92400e;--warn-bg:#fef3c7}
     *{box-sizing:border-box}
@@ -658,49 +659,131 @@
         <p style="margin:0 0 8px">Installed Version: <b>v${escHtml(upd.current_version)}</b> (${escHtml(upd.channel)})</p>
         <div class="row" style="margin:10px 0">
           <button type="button" class="btn sm" id="upd-check-btn">↻ Check for Updates</button>
-          <a class="btn sec sm" id="upd-win-dl" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="text-decoration:none">⬇ Windows Installer</a>
-          <a class="btn sec sm" id="upd-apk-dl" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="text-decoration:none">⬇ Android APK</a>
+          <button type="button" class="btn sm hidden" id="upd-dl-btn" style="background:#16a34a">⬇ Download &amp; Verify Update</button>
+          <button type="button" class="btn sm hidden" id="upd-apply-btn" style="background:#0f172a">🚀 Install &amp; Relaunch</button>
+          <a class="btn sec sm" id="upd-win-dl" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="text-decoration:none">Manual Download</a>
+        </div>
+        <div id="upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:8px 0">
+          <div id="upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .2s ease"></div>
         </div>
         <div id="upd-result" class="muted">Click <b>Check for Updates</b> to check the latest PrintSetu release. Business data in <code>%LOCALAPPDATA%\\PrintSetuData</code> is preserved across upgrades.</div>`;
+
+      const progWrap = $("upd-prog-wrap");
+      const progBar = $("upd-prog-bar");
+      const dlBtn = $("upd-dl-btn");
+      const applyBtn = $("upd-apply-btn");
+
+      if (upd.state?.ready) {
+        applyBtn.classList.remove("hidden");
+        $("upd-result").innerHTML = `<div class="msg ok" style="margin:6px 0">Verified update <b>v${escHtml(upd.state.version)}</b> is downloaded and ready to install.</div>`;
+      }
+
+      function waitForRestart(targetVer) {
+        const out = $("upd-result");
+        out.innerHTML = `<div class="msg ok" style="margin:6px 0">Installing &amp; restarting PrintSetu Agent… Waiting for server to come back online.</div>`;
+        let tries = 0;
+        const poll = setInterval(async () => {
+          tries++;
+          try {
+            const h = await fetch((API_BASE || "") + "/api/health?t=" + Date.now()).then((r) => r.json());
+            if (h && h.ok) {
+              clearInterval(poll);
+              window.PrintSetuUpdaterClient?.showRelaunchModal({
+                title: "Update Installed — Relaunch App?",
+                message: `PrintSetu v${h.version || targetVer || ""} is ready. Tap Relaunch App to reload the portal now.`,
+                primaryText: "↻ Relaunch App",
+                secondaryText: "Later",
+                onRelaunch: () => location.reload(),
+              });
+            }
+          } catch {}
+          if (tries >= 30) {
+            clearInterval(poll);
+            window.PrintSetuUpdaterClient?.showRelaunchModal({
+              title: "Installation Launched",
+              message: "Once the installer finishes, tap Relaunch App to reopen PrintSetu.",
+              primaryText: "↻ Relaunch App",
+              secondaryText: "Later",
+              onRelaunch: () => location.reload(),
+            });
+          }
+        }, 2000);
+      }
+
+      applyBtn.onclick = async () => {
+        applyBtn.disabled = true;
+        applyBtn.textContent = "Launching installer…";
+        try {
+          const res = await api("/api/updates/apply", { method: "POST" });
+          if (res.dry_run) {
+            $("upd-result").innerHTML = `<div class="msg ok" style="margin:6px 0">${escHtml(res.message)}</div>`;
+            window.PrintSetuUpdaterClient?.showRelaunchModal({
+              title: "Update Ready — Relaunch App?",
+              message: `Verified update v${res.version} is staged. Tap Relaunch App to restart.`,
+              primaryText: "↻ Relaunch App",
+              secondaryText: "Later",
+              onRelaunch: () => location.reload(),
+            });
+          } else {
+            waitForRestart(res.version);
+          }
+        } catch (err) {
+          $("upd-result").innerHTML = `<div class="msg err" style="margin:6px 0">${escHtml(err.message)}</div>`;
+        } finally {
+          applyBtn.disabled = false;
+          applyBtn.textContent = "🚀 Install & Relaunch";
+        }
+      };
+
+      dlBtn.onclick = async () => {
+        dlBtn.disabled = true;
+        dlBtn.textContent = "Downloading…";
+        progWrap.classList.remove("hidden");
+        progBar.style.width = "5%";
+        const out = $("upd-result");
+        out.textContent = "Downloading installer & verifying SHA-256 checksum…";
+        const poller = setInterval(async () => {
+          try {
+            const st = await api("/api/updates/status");
+            if (st.state === "DOWNLOADING") {
+              progBar.style.width = Math.max(5, st.percent || 0) + "%";
+              out.textContent = `Downloading inside app… ${st.percent || 0}% (${((st.downloaded || 0) / 1048576).toFixed(1)} MB)`;
+            }
+          } catch {}
+        }, 500);
+        try {
+          const res = await api("/api/updates/download", { method: "POST" });
+          clearInterval(poller);
+          progBar.style.width = "100%";
+          applyBtn.classList.remove("hidden");
+          dlBtn.classList.add("hidden");
+          out.innerHTML = `<div class="msg ok" style="margin:6px 0"><b>Downloaded &amp; SHA-256 verified!</b> (v${escHtml(res.version)}, ${(res.bytes / 1048576).toFixed(1)} MB). Click <b>Install &amp; Relaunch</b> to upgrade.</div>`;
+        } catch (err) {
+          clearInterval(poller);
+          progWrap.classList.add("hidden");
+          out.innerHTML = `<div class="msg err" style="margin:6px 0">Download failed: ${escHtml(err.message)}</div>`;
+        } finally {
+          dlBtn.disabled = false;
+          dlBtn.textContent = "⬇ Download & Verify Update";
+        }
+      };
 
       $("upd-check-btn").onclick = async () => {
         const btn = $("upd-check-btn");
         const out = $("upd-result");
         btn.disabled = true; btn.textContent = "Checking…";
         try {
-          let info = null;
-          try { info = await api("/api/updates/check"); } catch {}
-          if (!info || info.error || !info.windows) {
-            const r = await fetch("https://doctor4tech.github.io/PrintSetu/latest-version.json?t=" + Date.now());
-            if (!r.ok) throw new Error("Could not reach update feed (HTTP " + r.status + ")");
-            const m = await r.json();
-            const cmp = (a, b) => {
-              const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
-              const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
-              for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-                if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
-              }
-              return 0;
-            };
-            info = {
-              current_version: upd.current_version,
-              release_tag: m.release_tag,
-              release_url: m.release_url,
-              windows: m.windows,
-              android: m.android,
-              update_available: Boolean(m.windows?.version && cmp(m.windows.version, upd.current_version) > 0),
-            };
-          }
+          const info = await api("/api/updates/check");
+          if (!info || info.error) throw new Error(info?.error || "Could not reach update feed");
           if (info.windows?.url) $("upd-win-dl").href = info.windows.url;
-          if (info.android?.url) $("upd-apk-dl").href = info.android.url;
           const winVer = info.windows?.version || info.release_tag || "latest";
-          const apkVer = info.android?.version || info.release_tag || "latest";
           const winMb = info.windows?.size_bytes ? ` (${(info.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
-          const apkMb = info.android?.size_bytes ? ` (${(info.android.size_bytes / 1048576).toFixed(1)} MB)` : "";
           if (info.update_available) {
-            out.innerHTML = `<div class="msg ok" style="margin:6px 0"><b>Update available!</b> Windows <b>v${escHtml(winVer)}</b>${winMb} · Android <b>v${escHtml(apkVer)}</b>${apkMb} (${escHtml(info.release_tag || "")}). Run the downloaded installer to upgrade while keeping all data safe. ${info.release_url ? `<a href="${escHtml(info.release_url)}" target="_blank" rel="noopener">Release notes ↗</a>` : ""}</div>`;
+            dlBtn.classList.remove("hidden");
+            out.innerHTML = `<div class="msg ok" style="margin:6px 0"><b>Update available!</b> Windows <b>v${escHtml(winVer)}</b>${winMb} (${escHtml(info.release_tag || "")}). Tap <b>Download &amp; Verify Update</b> to install inside the app. ${info.release_url ? `<a href="${escHtml(info.release_url)}" target="_blank" rel="noopener">Release notes ↗</a>` : ""}</div>`;
           } else {
-            out.innerHTML = `<div class="msg ok" style="margin:6px 0">You are up to date (<b>v${escHtml(upd.current_version)}</b>). Latest release: <b>${escHtml(info.release_tag || winVer)}</b>${winMb} · Android <b>v${escHtml(apkVer)}</b>${apkMb}. ${info.release_url ? `<a href="${escHtml(info.release_url)}" target="_blank" rel="noopener">Release notes ↗</a>` : ""}</div>`;
+            dlBtn.classList.add("hidden");
+            out.innerHTML = `<div class="msg ok" style="margin:6px 0">You are up to date (<b>v${escHtml(upd.current_version)}</b>). Latest release: <b>${escHtml(info.release_tag || winVer)}</b>${winMb}. ${info.release_url ? `<a href="${escHtml(info.release_url)}" target="_blank" rel="noopener">Release notes ↗</a>` : ""}</div>`;
           }
         } catch (err) {
           out.innerHTML = `<div class="msg err" style="margin:6px 0">Update check failed: ${escHtml(err.message)}. You can download manually from <a href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">Downloads</a>.</div>`;

@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "apps/android-counter/**"
+      - "apps/android-shared/**"
       - "apps/admin-portal/**"
       - "apps/customer-portal/**"
       - ".github/workflows/validate-android-counter.yml"
@@ -179,7 +180,10 @@ jobs:
 
       - name: Sync Capacitor web bundle
         working-directory: apps/android-counter
-        run: npx cap sync android
+        run: |
+          set -euo pipefail
+          python3 ../android-shared/patch-android-updater.py .
+          npx cap sync android
 
       - name: Build Android Counter APK (debug-signed)
         working-directory: apps/android-counter/android

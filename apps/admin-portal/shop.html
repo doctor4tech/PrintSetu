@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="./assets/vendor/qrcode.min.js"></script>
   <script src="./cloud-config.js"></script>
+  <script src="./assets/app-updater.js"></script>
   <style>
     :root{
       --bg:#f4f7fb;--surface:#ffffff;--surface-2:#f8fafc;--nav:#0c1726;
@@ -464,12 +465,13 @@
           </div>
           <div class="sub-card" style="margin-top:16px">
             <h4>App &amp; Installer Updates</h4>
-            <p class="mut" style="font-size:12.5px;margin:0 0 10px">Check for the latest Windows PC Installer (<code>PrintSetu-Setup.exe</code>) and Android Counter APK (<code>PrintSetu-Counter.apk</code>). Upgrading preserves all shop data.</p>
+            <p class="mut" style="font-size:12.5px;margin:0 0 10px">Check for the latest Windows PC Installer (<code>PrintSetu-Setup.exe</code>) and Android App APK. Upgrading preserves all shop data.</p>
             <div class="row" style="gap:8px;flex-wrap:wrap">
               <button type="button" class="btn sm" id="shop-upd-check">↻ Check for Updates</button>
+              <button type="button" class="btn ok sm hidden" id="shop-upd-apk">⬇ Install Update APK</button>
               <a class="btn sec sm" id="shop-upd-win" href="../downloads.html" target="_blank" rel="noopener">⬇ Windows Installer</a>
-              <a class="btn sec sm" id="shop-upd-apk" href="../downloads.html" target="_blank" rel="noopener">⬇ Android APK</a>
             </div>
+            <div id="shop-upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px"><div id="shop-upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .18s ease"></div></div>
             <div id="shop-upd-msg" class="msg hidden" style="margin-top:10px"></div>
           </div>
         </div>
@@ -1295,9 +1297,38 @@
         if (b.dataset.tab === "billing") loadBilling();
       };
     });
+    let latestShopApk = null;
+    $("shop-upd-apk").onclick = async () => {
+      if (!latestShopApk?.url) return window.open("https://doctor4tech.github.io/PrintSetu/downloads.html", "_blank", "noopener");
+      const dl = $("shop-upd-apk");
+      const msg = $("shop-upd-msg");
+      const progWrap = $("shop-upd-prog-wrap");
+      const progBar = $("shop-upd-prog-bar");
+      dl.disabled = true;
+      progWrap.classList.remove("hidden");
+      progBar.style.width = "4%";
+      try {
+        await window.PrintSetuUpdaterClient.downloadAndInstallApk({
+          url: latestShopApk.url,
+          sha256Url: latestShopApk.sha256_url,
+          version: latestShopApk.version,
+          fileName: appKind === "shop"
+            ? `PrintSetu-Shop-${latestShopApk.version || "latest"}.apk`
+            : `PrintSetu-Counter-${latestShopApk.version || "latest"}.apk`,
+          onProgress: (p) => { if (p && p.percent >= 0) progBar.style.width = p.percent + "%"; },
+          onStatus: (s) => { msg.className = "msg"; msg.textContent = s; },
+        });
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err?.message || "Update failed.";
+      } finally {
+        dl.disabled = false;
+      }
+    };
     $("shop-upd-check").onclick = async () => {
       const btn = $("shop-upd-check");
       const msg = $("shop-upd-msg");
+      const dl = $("shop-upd-apk");
       btn.disabled = true; btn.textContent = "Checking…";
       msg.className = "msg"; msg.textContent = "Checking for the latest Windows Installer & Android APK…";
       try {
@@ -1305,14 +1336,14 @@
         const r = await fetch(feedBase + "?t=" + Date.now());
         if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
         const m = await r.json();
-        const apkObj = (appKind === "shop" && m.shop?.url) ? m.shop : (m.shop || m.android);
+        latestShopApk = (appKind === "shop" && m.shop?.url) ? m.shop : (m.shop || m.android);
         if (m.windows?.url) $("shop-upd-win").href = m.windows.url;
-        if (apkObj?.url) $("shop-upd-apk").href = apkObj.url;
+        if (latestShopApk?.url) dl.classList.remove("hidden");
         const winMb = m.windows?.size_bytes ? ` (${(m.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
-        const apkMb = apkObj?.size_bytes ? ` (${(apkObj.size_bytes / 1048576).toFixed(1)} MB)` : "";
-        const apkLabel = apkObj === m.shop ? "Shop APK" : "Android APK";
+        const apkMb = latestShopApk?.size_bytes ? ` (${(latestShopApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const apkLabel = latestShopApk === m.shop ? "Shop APK" : "Android APK";
         msg.className = "msg ok";
-        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(apkObj?.version || "—")}</b>${apkMb}. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
+        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(latestShopApk?.version || "—")}</b>${apkMb}. Tap <b>Install Update APK</b> to update inside this app. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Could not check updates: " + (err.message || "Network error") + ". Use the download buttons above.";

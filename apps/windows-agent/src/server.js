@@ -1,6 +1,7 @@
 import http from "node:http";
+import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, unlinkSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -101,9 +102,14 @@ export function createPrintSetuServer(options = {}) {
   const dataDir = resolve(options.dataDir || process.env.PRINTSETU_DATA_DIR || join(REPO_ROOT, "data"));
   const uploadsDir = join(dataDir, "uploads");
   const backupDir = resolve(options.backupDir || process.env.PRINTSETU_BACKUP_DIR || join(dataDir, "backups"));
+  const updatesDir = join(dataDir, "updates");
   const dbPath = options.dbPath || join(dataDir, "printsetu.sqlite");
   mkdirSync(uploadsDir, { recursive: true });
   mkdirSync(backupDir, { recursive: true });
+  mkdirSync(updatesDir, { recursive: true });
+  const updateFeedUrl = options.updateFeedUrl || process.env.PRINTSETU_UPDATE_FEED_URL || DEFAULT_UPDATE_FEED_URL;
+  const allowHttpUpdates = Boolean(options.allowHttpUpdates);
+  let updateState = { state: "IDLE", percent: 0, downloaded: 0, total: 0, version: null, sha256: null, file_path: null, error: null, relaunch_required: false };
 
   const db = openDatabase(dbPath);
   const dryRun = options.dryRun ?? (process.env.PRINTSETU_DRY_RUN === "true" || process.platform !== "win32");
@@ -1823,22 +1829,37 @@ export function createPrintSetuServer(options = {}) {
       });
     }
 
-    // ── Updates info ──
+    // ── Updates info, in-app download (SHA-256 verified), apply & restart ──
     if (method === "GET" && path === "/api/updates") {
       const logs = db.prepare("SELECT * FROM update_logs ORDER BY created_at DESC LIMIT 20").all();
       return sendJson(res, 200, {
         current_version: AGENT_VERSION,
         channel: "stable",
-        update_feed_configured: Boolean(process.env.PRINTSETU_UPDATE_FEED_URL),
-        feed_url: process.env.PRINTSETU_UPDATE_FEED_URL || DEFAULT_UPDATE_FEED_URL,
+        update_feed_configured: Boolean(options.updateFeedUrl || process.env.PRINTSETU_UPDATE_FEED_URL),
+        feed_url: updateFeedUrl,
+        state: { ...updateState, file_path: undefined, ready: updateState.state === "READY" },
         logs,
       });
     }
 
+    if (method === "GET" && path === "/api/updates/status") {
+      return sendJson(res, 200, {
+        current_version: AGENT_VERSION,
+        state: updateState.state,
+        percent: updateState.percent,
+        downloaded: updateState.downloaded,
+        total: updateState.total,
+        version: updateState.version,
+        sha256: updateState.sha256,
+        ready: updateState.state === "READY" && Boolean(updateState.file_path && existsSync(updateState.file_path)),
+        relaunch_required: updateState.relaunch_required,
+        error: updateState.error,
+      });
+    }
+
     if (method === "GET" && path === "/api/updates/check") {
-      const feedUrl = process.env.PRINTSETU_UPDATE_FEED_URL || DEFAULT_UPDATE_FEED_URL;
       try {
-        const resp = await fetch(`${feedUrl}${feedUrl.includes("?") ? "&" : "?"}t=${Date.now()}`, {
+        const resp = await fetch(`${updateFeedUrl}${updateFeedUrl.includes("?") ? "&" : "?"}t=${Date.now()}`, {
           signal: AbortSignal.timeout(8000),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -1848,12 +1869,14 @@ export function createPrintSetuServer(options = {}) {
         return sendJson(res, 200, {
           ok: true,
           current_version: AGENT_VERSION,
-          feed_url: feedUrl,
+          feed_url: updateFeedUrl,
           release_tag: manifest?.release_tag || null,
           release_url: manifest?.release_url || null,
           published_at: manifest?.published_at || null,
           update_available: updateAvailable,
           windows: manifest?.windows || null,
+          shop: manifest?.shop || null,
+          admin: manifest?.admin || null,
           android: manifest?.android || null,
           downloads_page: manifest?.downloads_page || "https://doctor4tech.github.io/PrintSetu/downloads.html",
         });
@@ -1861,11 +1884,136 @@ export function createPrintSetuServer(options = {}) {
         return sendJson(res, 200, {
           ok: false,
           current_version: AGENT_VERSION,
-          feed_url: feedUrl,
+          feed_url: updateFeedUrl,
           error: err?.message || "Could not reach update feed",
           downloads_page: "https://doctor4tech.github.io/PrintSetu/downloads.html",
         });
       }
+    }
+
+    if (method === "POST" && path === "/api/updates/download") {
+      const ctx = requireAuth(req);
+      assertPermission(ctx, P.SETTINGS_MANAGE, { businessId: ctx.user.business_id });
+      if (updateState.state === "DOWNLOADING") {
+        return sendJson(res, 409, { error: "Update download is already in progress.", code: "DOWNLOAD_IN_PROGRESS" });
+      }
+      const resp = await fetch(`${updateFeedUrl}${updateFeedUrl.includes("?") ? "&" : "?"}t=${Date.now()}`, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!resp.ok) throw new AppError("UPDATE_FEED_ERROR", `Could not fetch update feed (HTTP ${resp.status})`, 502);
+      const manifest = await resp.json();
+      const win = manifest?.windows;
+      if (!win?.url) throw new AppError("NO_WINDOWS_UPDATE", "No Windows installer URL found in update feed.", 404);
+      const targetUrl = String(win.url);
+      if (!targetUrl.startsWith("https://") && !(allowHttpUpdates && targetUrl.startsWith("http://127.0.0.1"))) {
+        throw new AppError("INSECURE_UPDATE_URL", "Update URL must use HTTPS.", 400);
+      }
+
+      let expectedSha = "";
+      if (win.sha256_url) {
+        const shaUrl = String(win.sha256_url);
+        if (shaUrl.startsWith("https://") || (allowHttpUpdates && shaUrl.startsWith("http://127.0.0.1"))) {
+          const sr = await fetch(shaUrl, { signal: AbortSignal.timeout(10000) });
+          if (!sr.ok) throw new AppError("SHA_FETCH_FAILED", `Could not fetch installer checksum (HTTP ${sr.status})`, 502);
+          expectedSha = (await sr.text()).trim().split(/\s+/)[0].toLowerCase();
+        }
+      }
+
+      const safeVer = String(win.version || manifest.release_tag || "latest").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const outPath = join(updatesDir, `PrintSetu-Setup-${safeVer}.exe`);
+      updateState = { state: "DOWNLOADING", percent: 0, downloaded: 0, total: Number(win.size_bytes || 0), version: String(win.version || safeVer), sha256: null, file_path: null, error: null, relaunch_required: false };
+
+      try {
+        const dlRes = await fetch(targetUrl, { signal: AbortSignal.timeout(120000) });
+        if (!dlRes.ok || !dlRes.body) throw new Error(`Download failed (HTTP ${dlRes.status})`);
+        const total = Number(dlRes.headers.get("content-length") || win.size_bytes || 0);
+        updateState.total = total;
+        const hash = createHash("sha256");
+        const chunks = [];
+        let downloaded = 0;
+        for await (const chunk of dlRes.body) {
+          const buf = Buffer.from(chunk);
+          chunks.push(buf);
+          hash.update(buf);
+          downloaded += buf.length;
+          updateState.downloaded = downloaded;
+          updateState.percent = total > 0 ? Math.min(100, Math.round((downloaded * 100) / total)) : 0;
+        }
+        const actualSha = hash.digest("hex").toLowerCase();
+        if (expectedSha && actualSha !== expectedSha) {
+          throw new AppError("CHECKSUM_MISMATCH", "Downloaded installer failed SHA-256 verification and was rejected.", 422);
+        }
+        writeFileSync(outPath, Buffer.concat(chunks));
+        updateState = {
+          state: "READY",
+          percent: 100,
+          downloaded,
+          total: downloaded,
+          version: String(win.version || safeVer),
+          sha256: actualSha,
+          file_path: outPath,
+          error: null,
+          relaunch_required: true,
+        };
+        db.prepare("INSERT INTO update_logs (id, from_version, to_version, status, detail, created_at) VALUES (?,?,?,?,?,?)")
+          .run(randomUUID(), AGENT_VERSION, updateState.version, "DOWNLOADED", `sha256=${actualSha}; bytes=${downloaded}`, new Date().toISOString());
+        appendAuditLog(db, { businessId: ctx.user.business_id, actorUserId: ctx.user.id, action: "UPDATE_DOWNLOADED", targetType: "update", newValue: { version: updateState.version, sha256: actualSha, bytes: downloaded } });
+        return sendJson(res, 200, { ok: true, state: "READY", version: updateState.version, sha256: actualSha, bytes: downloaded, verified: Boolean(expectedSha), relaunch_required: true });
+      } catch (err) {
+        if (existsSync(outPath)) { try { unlinkSync(outPath); } catch {} }
+        updateState = { ...updateState, state: "ERROR", error: err?.message || "Download failed", file_path: null, relaunch_required: false };
+        throw err instanceof AppError ? err : new AppError("UPDATE_DOWNLOAD_FAILED", err?.message || "Download failed", 502);
+      }
+    }
+
+    if (method === "POST" && path === "/api/updates/apply") {
+      const ctx = requireAuth(req);
+      assertPermission(ctx, P.SETTINGS_MANAGE, { businessId: ctx.user.business_id });
+      if (updateState.state !== "READY" || !updateState.file_path || !existsSync(updateState.file_path)) {
+        throw new AppError("UPDATE_NOT_READY", "Download and verify the update first.", 409);
+      }
+      const installerPath = updateState.file_path;
+      const targetVersion = updateState.version;
+      const sz = statSync(installerPath).size;
+      if (sz < 1) throw new AppError("UPDATE_EMPTY", "Downloaded installer file is empty.", 422);
+
+      db.prepare("INSERT INTO update_logs (id, from_version, to_version, status, detail, created_at) VALUES (?,?,?,?,?,?)")
+        .run(randomUUID(), AGENT_VERSION, targetVersion, "INSTALLING", `Launched ${installerPath}`, new Date().toISOString());
+      appendAuditLog(db, { businessId: ctx.user.business_id, actorUserId: ctx.user.id, action: "UPDATE_APPLY_STARTED", targetType: "update", newValue: { from: AGENT_VERSION, to: targetVersion } });
+      updateState = { ...updateState, state: "INSTALLING", relaunch_required: true };
+
+      if (process.platform === "win32") {
+        // Inno Setup stops the running agent in PrepareToInstall, preserves PrintSetuData, and restarts via [Run].
+        const child = spawn(installerPath, ["/SP-", "/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"], {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: false,
+        });
+        child.unref();
+        return sendJson(res, 200, { ok: true, state: "INSTALLING", version: targetVersion, relaunch_required: true, message: "Installer launched. Relaunch the portal after installation completes." });
+      }
+      return sendJson(res, 200, { ok: true, state: "INSTALLING", dry_run: true, version: targetVersion, relaunch_required: true, message: "Update verified and staged (non-Windows test mode)." });
+    }
+
+    if (method === "POST" && path === "/api/agent/restart") {
+      const ctx = requireAuth(req);
+      assertPermission(ctx, P.SETTINGS_MANAGE, { businessId: ctx.user.business_id });
+      appendAuditLog(db, { businessId: ctx.user.business_id, actorUserId: ctx.user.id, action: "AGENT_RESTART_REQUESTED", targetType: "agent", newValue: { version: AGENT_VERSION } });
+      if (process.platform === "win32") {
+        const vbs = join(REPO_ROOT, "apps/windows-agent/scripts/run-hidden.vbs");
+        setTimeout(() => {
+          try {
+            if (existsSync(vbs)) {
+              const child = spawn("wscript.exe", [vbs], { cwd: REPO_ROOT, detached: true, stdio: "ignore" });
+              child.unref();
+            }
+          } finally {
+            process.exit(0);
+          }
+        }, 600);
+        return sendJson(res, 200, { ok: true, restarting: true, message: "PrintSetu Agent is restarting…" });
+      }
+      return sendJson(res, 200, { ok: true, restarting: false, dry_run: true, message: "Restart simulated (non-Windows mode)." });
     }
 
     throw new AppError("NOT_FOUND", `Route not found: ${method} ${path}`, 404);

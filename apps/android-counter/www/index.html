@@ -111,8 +111,9 @@
         <button id="upd-check" type="button" style="width:auto;margin:0;padding:8px 12px;font-size:12.5px">↻ Check Update</button>
       </div>
       <div id="upd-status" class="status hidden" role="status" aria-live="polite"></div>
+      <div id="upd-prog-wrap" class="hidden" style="width:100%;height:8px;background:#1e293b;border-radius:999px;overflow:hidden;margin-top:8px"><div id="upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#22c55e);transition:width .18s ease"></div></div>
       <div id="upd-links" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <a id="upd-apk" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="flex:1;min-width:130px;text-align:center;text-decoration:none;background:#16a34a;color:#fff;font-size:12.5px;font-weight:700;padding:9px 10px;border-radius:9px">⬇ Update APK</a>
+        <button id="upd-apk" type="button" style="flex:1;min-width:130px;margin:0;text-align:center;background:#16a34a;color:#fff;font-size:12.5px;font-weight:700;padding:9px 10px;border-radius:9px">⬇ Update APK</button>
         <a id="upd-win" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener" style="flex:1;min-width:130px;text-align:center;text-decoration:none;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:12.5px;font-weight:600;padding:9px 10px;border-radius:9px">⬇ Windows Installer</a>
       </div>
     </div>
@@ -125,6 +126,7 @@
   </div>
 
   <script src="./admin/cloud-config.js"></script>
+  <script src="./admin/assets/app-updater.js"></script>
   <script>
     const KEY = "printsetu-counter-server";
     const input = document.getElementById("server");
@@ -252,6 +254,33 @@
       }
     }).catch(() => {});
 
+    const updProgWrap = document.getElementById("upd-prog-wrap");
+    const updProgBar = document.getElementById("upd-prog-bar");
+    let latestCounterApk = null;
+
+    updApk.onclick = async () => {
+      if (!latestCounterApk?.url) return window.open("https://doctor4tech.github.io/PrintSetu/downloads.html", "_blank", "noopener");
+      updApk.disabled = true;
+      updProgWrap.classList.remove("hidden");
+      updProgBar.style.width = "4%";
+      updStatus.classList.remove("hidden", "ok", "err", "warn");
+      try {
+        await window.PrintSetuUpdaterClient.downloadAndInstallApk({
+          url: latestCounterApk.url,
+          sha256Url: latestCounterApk.sha256_url,
+          version: latestCounterApk.version,
+          fileName: `PrintSetu-Counter-${latestCounterApk.version || "latest"}.apk`,
+          onProgress: (p) => { if (p && p.percent >= 0) updProgBar.style.width = p.percent + "%"; },
+          onStatus: (s) => { updStatus.textContent = s; },
+        });
+      } catch (err) {
+        updStatus.className = "status err";
+        updStatus.textContent = err?.message || "Update failed.";
+      } finally {
+        updApk.disabled = false;
+      }
+    };
+
     updBtn.onclick = async () => {
       updBtn.disabled = true;
       updBtn.textContent = "Checking…";
@@ -261,9 +290,9 @@
         const res = await fetch(UPD_FEED + "?t=" + Date.now());
         if (!res.ok) throw new Error("Feed returned HTTP " + res.status);
         const m = await res.json();
+        latestCounterApk = m.android || null;
         const remoteApkVer = m.android?.version || m.release_tag || "";
         const remoteWinVer = m.windows?.version || m.release_tag || "";
-        if (m.android?.url) updApk.href = m.android.url;
         if (m.windows?.url) updWin.href = m.windows.url;
         updLinks.classList.remove("hidden");
 
@@ -272,7 +301,7 @@
         const winMb = m.windows?.size_bytes ? " (" + (m.windows.size_bytes / 1048576).toFixed(1) + " MB)" : "";
         if (newer) {
           updStatus.className = "status ok";
-          updStatus.textContent = "Update available! APK v" + remoteApkVer + apkMb + " · Windows v" + remoteWinVer + winMb + ". Tap Update APK to download.";
+          updStatus.textContent = "Update available! APK v" + remoteApkVer + apkMb + " · Windows v" + remoteWinVer + winMb + ". Tap Update APK to install inside this app.";
         } else {
           updStatus.className = "status ok";
           updStatus.textContent = "You are up to date (v" + installedVersion + "). Latest release: " + (m.release_tag || "latest") + apkMb + " · Windows v" + remoteWinVer + winMb + ".";

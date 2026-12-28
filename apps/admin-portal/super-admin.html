@@ -371,15 +371,17 @@
       </div>
       <div id="sa-upd-cur" class="mut" style="margin-bottom:10px">Checking installed version…</div>
       <div id="sa-upd-msg" class="msg">Click <b>Check Now</b> to look for the latest PrintSetu Admin APK &amp; release.</div>
+      <div id="sa-upd-prog-wrap" class="hidden" style="width:100%;height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:8px 0"><div id="sa-upd-prog-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#087ab7,#16a34a);transition:width .18s ease"></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn" id="sa-upd-check">↻ Check Now</button>
-        <a class="btn ok hidden" id="sa-upd-dl" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">⬇ Download Admin APK</a>
+        <button type="button" class="btn ok hidden" id="sa-upd-dl">⬇ Install Admin APK</button>
         <a class="btn sec" id="sa-upd-all" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">All Downloads ↗</a>
       </div>
     </div>
   </div>
 
   <script src="./cloud-config.js"></script>
+  <script src="./assets/app-updater.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -803,6 +805,32 @@
       $("sa-upd-modal").classList.remove("hidden");
     };
     $("sa-upd-close").onclick = () => $("sa-upd-modal").classList.add("hidden");
+    let latestAdminApk = null;
+    $("sa-upd-dl").onclick = async () => {
+      if (!latestAdminApk?.url) return window.open("https://doctor4tech.github.io/PrintSetu/downloads.html", "_blank", "noopener");
+      const dl = $("sa-upd-dl");
+      const msg = $("sa-upd-msg");
+      const progWrap = $("sa-upd-prog-wrap");
+      const progBar = $("sa-upd-prog-bar");
+      dl.disabled = true;
+      progWrap.classList.remove("hidden");
+      progBar.style.width = "4%";
+      try {
+        await window.PrintSetuUpdaterClient.downloadAndInstallApk({
+          url: latestAdminApk.url,
+          sha256Url: latestAdminApk.sha256_url,
+          version: latestAdminApk.version,
+          fileName: `PrintSetu-Admin-${latestAdminApk.version || "latest"}.apk`,
+          onProgress: (p) => { if (p && p.percent >= 0) progBar.style.width = p.percent + "%"; },
+          onStatus: (s) => { msg.className = "msg"; msg.textContent = s; },
+        });
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err?.message || "Update failed.";
+      } finally {
+        dl.disabled = false;
+      }
+    };
     $("sa-upd-check").onclick = async () => {
       const btn = $("sa-upd-check");
       const msg = $("sa-upd-msg");
@@ -813,14 +841,14 @@
         const r = await fetch(feedUrl + "?t=" + Date.now());
         if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
         const m = await r.json();
-        const adminObj = m.admin || m.android;
-        if (adminObj?.url) { dl.href = adminObj.url; dl.classList.remove("hidden"); }
-        const mb = adminObj?.size_bytes ? ` (${(adminObj.size_bytes / 1048576).toFixed(1)} MB)` : "";
-        const newer = saInstalledVer !== "web" && Boolean(adminObj?.version && cmpVer(adminObj.version, saInstalledVer) > 0);
+        latestAdminApk = m.admin || m.android || null;
+        if (latestAdminApk?.url) { dl.classList.remove("hidden"); }
+        const mb = latestAdminApk?.size_bytes ? ` (${(latestAdminApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const newer = saInstalledVer !== "web" && Boolean(latestAdminApk?.version && cmpVer(latestAdminApk.version, saInstalledVer) > 0);
         msg.className = "msg ok";
         msg.textContent = newer
-          ? `Update available! Admin APK v${adminObj.version}${mb} (${m.release_tag || ""}). Tap Download Admin APK to update.`
-          : `Latest release: ${m.release_tag || "latest"} · Admin APK v${adminObj?.version || "—"}${mb}.`;
+          ? `Update available! Admin APK v${latestAdminApk.version}${mb} (${m.release_tag || ""}). Tap Install Admin APK to update inside the app.`
+          : `Latest release: ${m.release_tag || "latest"} · Admin APK v${latestAdminApk?.version || "—"}${mb}.`;
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Update check failed: " + (err.message || "Network error");
