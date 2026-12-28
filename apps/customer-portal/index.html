@@ -3,67 +3,93 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
-  <title>PrintSetu · Upload &amp; Print</title>
+  <meta name="theme-color" content="#087ab7">
+  <title>PrintSetu · Smart Print Portal</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <script src="./assets/vendor/pdf-lib.min.js"></script>
   <script src="./assets/vendor/pdf.min.js"></script>
+  <script src="./image-studio.js"></script>
+  <script src="./tools-id-scanner.js"></script>
   <script src="./tools-passport.js"></script>
   <script src="./tools-pdf.js"></script>
   <script src="./tools-templates.js"></script>
   <style>
-    :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--brand:#0f766e;--brand-dark:#115e59;--line:#cbd5e1;--ok:#15803d;--ok-bg:#dcfce7;--err:#b91c1c;--err-bg:#fee2e2;--warn:#92400e;--warn-bg:#fef3c7}
+    :root{--g:#087ab7;--gd:#065a8c;--bd:#dbe6f2;--mut:#64748b;--bg:#f1f5f9;--ink:#0f172a}
     *{box-sizing:border-box}
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
-    header{background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+    html,body{margin:0;width:100%;max-width:100%;overflow-x:hidden;font:15.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:var(--g);color:#fff;padding:12px clamp(14px,4vw,20px);display:flex;align-items:center;justify-content:space-between;gap:10px}
     .hdr-left{display:flex;align-items:center;gap:10px;min-width:0}
     header img{width:36px;height:36px;border-radius:9px;background:#fff;padding:3px;flex-shrink:0}
-    header h1{margin:0;font-size:18px;line-height:1.2}
-    header p{margin:0;font-size:12px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    header b{font-size:19px;display:block;line-height:1.15}
+    header span{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
     .badge{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;flex-shrink:0}
-    main{max-width:780px;margin:14px auto;padding:0 12px 48px}
+    main{width:100%;max-width:680px;margin:0 auto;padding:12px clamp(10px,3vw,18px) 36px}
+    .card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:clamp(13px,3.5vw,18px);margin-bottom:12px;overflow:hidden}
+    .hide,.hidden{display:none!important}
+    label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600;overflow-wrap:anywhere}
+    input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink)}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(8,122,183,.15)}
+    .row,.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;align-items:start}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;align-items:start}
+    @media(max-width:520px){.grid3{grid-template-columns:1fr 1fr}}
+    @media(max-width:400px){.row,.grid2,.grid3{grid-template-columns:1fr}}
     .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-    .tabs button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 12px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;flex:1 1 auto;text-align:center}
-    .tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
-    .card{background:var(--card);border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
-    .hidden{display:none!important}
-    label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
-    input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
-    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    @media(max-width:560px){.grid2,.grid3{grid-template-columns:1fr}}
-    .check{display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:500;cursor:pointer}
-    .check input{width:auto}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer;width:100%}
-    .btn:hover{background:var(--brand-dark)}
-    .btn.sec{background:#e2e8f0;color:var(--ink)}
-    .btn.sm{padding:7px 12px;font-size:12.5px;width:auto}
-    .btn:disabled{opacity:.55;cursor:not-allowed}
-    .drop{border:2px dashed #94a3b8;border-radius:12px;padding:18px;text-align:center;background:#f8fafc;cursor:pointer;overflow-wrap:anywhere}
-    .drop.over{border-color:var(--brand);background:#f0fdfa}
-    .preview-box{margin-top:10px;padding:10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-    .preview-box img,.preview-box canvas{max-width:96px;max-height:128px;border-radius:6px;border:1px solid #cbd5e1;background:#fff}
-    .msg{padding:10px 12px;border-radius:10px;font-size:13px;margin:0 0 12px;line-height:1.45}
-    .msg.ok{background:var(--ok-bg);color:var(--ok)}
-    .msg.err{background:var(--err-bg);color:var(--err)}
-    .msg.warn{background:var(--warn-bg);color:var(--warn)}
-    .estimate{background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:14px;margin:14px 0}
-    .estimate .total{font-size:22px;font-weight:800;color:var(--brand-dark)}
-    .state-pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e0f2fe;color:#075985}
-    .muted{color:var(--muted);font-size:12.5px}
+    .tab{flex:1 1 auto;min-width:0;padding:9px 10px;border:1px solid var(--bd);background:#fff;border-radius:12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--mut);text-align:center}
+    .tab.on{background:var(--g);color:#fff;border-color:var(--g)}
+    .drop{border:2px dashed #93c5fd;border-radius:14px;padding:clamp(14px,4vw,22px) 12px;text-align:center;color:var(--gd);background:#f8fbff;cursor:pointer;transition:background .15s,border-color .15s;overflow-wrap:anywhere}
+    .drop:hover,.drop.on{background:#e8f4fa;border-color:var(--g)}
+    .file{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;font-size:13.5px;padding:8px 0;border-top:1px solid var(--bd)}
+    .file>span:first-child{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
+    .file .acts{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+    .file .acts button{background:#fff;border:1px solid var(--bd);color:var(--g);border-radius:8px;padding:4px 9px;font-size:12.5px;font-weight:700;cursor:pointer}
+    .file .acts button.rm{color:#be123c;border-color:#fecdd3}
+    .btn,#send{width:100%;background:var(--g);color:#fff;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:800;cursor:pointer}
+    .btn:hover:not(:disabled),#send:hover:not(:disabled){background:var(--gd)}
+    .btn:disabled,#send:disabled{opacity:.55;cursor:not-allowed}
+    .btn.sec,.btn2{width:100%;background:#fff;border:1px solid var(--g);color:var(--g);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;margin-top:0}
+    .btn2:hover:not(:disabled){background:#e8f4fa}
+    .btn.sm{width:auto;padding:7px 12px;font-size:12.5px}
+    .chk,.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13.5px;font-weight:500;cursor:pointer;color:var(--ink)}
+    .chk input,.check input{width:auto}
+    .msg{margin-top:10px;padding:11px 12px;border-radius:12px;font-size:13.5px;overflow-wrap:anywhere}
+    .err{background:#ffe4e6;color:#9f1239}.ok{background:#d1fae5;color:#065f46}.info{background:#e0f2fe;color:#075985}.warn{background:#fef3c7;color:#92400e}
+    .mut,.muted{color:var(--mut);font-size:12.5px}
+    .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+    .thumb{border:1px solid var(--bd);border-radius:10px;padding:5px;text-align:center;font-size:12px;color:var(--mut);background:#f8fafc;max-width:100%}
+    .thumb canvas,.thumb img{display:block;max-width:min(100%,150px);max-height:210px;margin:0 auto 4px;background:#fff;border-radius:4px}
+    .slot{background:#f8fbff;border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:8px}
+    .slot .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .slot .acts,.slot .fine{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .slot .fine{margin-top:8px}.slot .fine b{min-width:38px;text-align:center;font-size:13.5px}
+    .slot button{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:#334155}
+    .slot button:hover{background:#e8f4fa;border-color:var(--g);color:var(--g)}
+    #idcv{display:block;width:100%;height:auto;border:1px solid var(--bd);border-radius:10px;margin-top:10px;background:#fff}
+    .estimate{background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:13px;margin:14px 0}
+    .estimate .total{font-size:22px;font-weight:800;color:var(--gd)}
     .connect-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
     .connect-row input{flex:1 1 200px;padding:8px 10px;font-size:13px}
-    .id-preview-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+    .id-preview-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:12px 0}
     .id-card-face{border-radius:12px;overflow:hidden;border:1px solid #cbd5e1;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.08);aspect-ratio:85.6/54;display:flex;flex-direction:column}
     .id-hdr{color:#fff;padding:8px 12px;font-weight:700;font-size:13px}
     .id-body{display:flex;gap:10px;padding:10px 12px;flex:1;align-items:center}
-    .id-photo-box{width:58px;height:72px;border:1px solid #0f766e;border-radius:4px;overflow:hidden;display:grid;place-items:center;font-size:10px;color:#64748b;flex-shrink:0;background:#f8fafc}
+    .id-photo-box{width:58px;height:72px;border:1px solid var(--g);border-radius:4px;overflow:hidden;display:grid;place-items:center;font-size:10px;color:#64748b;flex-shrink:0;background:#f8fafc}
     .id-photo-box img{width:100%;height:100%;object-fit:cover}
+    .state-pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e0f2fe;color:#075985}
     .timeline{list-style:none;padding:0;margin:12px 0 0;border-left:2px solid #cbd5e1;padding-left:14px}
     .timeline li{margin-bottom:8px;font-size:13.5px}
-    .footer-link{text-align:center;margin-top:18px;font-size:12.5px;color:var(--muted);line-height:1.8}
-    .footer-link a{color:var(--brand);font-weight:600;text-decoration:none}
+    #psCropModal{position:fixed;inset:0;z-index:60;background:rgba(2,20,42,.9);display:flex;align-items:center;justify-content:center;padding:12px}
+    #psCropModal .cbox{display:flex;flex-direction:column;gap:10px;align-items:center;max-width:100%}
+    #psCropModal canvas{touch-action:none;background:#000;border-radius:8px;max-width:100%}
+    #psCropModal .crow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+    #psCropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
+    #psCropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
+    body.tool{background:transparent}
+    body.tool header,body.tool #introBanner,body.tool .tabs,body.tool #footerLinks,body.tool #commonSendBox{display:none!important}
+    body.tool main{max-width:960px;padding:4px 2px 16px}
+    body.tool .card{border:0;padding:4px;background:transparent}
+    .footer-link{text-align:center;margin-top:14px;font-size:12.5px;color:var(--mut);line-height:1.8}
+    .footer-link a{color:var(--g);font-weight:700;text-decoration:none}
   </style>
 </head>
 <body>
@@ -71,360 +97,394 @@
     <div class="hdr-left">
       <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
       <div style="min-width:0">
-        <h1 id="shop-name">PrintSetu</h1>
-        <p id="shop-sub">Loading…</p>
+        <b id="shop-name">PrintSetu</b>
+        <span id="shop-sub">Smart Print &amp; Document Service</span>
       </div>
     </div>
     <span class="badge" id="net-badge">Checking…</span>
   </header>
 
   <main>
-    <div id="global-msg" class="msg hidden">
-      <div id="global-msg-text"></div>
-      <div id="connect-bar" class="connect-row hidden">
-        <input id="api-url-input" type="url" placeholder="http://192.168.1.50:4780">
-        <button type="button" class="btn sm" id="api-connect-btn">Connect Agent</button>
+    <div id="introBanner" class="msg warn hide" style="margin-top:0;margin-bottom:10px">
+      <div id="introBannerText"></div>
+      <div id="connectBar" class="connect-row hide">
+        <input id="apiUrlInput" type="url" placeholder="http://192.168.1.50:4780">
+        <button type="button" class="btn sm" id="apiConnectBtn">Connect Agent</button>
       </div>
     </div>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="active" data-tab="upload">Upload &amp; Print</button>
-      <button type="button" data-tab="track">Track</button>
-      <button type="button" data-tab="passport">Passport Photo</button>
-      <button type="button" data-tab="idcard">ID Card</button>
-      <button type="button" data-tab="pdf">PDF Tools</button>
-      <button type="button" data-tab="templates">Templates</button>
-      <button type="button" data-tab="loyalty">Rewards</button>
+      <button type="button" class="tab on" data-tab="doc">📄 Document / Photo</button>
+      <button type="button" class="tab" data-tab="id">🪪 ID Card</button>
+      <button type="button" class="tab" data-tab="pp">🧑 Passport Photo</button>
+      <button type="button" class="tab" data-tab="tpl">📝 Templates</button>
+      <button type="button" class="tab" data-tab="pdf">🛠 PDF Tools</button>
+      <button type="button" class="tab" data-tab="track">🎫 Track</button>
+      <button type="button" class="tab" data-tab="loyalty">🎁 Rewards</button>
     </div>
 
-    <!-- UPLOAD TAB -->
-    <section id="tab-upload" class="card">
-      <h2 style="margin-top:0">Send a Document to Print</h2>
-      <div class="drop" id="dropzone">
-        <strong id="file-label">Tap to choose PDF, DOC, DOCX, PPT, JPG, PNG, WEBP, or TXT</strong>
-        <p class="muted" id="file-meta" style="margin:6px 0 0">Max 50 MB. Page count &amp; preview load automatically on-device.</p>
-        <input type="file" id="file-input" class="hidden" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt">
-      </div>
+    <div class="card">
+      <!-- DOCUMENT / PHOTO MULTI-FILE TAB -->
+      <section id="pane-doc">
+        <label class="drop" id="drop" for="file">
+          📄 Tap to choose files (or drag &amp; drop)<br>
+          <span class="mut">PDF, JPG, PNG, WEBP, Word, PowerPoint, TXT · max 50 MB</span>
+        </label>
+        <input type="file" id="file" multiple hidden accept=".pdf,image/jpeg,image/png,image/webp,.txt,.doc,.docx,.ppt,.pptx">
+        <div id="flist"></div>
 
-      <div id="file-preview" class="preview-box hidden">
-        <div id="preview-thumb"></div>
-        <div style="flex:1;min-width:140px;overflow-wrap:anywhere">
-          <div id="preview-info" style="font-size:13.5px;font-weight:600"></div>
-          <div id="preview-sub" class="muted"></div>
-          <button type="button" class="btn sec sm" id="clear-file" style="margin-top:6px">Change / Clear File</button>
+        <div id="pdfRow" class="hide" style="margin-top:8px">
+          <label class="chk"><input type="checkbox" id="toPdf"> 📑 Combine photos into a single PDF (1 photo per page)</label>
+          <button type="button" class="btn2" id="dlPdf" style="margin-top:8px">⬇ Download Photo PDF</button>
         </div>
-      </div>
 
-      <div class="grid3">
-        <div>
-          <label for="paper">Paper Size</label>
-          <select id="paper">
-            <option value="A4">A4</option>
-            <option value="A3">A3</option>
-            <option value="A5">A5</option>
-            <option value="LEGAL">Legal</option>
-            <option value="LETTER">Letter</option>
-          </select>
-        </div>
-        <div>
-          <label for="copies">Copies</label>
-          <input id="copies" type="number" min="1" max="500" value="1">
-        </div>
-        <div>
-          <label for="pages">Pages</label>
-          <input id="pages" type="number" min="1" max="2000" value="1">
-        </div>
-      </div>
+        <div class="mut" id="docTip" style="margin-top:8px">Photo tools: <b>📐 Straighten</b> auto-fixes tilted paper · <b>✂ Crop</b> opens touch crop · <b>⟳</b> rotates 90°.</div>
 
-      <div class="grid3">
-        <div>
-          <label for="color">Colour Mode</label>
-          <select id="color">
-            <option value="0">Black &amp; White</option>
-            <option value="1">Colour</option>
-          </select>
-        </div>
-        <div>
-          <label for="duplex">Sides</label>
-          <select id="duplex">
-            <option value="0">Single-sided</option>
-            <option value="1">Double-sided (Duplex)</option>
-          </select>
-        </div>
-        <div>
-          <label for="orientation">Orientation</label>
-          <select id="orientation">
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid2">
-        <div>
-          <label for="range">Page Range (optional)</label>
-          <input id="range" type="text" placeholder="all or e.g. 1-3, 5">
-        </div>
-        <div>
-          <label for="scaling">Scaling</label>
-          <select id="scaling">
-            <option value="fit">Fit to page</option>
-            <option value="actual">Actual size</option>
-            <option value="shrink">Shrink oversized pages</option>
-            <option value="custom">Custom %</option>
-          </select>
-        </div>
-      </div>
-      <div id="custom-scale-wrap" class="hidden">
-        <label for="custom-scale">Custom Scale (%)</label>
-        <input id="custom-scale" type="number" min="10" max="400" value="100">
-      </div>
-
-      <div id="services-wrap" style="margin-top:8px"></div>
-
-      <div class="grid2">
-        <div>
-          <label for="cust-name">Your Name (optional)</label>
-          <input id="cust-name" type="text" maxlength="80" placeholder="For calling your token">
-        </div>
-        <div>
-          <label for="cust-phone">Phone (optional)</label>
-          <input id="cust-phone" type="tel" maxlength="16" placeholder="10-digit mobile">
-        </div>
-      </div>
-
-      <div class="estimate">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
-          <span class="muted">Estimated Total (server verified on submit)</span>
-          <span class="total" id="est-total">₹0.00</span>
-        </div>
-        <div class="muted" id="est-detail" style="margin-top:4px">Select options to calculate estimate.</div>
-      </div>
-
-      <button type="button" class="btn" id="submit-btn">Submit Print Request</button>
-      <div id="submit-result" class="hidden" style="margin-top:12px"></div>
-    </section>
-
-    <!-- TRACK TAB -->
-    <section id="tab-track" class="card hidden">
-      <h2 style="margin-top:0">Track Your Order</h2>
-      <p class="muted">Enter your private tracking token. Other customers' orders cannot be viewed.</p>
-      <div class="grid2" style="grid-template-columns:1fr auto;align-items:end">
-        <div>
-          <label for="track-input">Tracking Token</label>
-          <input id="track-input" type="text" placeholder="trk_…">
-        </div>
-        <button type="button" class="btn sm" id="track-btn">Check Status</button>
-      </div>
-      <div id="track-output" style="margin-top:14px"></div>
-    </section>
-
-    <!-- INTERACTIVE PASSPORT TAB -->
-    <section id="tab-passport" class="card hidden"></section>
-
-    <!-- ENHANCED ID CARD TAB -->
-    <section id="tab-idcard" class="card hidden">
-      <h2 style="margin-top:0">ID Card Designer (Front &amp; Back)</h2>
-      <p class="muted">Live preview + customer-defined fields + optional photo embedded right into the exported PDF (CR80 85.6 × 54 mm).</p>
-      <div class="grid2">
-        <div><label for="id-org">Organisation Title</label><input id="id-org" value="PrintSetu Member"></div>
-        <div><label for="id-name">Cardholder Name</label><input id="id-name" placeholder="Full Name"></div>
-        <div><label for="id-num">ID / Ref Number</label><input id="id-num" placeholder="ID-001"></div>
-        <div><label for="id-role">Role / Dept</label><input id="id-role" placeholder="Staff / Visitor"></div>
-        <div><label for="id-color">Card Accent Colour</label><input id="id-color" type="color" value="#0f766e" style="height:42px;padding:4px"></div>
-        <div><label for="id-photo">Photo (optional)</label><input id="id-photo" type="file" accept="image/jpeg,image/png"></div>
-      </div>
-      <div class="id-preview-wrap">
-        <div class="id-card-face">
-          <div class="id-hdr" id="idp-hdr" style="background:#0f766e">PrintSetu Member</div>
-          <div class="id-body">
-            <div class="id-photo-box" id="idp-photo">PHOTO</div>
-            <div style="min-width:0;overflow-wrap:anywhere">
-              <div id="idp-name" style="font-weight:800;font-size:14px">Cardholder</div>
-              <div id="idp-num" class="muted">ID: ID-001</div>
-              <div id="idp-role" class="muted">Role: Staff / Visitor</div>
-            </div>
+        <div class="row">
+          <div>
+            <label for="or">Page orientation</label>
+            <select id="or">
+              <option value="auto">Auto (match file)</option>
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+          <div>
+            <label for="pgMode">Page print</label>
+            <select id="pgMode">
+              <option value="all">All Pages</option>
+              <option value="range">Page range</option>
+              <option value="custom">Custom Pages</option>
+            </select>
           </div>
         </div>
-        <div class="id-card-face">
-          <div class="id-hdr" id="idp-bhdr" style="background:#0f766e;height:14px;padding:0"></div>
-          <div style="padding:12px;font-size:11.5px;display:flex;flex-direction:column;justify-content:space-between;flex:1">
-            <div>
-              <strong>CARD DETAILS &amp; RETURN NOTICE</strong>
-              <p class="muted" style="margin:6px 0 0">If found, please return to the issuing organisation.</p>
-            </div>
-            <div class="muted" id="idp-bref">REF: ID-001</div>
+
+        <div id="enRow" class="hide">
+          <label for="en">Photo enhance (applies to image files)</label>
+          <select id="en">
+            <option value="off">Off (original photo)</option>
+            <option value="auto">✨ Auto enhance (brighten &amp; sharpen)</option>
+            <option value="doc">📄 Document scan (remove shadows, crisp text)</option>
+          </select>
+        </div>
+
+        <div id="pgEntry" class="hide">
+          <label for="pg" id="pgLabel">Page range</label>
+          <input id="pg" maxlength="60" placeholder="e.g. 1-5" inputmode="text">
+        </div>
+        <div class="mut" id="pghint" style="margin-top:6px">All Pages selected. Page selection applies when sending a single PDF.</div>
+
+        <button type="button" class="btn2" id="pv" disabled style="margin-top:10px">👁 Print Preview</button>
+        <div id="pvbox" role="status"></div>
+
+        <!-- Embedded Tool Actions -->
+        <div id="toolActs" class="row hide" style="margin-top:12px">
+          <button type="button" class="btn" id="tDlPdf">⬇ Export Prepared PDF</button>
+          <button type="button" class="btn2" id="tClear">🧹 Clear All</button>
+        </div>
+
+        <!-- Common Print Settings & Submit -->
+        <div id="commonSendBox">
+          <div class="grid2">
+            <div><label for="nm">Your Name (optional)</label><input id="nm" maxlength="80" autocomplete="name" placeholder="For calling your token"></div>
+            <div><label for="phone">Mobile (optional)</label><input id="phone" type="tel" maxlength="16" placeholder="10-digit mobile"></div>
           </div>
+          <div class="grid3">
+            <div><label for="cp">Copies</label><input id="cp" type="number" min="1" max="500" value="1" inputmode="numeric"></div>
+            <div><label for="pp">Paper</label><select id="pp"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="LEGAL">Legal</option><option value="LETTER">Letter</option><option value="4X6">Photo 4×6</option></select></div>
+            <div><label for="cl">Colour</label><select id="cl"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
+          </div>
+          <div class="grid2">
+            <div><label for="dx">Sides</label><select id="dx"><option value="0">Single side</option><option value="1">Double side (Duplex)</option></select></div>
+            <div><label for="scaling">Scaling</label><select id="scaling"><option value="fit">Fit to page</option><option value="actual">Actual size</option><option value="shrink">Shrink oversized</option><option value="custom">Custom %</option></select></div>
+          </div>
+          <div id="customScaleWrap" class="hide"><label for="customScale">Custom Scale (%)</label><input id="customScale" type="number" min="10" max="400" value="100"></div>
+          <div class="row">
+            <div><label for="ex">Auto-delete file after print</label><select id="ex"><option value="">Shop default</option><option value="0">Immediately after print</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="10080">7 days</option></select></div>
+            <div><label for="nt">Note (optional)</label><input id="nt" maxlength="300" placeholder="Any counter instructions"></div>
+          </div>
+          <div id="serviceOptions" class="hide"></div>
+
+          <div class="estimate">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+              <span class="mut">Estimated Total (server verified on submit)</span>
+              <span class="total" id="estTotal">₹0.00</span>
+            </div>
+            <div class="mut" id="estDetail" style="margin-top:4px">Add files or choose settings to estimate.</div>
+          </div>
+
+          <button id="send" type="button">Submit Print Request</button>
         </div>
-      </div>
-      <div class="msg warn">Visual signatures or stamps are graphical marks only and are <b>not</b> cryptographic digital signatures.</div>
-      <div class="grid2">
-        <button type="button" class="btn" id="id-export">Download Front &amp; Back PDF</button>
-        <button type="button" class="btn sec" id="id-use">Use in Upload &amp; Print</button>
-      </div>
-    </section>
+      </section>
 
-    <!-- PDF TOOLS TAB -->
-    <section id="tab-pdf" class="card hidden"></section>
+      <!-- ID CARD (CR80 SCANNER + DESIGNER) -->
+      <section id="pane-id" class="hide"><div id="idRoot"></div></section>
 
-    <!-- TEMPLATES TAB -->
-    <section id="tab-templates" class="card hidden"></section>
+      <!-- PASSPORT PHOTO MAKER -->
+      <section id="pane-pp" class="hide"><div id="ppRoot"></div></section>
 
-    <!-- LOYALTY TAB -->
-    <section id="tab-loyalty" class="card hidden">
-      <h2 style="margin-top:0">Verified Loyalty Rewards</h2>
-      <p class="muted">For your security, loyalty rewards require phone ownership verification (OTP) before accessing balance or redeeming free prints.</p>
-      <div id="loyalty-disabled" class="msg warn hidden">Loyalty rewards are currently disabled for this shop.</div>
-      <div id="loyalty-form">
-        <label for="loy-phone">Mobile Number</label>
-        <input id="loy-phone" type="tel" placeholder="+91 98765 43210">
-        <button type="button" class="btn" id="loy-req" style="margin-top:10px">Request OTP</button>
-        <div id="loy-verify-box" class="hidden" style="margin-top:12px">
-          <label for="loy-otp">Enter 6-digit OTP</label>
-          <input id="loy-otp" type="text" maxlength="6" placeholder="123456">
-          <button type="button" class="btn" id="loy-verify" style="margin-top:10px">Verify &amp; View Balance</button>
+      <!-- TEMPLATES -->
+      <section id="pane-tpl" class="hide"><div id="tplRoot"></div></section>
+
+      <!-- PDF TOOLS -->
+      <section id="pane-pdf" class="hide"><div id="pdfRoot"></div></section>
+
+      <!-- TRACK ORDER + RATING -->
+      <section id="pane-track" class="hide">
+        <h2 style="margin-top:0">Track Your Order</h2>
+        <p class="mut">Enter your private tracking token. Other customers' orders cannot be viewed.</p>
+        <div class="row" style="grid-template-columns:1fr auto;align-items:end">
+          <div><label for="trackInput">Tracking Token</label><input id="trackInput" placeholder="trk_…"></div>
+          <button type="button" class="btn sm" id="trackBtn" style="height:44px">Check</button>
         </div>
-        <div id="loy-out" style="margin-top:12px"></div>
-      </div>
-    </section>
+        <div id="trackOut" style="margin-top:14px"></div>
+      </section>
 
-    <p class="footer-link">Staff / Counter? <a href="./admin/">Open Counter &amp; Admin Portal</a> · <a href="./downloads.html">Download Windows &amp; Android Apps</a></p>
+      <!-- OTP-GATED LOYALTY -->
+      <section id="pane-loyalty" class="hide">
+        <h2 style="margin-top:0">Verified Loyalty Rewards</h2>
+        <p class="mut">For your security, phone-based rewards require OTP ownership verification before viewing balance or redeeming free prints.</p>
+        <div id="loyaltyDisabled" class="msg warn hide">Loyalty rewards are currently disabled for this shop.</div>
+        <div id="loyaltyForm">
+          <label for="loyPhone">Mobile Number</label>
+          <input id="loyPhone" type="tel" placeholder="+91 98765 43210">
+          <button type="button" class="btn" id="loyReq" style="margin-top:10px">Request OTP</button>
+          <div id="loyVerifyBox" class="hide" style="margin-top:12px">
+            <label for="loyOtp">Enter 6-digit OTP</label>
+            <input id="loyOtp" maxlength="6" placeholder="123456">
+            <button type="button" class="btn" id="loyVerify" style="margin-top:10px">Verify &amp; View Balance</button>
+          </div>
+          <div id="loyOut"></div>
+        </div>
+      </section>
+
+      <div id="out" role="status"></div>
+    </div>
+
+    <p id="footerLinks" class="footer-link">
+      Staff / Counter? <a href="./admin/">Open Counter &amp; Admin Portal</a> · <a href="./downloads.html">Download Windows &amp; Android Apps</a><br>
+      Files are stored privately and never exposed through guessable URLs.
+    </p>
   </main>
 
   <script>
+  (() => {
+    "use strict";
     const $ = (id) => document.getElementById(id);
-    const fmt = (paise) => "₹" + ((Number(paise) || 0) / 100).toFixed(2);
-    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+    const S = window.PrintSetuImageStudio;
+    if (window.pdfjsLib?.GlobalWorkerOptions) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./assets/vendor/pdf.worker.min.js";
     }
 
-    const urlApi = new URLSearchParams(location.search).get("api");
-    if (urlApi) localStorage.setItem("printsetu-counter-server", urlApi.replace(/\/+$/, ""));
-    const IS_STATIC_HOST = /\.github\.io$/i.test(location.hostname);
-    let API_BASE = ((IS_STATIC_HOST || urlApi) ? (localStorage.getItem("printsetu-counter-server") || "") : "").replace(/\/+$/, "");
-
-    let branchInfo = null;
-    let previewMode = false;
-    let selectedFile = null;
-    let otpChallengeId = null;
-    let idPhotoBytes = null;
-    let idPhotoMime = "";
-
-    const DEFAULT_RATES_PAISE = {
-      A4: { bw_s: 200, bw_d: 300, c_s: 1000, c_d: 1800 },
-      A3: { bw_s: 500, bw_d: 800, c_s: 2000, c_d: 3500 },
-      A5: { bw_s: 150, bw_d: 250, c_s: 800, c_d: 1400 },
-      LEGAL: { bw_s: 300, bw_d: 450, c_s: 1200, c_d: 2200 },
-      LETTER: { bw_s: 200, bw_d: 300, c_s: 1000, c_d: 1800 },
+    const MAX = 50 * 1024 * 1024;
+    const OK_EXT = { pdf:"application/pdf", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", txt:"text/plain", doc:"application/msword", docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", ppt:"application/vnd.ms-powerpoint", pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+    const DEFAULT_RATES = {
+      A4: { bw_s:200, bw_d:300, c_s:1000, c_d:1800 },
+      A3: { bw_s:500, bw_d:800, c_s:2000, c_d:3500 },
+      A5: { bw_s:150, bw_d:250, c_s:800, c_d:1400 },
+      LEGAL: { bw_s:300, bw_d:450, c_s:1200, c_d:2200 },
+      LETTER: { bw_s:200, bw_d:300, c_s:1000, c_d:1800 },
+      "4X6": { bw_s:1500, bw_d:1500, c_s:2000, c_d:2000 },
     };
 
-    function showMsg(text, kind = "warn", showConnect = false) {
-      const el = $("global-msg");
-      $("global-msg-text").textContent = text;
-      $("connect-bar").classList.toggle("hidden", !showConnect);
-      if (API_BASE) $("api-url-input").value = API_BASE;
-      el.className = "msg " + kind;
+    const params = new URLSearchParams(location.search);
+    const TOOL = params.get("tool");
+    const urlApi = params.get("api");
+    if (urlApi) localStorage.setItem("printsetu-counter-server", urlApi.replace(/\/+$/, ""));
+    const IS_STATIC = /\.github\.io$/i.test(location.hostname);
+    let API_BASE = ((IS_STATIC || urlApi) ? (localStorage.getItem("printsetu-counter-server") || "") : "").replace(/\/+$/, "");
+
+    let files = [], activeTab = "doc", branchInfo = null, previewMode = false, otpChallengeId = null;
+
+    const typeOf = (f) => {
+      if (f.type && Object.values(OK_EXT).includes(f.type)) return f.type;
+      return OK_EXT[(f.name.split(".").pop() || "").toLowerCase()] || "";
+    };
+    const isPdf = (f) => typeOf(f) === "application/pdf";
+    const isImg = (f) => /^image\//.test(typeOf(f));
+    const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
+    function say(text, cls = "info") {
+      const d = document.createElement("div");
+      d.className = "msg " + cls;
+      d.textContent = text;
+      $("out").replaceChildren(d);
     }
 
-    function switchTab(name) {
-      document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-      document.querySelectorAll("main > section").forEach((s) => s.classList.add("hidden"));
-      $("tab-" + name).classList.remove("hidden");
+    function showBanner(text, kind = "warn", showConnect = false) {
+      $("introBannerText").textContent = text;
+      $("connectBar").classList.toggle("hide", !showConnect);
+      if (API_BASE) $("apiUrlInput").value = API_BASE;
+      $("introBanner").className = "msg " + kind;
     }
-    document.querySelectorAll(".tabs button").forEach((btn) => { btn.onclick = () => switchTab(btn.dataset.tab); });
 
-    async function api(url, opts = {}) {
-      const target = url.startsWith("http") ? url : API_BASE + url;
+    function switchTab(t) {
+      activeTab = t;
+      document.querySelectorAll(".tabs .tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+      ["doc", "id", "pp", "tpl", "pdf", "track", "loyalty"].forEach((k) => {
+        $("pane-" + k).classList.toggle("hide", k !== t);
+      });
+      $("out").replaceChildren();
+    }
+    document.querySelectorAll(".tabs .tab").forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
+
+    async function api(path, opts = {}) {
+      const target = path.startsWith("http") ? path : API_BASE + path;
       const r = await fetch(target, { headers: { "content-type": "application/json", ...(opts.headers || {}) }, ...opts });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || "Request failed (" + r.status + ")");
       return data;
     }
 
-    $("api-connect-btn").onclick = () => {
-      let u = $("api-url-input").value.trim().replace(/\/+$/, "");
-      if (!u) return;
-      if (!/^https?:\/\//i.test(u)) u = "http://" + u;
-      API_BASE = u;
-      localStorage.setItem("printsetu-counter-server", u);
-      loadBranch();
-    };
+    function parseRange(raw, total) {
+      const t = String(raw || "").replace(/\s+/g, "");
+      if (!t) return null;
+      if (!/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(t)) throw new Error("Enter pages like 1-5 or 1,3,5");
+      const out = [];
+      for (const part of t.split(",")) {
+        const [a, b] = part.split("-").map(Number), e = b === undefined ? a : b;
+        if (a < 1 || e < a) throw new Error("Invalid page range: " + part);
+        if (e > total) throw new Error("PDF only has " + total + " page(s).");
+        for (let i = a; i <= e; i++) out.push(i);
+      }
+      return out;
+    }
 
-    async function loadBranch() {
-      if (IS_STATIC_HOST && !API_BASE) {
-        previewMode = true;
-        $("shop-sub").textContent = "Live PWA Preview";
-        $("net-badge").textContent = "Preview";
-        showMsg("Live PWA Preview: auto PDF page count, preview, Passport Photo Maker, ID Card Designer, PDF Tools & Templates run right in your browser. Connect a PrintSetu Agent to submit real print jobs.", "warn", true);
-        refreshEstimate();
-        return;
+    function selectedPageSpec() {
+      const mode = $("pgMode").value, raw = $("pg").value.trim();
+      if (mode === "all") return "";
+      if (mode === "range" && raw && !/^\d+\s*-\s*\d+$/.test(raw)) throw new Error("Enter range like 1-5");
+      if (mode === "custom" && raw && !/^\d+(\s*,\s*\d+)*$/.test(raw)) throw new Error("Enter pages like 1,3,5");
+      return raw;
+    }
+
+    function updatePageControls() {
+      const one = files.length === 1 && isPdf(files[0]), m = $("pgMode").value;
+      $("pgEntry").classList.toggle("hide", !one || m === "all");
+      $("pg").placeholder = m === "custom" ? "e.g. 1,3,5" : "e.g. 1-5";
+      $("pgLabel").textContent = m === "custom" ? "Custom page numbers" : "Page range";
+      if (!one || m === "all") $("pg").value = "";
+      if (one && m === "all") $("pghint").textContent = `All pages selected (${files[0]._pages || "PDF"} pages).`;
+      else if (one && m === "range") $("pghint").textContent = "Enter a page range like 1-5.";
+      else if (one && m === "custom") $("pghint").textContent = "Enter comma-separated pages like 1,3,5.";
+      else $("pghint").textContent = "Page selection applies when printing a single PDF.";
+    }
+
+    async function preparePdf(f, range, orient) {
+      const { PDFDocument, degrees } = window.PDFLib;
+      const src = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: false });
+      const n = src.getPageCount(), sel = parseRange(range, n);
+      if (!sel && orient === "auto") return { blob: f, name: f.name, mime: "application/pdf", labels: null, total: n, note: "" };
+      const out = await PDFDocument.create();
+      const pages = await out.copyPages(src, (sel || Array.from({ length: n }, (_, i) => i + 1)).map((x) => x - 1));
+      for (const p of pages) {
+        if (orient !== "auto") {
+          const { width: w, height: h } = p.getSize(), r = ((p.getRotation().angle % 360) + 360) % 360;
+          const land = r % 180 === 0 ? w > h : h > w;
+          if (land !== (orient === "landscape")) p.setRotation(degrees((r + 90) % 360));
+        }
+        out.addPage(p);
       }
+      const notes = [];
+      if (sel) notes.push("Pages " + range.replace(/\s+/g, ""));
+      if (orient !== "auto") notes.push(orient === "landscape" ? "Landscape" : "Portrait");
+      return { blob: new Blob([await out.save()], { type: "application/pdf" }), name: f.name, mime: "application/pdf", labels: sel || Array.from({ length: n }, (_, i) => i + 1), total: n, note: notes.join(" · ") };
+    }
+
+    async function prepare(f) {
+      const orient = $("or").value, range = files.length === 1 ? selectedPageSpec() : "";
+      if (isPdf(f)) return preparePdf(f, range, orient);
+      if (isImg(f)) return S.prepareImage(f, orient, $("pp").value, $("en").value);
+      return { blob: f, name: f.name, mime: typeOf(f), note: (range || orient !== "auto") ? "Page selection/orientation applies only to PDF/images." : "" };
+    }
+
+    function thumb(el, label) {
+      const d = document.createElement("div");
+      d.className = "thumb";
+      d.append(el);
+      const s = document.createElement("div");
+      s.textContent = label;
+      d.append(s);
+      return d;
+    }
+
+    async function renderPreview() {
+      const box = $("pvbox"), btn = $("pv");
+      if (!files.length) return;
+      btn.disabled = true; box.textContent = "Generating preview…";
       try {
-        const b = new URLSearchParams(location.search).get("b") || "";
-        branchInfo = await api("/api/public/branch" + (b ? "?b=" + encodeURIComponent(b) : ""));
-        previewMode = false;
-        $("global-msg").classList.add("hidden");
-        $("shop-name").textContent = branchInfo.business.name;
-        $("shop-sub").textContent = branchInfo.branch.name + (branchInfo.branch.is_open ? " · Open" : " · Closed");
-        $("net-badge").textContent = "Online";
-        if (!branchInfo.branch.is_open) showMsg("This counter is currently closed for new uploads.", "warn");
-        const sw = $("services-wrap");
-        sw.innerHTML = "";
-        if (branchInfo.extra_services?.length) {
-          const lbl = document.createElement("label");
-          lbl.textContent = "Extra Services";
-          sw.appendChild(lbl);
-          branchInfo.extra_services.forEach((s) => {
-            const lab = document.createElement("label");
-            lab.className = "check";
-            lab.innerHTML = `<input type="checkbox" name="svc" value="${s.service_key}"> ${s.label} (${fmt(s.price_paise)} / ${s.price_unit.toLowerCase()})`;
-            lab.querySelector("input").onchange = refreshEstimate;
-            sw.appendChild(lab);
-          });
+        const wrap = document.createElement("div");
+        for (const f of files) {
+          const title = document.createElement("div");
+          title.style.cssText = "font-weight:700;margin-top:10px;overflow-wrap:anywhere";
+          title.textContent = f.name; wrap.append(title);
+          const p = await prepare(f), grid = document.createElement("div");
+          grid.className = "thumbs";
+          if (p.note) { const n = document.createElement("div"); n.className = "mut"; n.textContent = p.note; wrap.append(n); }
+          if (isPdf(f)) {
+            const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await p.blob.arrayBuffer()) }).promise;
+            const show = Math.min(doc.numPages, 12), labels = p.labels || Array.from({ length: doc.numPages }, (_, i) => i + 1);
+            for (let i = 1; i <= show; i++) {
+              const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 });
+              const vp = pg.getViewport({ scale: 220 / Math.max(v0.width, v0.height) });
+              const cv = document.createElement("canvas");
+              cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+              await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+              grid.append(thumb(cv, "Page " + labels[i - 1]));
+            }
+            wrap.append(grid);
+            const c = document.createElement("div");
+            c.className = "mut";
+            c.textContent = `${doc.numPages} page(s) ready${doc.numPages > show ? " (showing first " + show + ")" : ""}.`;
+            wrap.append(c);
+          } else if (isImg(f)) {
+            const im = document.createElement("img");
+            im.alt = "Preview"; im.src = URL.createObjectURL(p.blob);
+            grid.append(thumb(im, $("or").value === "auto" ? "Original orient." : $("or").value));
+            wrap.append(grid);
+          } else {
+            const c = document.createElement("div");
+            c.className = "mut";
+            c.textContent = "Preview is unavailable for Word/PowerPoint/text files. Export to PDF first for exact preview.";
+            wrap.append(c);
+          }
         }
-        if (!branchInfo.business.loyalty_enabled) {
-          $("loyalty-disabled").classList.remove("hidden");
-          $("loyalty-form").classList.add("hidden");
-        }
-        refreshEstimate();
+        box.replaceChildren(wrap);
       } catch (e) {
-        previewMode = true;
-        $("shop-sub").textContent = "Live PWA Preview";
-        $("net-badge").textContent = "Preview";
-        showMsg(`No PrintSetu Agent reachable${API_BASE ? " at " + API_BASE : ""}. Browser-side tools remain active below.`, "warn", true);
-        refreshEstimate();
+        const d = document.createElement("div"); d.className = "msg err"; d.textContent = e.message || "Could not render preview.";
+        box.replaceChildren(d);
       }
+      btn.disabled = !files.length;
+    }
+
+    function totalEstimatedPages() {
+      let sum = 0;
+      for (const f of files) {
+        if (isPdf(f)) {
+          let p = f._pages || 1;
+          if (files.length === 1) {
+            try { const sel = parseRange(selectedPageSpec(), p); if (sel) p = sel.length; } catch {}
+          }
+          sum += p;
+        } else sum += 1;
+      }
+      return Math.max(1, sum);
     }
 
     function selectedServiceKeys() {
-      return [...document.querySelectorAll('input[name="svc"]:checked')].map((el) => el.value);
+      return [...document.querySelectorAll('#serviceOptions input[data-service-key]:checked')].map((x) => x.value);
     }
 
     function computeLocalEstimate() {
-      const paper = $("paper").value;
-      const isColor = $("color").value === "1";
-      const isDuplex = $("duplex").value === "1";
-      const copies = Math.max(1, Number($("copies").value) || 1);
-      const rawPages = Math.max(1, Number($("pages").value) || 1);
-      let effectivePages = rawPages;
-      const rangeStr = $("range").value.trim();
-      if (rangeStr && rangeStr.toLowerCase() !== "all") {
-        const set = new Set();
-        rangeStr.split(",").forEach((part) => {
-          const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-          if (m) {
-            const s = Number(m[1]), e = m[2] ? Number(m[2]) : s;
-            for (let i = Math.max(1, s); i <= Math.min(rawPages, e); i++) set.add(i);
-          }
-        });
-        if (set.size > 0) effectivePages = set.size;
-      }
-      const r = DEFAULT_RATES_PAISE[paper] || DEFAULT_RATES_PAISE.A4;
+      const paper = $("pp").value;
+      const isColor = $("cl").value === "1";
+      const isDuplex = $("dx").value === "1";
+      const copies = Math.max(1, Number($("cp").value) || 1);
+      const pages = totalEstimatedPages();
+      const r = DEFAULT_RATES[paper] || DEFAULT_RATES.A4;
       const unit = isColor ? (isDuplex ? r.c_d : r.c_s) : (isDuplex ? r.bw_d : r.bw_s);
-      const sheets = isDuplex ? Math.ceil(effectivePages / 2) : effectivePages;
-      const total = unit * sheets * copies;
-      $("est-total").textContent = fmt(total);
-      $("est-detail").textContent = `Preview estimate: ${effectivePages} page(s) × ${copies} copy/copies · ${fmt(unit)}/${isDuplex ? "sheet" : "page"} (final total verified by Agent)`;
+      const sheets = isDuplex ? Math.ceil(pages / 2) : pages;
+      $("estTotal").textContent = fmt(unit * sheets * copies);
+      $("estDetail").textContent = `${pages} page(s) × ${copies} copy/copies · ${fmt(unit)}/${isDuplex ? "sheet" : "page"} (verified by Agent on submit)`;
     }
 
     async function refreshEstimate() {
@@ -434,259 +494,302 @@
           method: "POST",
           body: JSON.stringify({
             branch_id: branchInfo.branch.id,
-            paper_size: $("paper").value,
-            is_color: $("color").value === "1",
-            is_duplex: $("duplex").value === "1",
-            copies: Number($("copies").value) || 1,
-            page_count: Number($("pages").value) || 1,
-            page_range: $("range").value || "all",
+            paper_size: $("pp").value,
+            is_color: $("cl").value === "1",
+            is_duplex: $("dx").value === "1",
+            copies: Math.max(1, Number($("cp").value) || 1),
+            page_count: totalEstimatedPages(),
             service_keys: selectedServiceKeys(),
           }),
         });
-        $("est-total").textContent = fmt(res.estimate.total_paise);
-        $("est-detail").textContent = `${res.estimate.selected_page_count} page(s) × ${res.estimate.copies} copy/copies · Subtotal ${fmt(res.estimate.subtotal_paise)} · Tax ${fmt(res.estimate.tax_paise)}`;
+        $("estTotal").textContent = fmt(res.estimate.total_paise);
+        $("estDetail").textContent = `${res.estimate.selected_page_count} page(s) × ${res.estimate.copies} copy/copies · Subtotal ${fmt(res.estimate.subtotal_paise)} · Tax ${fmt(res.estimate.tax_paise)}`;
       } catch {
         computeLocalEstimate();
       }
     }
 
-    ["paper", "copies", "pages", "color", "duplex", "range"].forEach((id) => $(id).addEventListener("input", refreshEstimate));
-    $("scaling").onchange = () => $("custom-scale-wrap").classList.toggle("hidden", $("scaling").value !== "custom");
-
-    // File picker + automatic PDF page count & thumbnail preview
-    const dz = $("dropzone"), fi = $("file-input");
-    dz.onclick = () => fi.click();
-    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); };
-    dz.ondragleave = () => dz.classList.remove("over");
-    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); };
-    fi.onchange = () => { if (fi.files[0]) setFile(fi.files[0]); };
-    $("clear-file").onclick = () => {
-      selectedFile = null; fi.value = "";
-      $("file-label").textContent = "Tap to choose PDF, DOC, DOCX, PPT, JPG, PNG, WEBP, or TXT";
-      $("file-meta").textContent = "Max 50 MB. Page count & preview load automatically on-device.";
-      $("file-preview").classList.add("hidden");
-      $("pages").value = 1;
-      refreshEstimate();
-    };
-
-    async function setFile(file) {
-      selectedFile = file;
-      const sizeKb = (file.size / 1024).toFixed(1);
-      $("file-label").textContent = file.name;
-      $("file-meta").textContent = `${sizeKb} KB · ${file.type || "unknown"}`;
-      $("file-preview").classList.remove("hidden");
-      $("preview-info").textContent = file.name;
-      $("preview-sub").textContent = `${sizeKb} KB · Analysing…`;
-      $("preview-thumb").innerHTML = "";
-
-      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-        try {
-          const buf = await file.arrayBuffer();
-          if (window.PDFLib) {
-            const pdfDoc = await window.PDFLib.PDFDocument.load(buf.slice(0), { ignoreEncryption: false });
-            const pageCount = pdfDoc.getPageCount();
-            $("pages").value = pageCount;
-            $("preview-sub").textContent = `${sizeKb} KB · ${pageCount} page(s) detected automatically`;
-            $("file-meta").textContent = `${sizeKb} KB · PDF · ${pageCount} page(s)`;
-            refreshEstimate();
-          }
-          if (window.pdfjsLib) {
-            const loading = window.pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) });
-            const pdf = await loading.promise;
-            const page = await pdf.getPage(1);
-            const vp = page.getViewport({ scale: 0.35 });
-            const canvas = document.createElement("canvas");
-            canvas.width = vp.width; canvas.height = vp.height;
-            await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-            $("preview-thumb").replaceChildren(canvas);
-          }
-        } catch (err) {
-          $("preview-sub").textContent = `${sizeKb} KB · Could not inspect PDF (may be encrypted/corrupt)`;
+    function draw() {
+      const box = $("flist"); box.replaceChildren();
+      files.forEach((f, i) => {
+        const r = document.createElement("div"); r.className = "file";
+        const s = document.createElement("span");
+        s.textContent = `${f.name} (${(f.size / 1048576).toFixed(2)} MB${f._pages ? " · " + f._pages + "p" : ""})`;
+        const acts = document.createElement("span"); acts.className = "acts";
+        if (isImg(f)) {
+          const mk = (t, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = t; x.onclick = fn; acts.append(x); return x; };
+          mk("⟳", () => { f._rot = ((f._rot || 0) + 90) % 360; f._quad = null; f._crop = null; draw(); });
+          const sb = mk(f._quad ? "📐 Straight ✓" : "📐 Straighten", async () => {
+            if (f._quad) { f._quad = null; f._crop = null; draw(); return; }
+            try {
+              sb.textContent = "…";
+              const q = S.detectDocQuad(await S.rotOf(f));
+              if (!q) { say("Could not detect page edges — try manual ✂ Crop against a contrasting surface.", "err"); sb.textContent = "📐 Straighten"; return; }
+              f._quad = q; f._crop = null;
+              if ($("en").value === "off") $("en").value = "doc";
+              draw(); say("Page straightened. Tap Print Preview to verify.", "ok");
+            } catch (e) { say(e.message, "err"); sb.textContent = "📐 Straighten"; }
+          });
+          mk(f._crop ? "✂ Crop ✓" : "✂ Crop", async () => {
+            try {
+              const res = await S.cropDialog(await S.baseOf(f), f._crop, false);
+              if (res) { f._crop = res; draw(); }
+            } catch (e) { say(e.message, "err"); }
+          });
         }
-      } else if (file.type.startsWith("image/")) {
-        $("pages").value = 1;
-        const img = document.createElement("img");
-        img.src = URL.createObjectURL(file);
-        $("preview-thumb").replaceChildren(img);
-        $("preview-sub").textContent = `${sizeKb} KB · 1 image page`;
-        refreshEstimate();
-      } else {
-        $("preview-sub").textContent = `${sizeKb} KB · Office/Text file (verify page count below)`;
+        const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "✕";
+        rm.onclick = () => { files.splice(i, 1); draw(); };
+        acts.append(rm); r.append(s, acts); box.append(r);
+      });
+
+      $("enRow").classList.toggle("hide", !files.some(isImg));
+      $("pdfRow").classList.toggle("hide", !files.some(isImg));
+      $("pvbox").replaceChildren();
+      $("pv").disabled = !files.length;
+
+      const onePdf = files.length === 1 && isPdf(files[0]);
+      if (onePdf && !files[0]._pages) {
+        const f = files[0];
+        $("pghint").textContent = "Counting pages…";
+        f.arrayBuffer().then((buf) => window.PDFLib.PDFDocument.load(buf, { ignoreEncryption: false }))
+          .then((doc) => { f._pages = doc.getPageCount(); if (files[0] === f) { draw(); } })
+          .catch(() => { if (files[0] === f) $("pghint").textContent = "Could not inspect PDF (may be encrypted/corrupt)."; });
       }
+      updatePageControls();
+      refreshEstimate();
+    }
+
+    function add(list) {
+      for (const f of list) {
+        if (!typeOf(f)) { say(`"${f.name}" is not a supported file type.`, "err"); continue; }
+        if (f.size > MAX || f.size < 1) { say(`"${f.name}" must be between 1 byte and 50 MB.`, "err"); continue; }
+        files.push(f);
+      }
+      draw();
     }
 
     function useGeneratedFile(file) {
-      setFile(file);
-      switchTab("upload");
-      $("submit-result").classList.remove("hidden");
-      $("submit-result").innerHTML = `<div class="msg ok">Attached <b>${file.name}</b> (${(file.size / 1024).toFixed(1)} KB) ready to print!</div>`;
+      files = [file];
+      switchTab("doc");
+      draw();
+      say(`"${file.name}" is ready in Document / Photo tab. Tap Print Preview or Submit Print Request.`, "ok");
     }
 
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+    const drop = $("drop"), inp = $("file");
+    inp.onchange = () => { add([...inp.files]); inp.value = ""; };
+    drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("on"); };
+    drop.ondragleave = () => drop.classList.remove("on");
+    drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("on"); add([...e.dataTransfer.files]); };
+    $("pv").onclick = renderPreview;
+    $("dlPdf").onclick = async () => {
+      const imgs = files.filter(isImg); if (!imgs.length) return;
+      const b = $("dlPdf"), old = b.textContent; b.disabled = true; b.textContent = "Building PDF…";
+      try {
+        const blob = await S.photosPdf(imgs, $("pp").value, $("or").value, $("en").value);
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PrintSetu-Photos.pdf"; a.click();
+      } catch (e) { say(e.message, "err"); }
+      b.disabled = false; b.textContent = old;
+    };
+    $("tClear").onclick = () => { files = []; $("pvbox").replaceChildren(); $("or").value = "auto"; $("pgMode").value = "all"; $("pg").value = ""; $("en").value = "off"; draw(); };
+    $("tDlPdf").onclick = async () => {
+      if (!files.length) return say("Choose files first.", "err");
+      try {
+        const out = await window.PDFLib.PDFDocument.create();
+        for (const f of files) {
+          if (isPdf(f)) {
+            const prep = await preparePdf(f, files.length === 1 ? selectedPageSpec() : "", $("or").value);
+            const src = await window.PDFLib.PDFDocument.load(await prep.blob.arrayBuffer());
+            (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+          } else if (isImg(f)) {
+            const pdf = await S.photosPdf([f], $("pp").value, $("or").value, $("en").value);
+            const src = await window.PDFLib.PDFDocument.load(await pdf.arrayBuffer());
+            (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+          } else throw new Error("Export to PDF supports PDF and image files.");
+        }
+        const blob = new Blob([await out.save()], { type: "application/pdf" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "PrintSetu-Prepared.pdf"; a.click();
+      } catch (e) { say(e.message, "err"); }
+    };
+
+    ["or", "en", "pg", "pgMode", "pp", "cp", "cl", "dx"].forEach((id) => {
+      $(id).addEventListener("input", () => {
+        if (id === "pgMode") updatePageControls();
+        if (["or", "en", "pg", "pgMode"].includes(id)) $("pvbox").replaceChildren();
+        refreshEstimate();
+      });
+    });
+    $("scaling").onchange = () => $("customScaleWrap").classList.toggle("hide", $("scaling").value !== "custom");
+
+    // Server connect & branch load
+    $("apiConnectBtn").onclick = () => {
+      let u = $("apiUrlInput").value.trim().replace(/\/+$/, "");
+      if (!u) return;
+      if (!/^https?:\/\//i.test(u)) u = "http://" + u;
+      API_BASE = u;
+      localStorage.setItem("printsetu-counter-server", u);
+      loadBranch();
+    };
+
+    async function loadBranch() {
+      if (TOOL) return;
+      if (IS_STATIC && !API_BASE) {
+        previewMode = true;
+        $("shop-sub").textContent = "Live PWA Preview";
+        $("net-badge").textContent = "Preview";
+        showBanner("Live PWA Preview: multi-file crop/straighten, photo enhance, PDF preview, ID Card Scanner (A4 CR80), Passport Photo Maker, Templates & PDF Tools all run right in your browser. Connect a PrintSetu Agent to submit real print jobs.", "warn", true);
+        refreshEstimate();
+        return;
+      }
+      try {
+        const b = params.get("b") || "";
+        branchInfo = await api("/api/public/branch" + (b ? "?b=" + encodeURIComponent(b) : ""));
+        previewMode = false;
+        $("introBanner").classList.add("hide");
+        $("shop-name").textContent = branchInfo.business.name;
+        $("shop-sub").textContent = branchInfo.branch.name + (branchInfo.branch.is_open ? " · Open" : " · Closed");
+        $("net-badge").textContent = "Online";
+        const sw = $("serviceOptions"); sw.innerHTML = "";
+        if (branchInfo.extra_services?.length) {
+          sw.classList.remove("hide");
+          const lbl = document.createElement("label"); lbl.textContent = "Extra Services (optional)"; sw.append(lbl);
+          branchInfo.extra_services.forEach((s) => {
+            const lab = document.createElement("label"); lab.className = "chk";
+            lab.innerHTML = `<input type="checkbox" data-service-key="${s.service_key}"> ${s.label} — ${fmt(s.price_paise)} / ${s.price_unit.toLowerCase()}`;
+            lab.querySelector("input").onchange = refreshEstimate;
+            sw.append(lab);
+          });
+        }
+        if (!branchInfo.business.loyalty_enabled) {
+          $("loyaltyDisabled").classList.remove("hide");
+          $("loyaltyForm").classList.add("hide");
+        }
+        refreshEstimate();
+      } catch (e) {
+        previewMode = true;
+        $("shop-sub").textContent = "Live PWA Preview";
+        $("net-badge").textContent = "Preview";
+        showBanner(`No PrintSetu Agent reachable${API_BASE ? " at " + API_BASE : ""}. All on-device document, photo & ID card tools remain active below.`, "warn", true);
+        refreshEstimate();
+      }
+    }
+
+    function fileToBase64(blob) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result).split(",")[1]);
+        r.onerror = rej;
+        r.readAsDataURL(blob);
       });
     }
 
-    $("submit-btn").onclick = async () => {
-      const out = $("submit-result");
-      out.classList.remove("hidden");
-      if (previewMode) {
-        out.innerHTML = '<div class="msg warn">No PrintSetu Agent is connected in Live PWA Preview mode. Use the <b>Connect Agent</b> field at the top (or open via your shop QR code) to submit real print jobs.</div>';
-        return;
-      }
-      if (!selectedFile) { out.innerHTML = '<div class="msg err">Please choose a document first.</div>'; return; }
-      const btn = $("submit-btn");
-      btn.disabled = true; btn.textContent = "Uploading…";
-      const payload = {
-        branch_id: branchInfo?.branch?.id,
-        idempotency_key: crypto.randomUUID(),
-        file_name: selectedFile.name,
-        mime_type: selectedFile.type || "application/pdf",
-        file_base64: await fileToBase64(selectedFile),
-        paper_size: $("paper").value,
-        is_color: $("color").value === "1",
-        is_duplex: $("duplex").value === "1",
-        copies: Number($("copies").value) || 1,
-        page_range: $("range").value || "all",
-        orientation: $("orientation").value,
-        page_scaling: $("scaling").value,
-        custom_scale_percent: Number($("custom-scale").value) || 100,
-        service_keys: selectedServiceKeys(),
-        customer_name: $("cust-name").value.trim(),
-        customer_phone: $("cust-phone").value.trim(),
-      };
+    $("send").onclick = async () => {
+      if (previewMode) return say("No PrintSetu Agent connected. Use Connect Agent above (or scan your shop's QR code) to submit real print jobs.", "warn");
+      if (!files.length) return say("Please add at least one file first.", "err");
+      const btn = $("send"); btn.disabled = true;
       try {
-        const res = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
-        if (res.tracking_token) {
-          localStorage.setItem("printsetu-last-track", res.tracking_token);
-          $("track-input").value = res.tracking_token;
+        const submitted = [];
+        const imgs = files.filter(isImg);
+        if ($("toPdf").checked && imgs.length) {
+          say("Combining photos into PDF…", "info");
+          const pdfBlob = await S.photosPdf(imgs, $("pp").value, $("or").value, $("en").value);
+          submitted.push(await api("/api/orders", {
+            method: "POST",
+            body: JSON.stringify({
+              branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(),
+              file_name: "Photos.pdf", mime_type: "application/pdf", file_base64: await fileToBase64(pdfBlob),
+              paper_size: $("pp").value, is_color: $("cl").value === "1", is_duplex: $("dx").value === "1",
+              copies: Math.max(1, Number($("cp").value) || 1), page_scaling: $("scaling").value,
+              custom_scale_percent: Number($("customScale").value) || 100, service_keys: selectedServiceKeys(),
+              customer_name: $("nm").value.trim(), customer_phone: $("phone").value.trim(), notes: $("nt").value.trim(),
+            }),
+          }));
+          files = files.filter((f) => !isImg(f));
         }
-        out.innerHTML = `<div class="msg ok"><strong>Order submitted!</strong> Token: <b>${res.order.token_number}</b><br>Final server-calculated total: <b>${fmt(res.order.total_paise)}</b><br>Private Tracking Token: <code>${res.tracking_token || "(already submitted)"}</code></div>`;
-      } catch (e) {
-        out.innerHTML = `<div class="msg err">${e.message}</div>`;
-      } finally {
-        btn.disabled = false; btn.textContent = "Submit Print Request";
-      }
+        for (const f of [...files]) {
+          say("Preparing " + f.name + "…", "info");
+          const prep = await prepare(f);
+          submitted.push(await api("/api/orders", {
+            method: "POST",
+            body: JSON.stringify({
+              branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(),
+              file_name: prep.name, mime_type: prep.mime, file_base64: await fileToBase64(prep.blob),
+              paper_size: $("pp").value, is_color: $("cl").value === "1", is_duplex: $("dx").value === "1",
+              copies: Math.max(1, Number($("cp").value) || 1), orientation: $("or").value === "landscape" ? "landscape" : "portrait",
+              page_scaling: $("scaling").value, custom_scale_percent: Number($("customScale").value) || 100,
+              service_keys: selectedServiceKeys(), customer_name: $("nm").value.trim(),
+              customer_phone: $("phone").value.trim(), notes: $("nt").value.trim(),
+            }),
+          }));
+        }
+        files = []; draw();
+        const last = submitted[submitted.length - 1];
+        if (last?.tracking_token) { localStorage.setItem("printsetu-last-track", last.tracking_token); $("trackInput").value = last.tracking_token; }
+        say(submitted.map((r) => `Token ${r.order.token_number} (${fmt(r.order.total_paise)}) · Tracking: ${r.tracking_token}`).join(" | "), "ok");
+      } catch (e) { say(e.message, "err"); }
+      finally { btn.disabled = false; }
     };
 
-    // Track order
+    // Tracking + Star Rating
     async function checkTrack() {
-      const tok = $("track-input").value.trim();
-      if (!tok) return;
-      $("track-output").innerHTML = '<p class="muted">Loading…</p>';
+      const tok = $("trackInput").value.trim(); if (!tok) return;
+      $("trackOut").innerHTML = '<p class="mut">Loading…</p>';
       try {
-        const res = await api("/api/track/" + encodeURIComponent(tok));
-        const o = res.order;
-        $("track-output").innerHTML = `
+        const res = await api("/api/track/" + encodeURIComponent(tok)), o = res.order;
+        $("trackOut").innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center">
             <strong>Token ${o.token_number}</strong><span class="state-pill">${o.status}</span>
           </div>
-          <p class="muted">Payment: <b>${o.payment_status}</b> · Total: <b>${fmt(o.total_paise)}</b></p>
-          <ul class="timeline">${(res.events || []).map((ev) => `<li><b>${ev.to_status || ev.event_type}</b> — <span class="muted">${new Date(ev.created_at).toLocaleString()}</span></li>`).join("")}</ul>`;
-      } catch (e) {
-        $("track-output").innerHTML = `<div class="msg err">${e.message}</div>`;
-      }
+          <p class="mut">Payment: <b>${o.payment_status}</b> · Total: <b>${fmt(o.total_paise)}</b></p>
+          <ul class="timeline">${(res.events || []).map((ev) => `<li><b>${ev.to_status || ev.event_type}</b> — <span class="mut">${new Date(ev.created_at).toLocaleString()}</span></li>`).join("")}</ul>
+          ${o.status === "COMPLETED" && !o.rating ? '<div style="margin-top:10px" id="rateBox"><span class="mut">Rate your print:</span><div id="stars" style="font-size:26px;letter-spacing:4px;cursor:pointer">' + [1,2,3,4,5].map((n) => `<span data-n="${n}" style="opacity:.35">★</span>`).join("") + '</div></div>' : ""}`;
+        const stars = $("trackOut").querySelectorAll("#stars span");
+        stars.forEach((st) => {
+          st.onclick = async () => {
+            const n = Number(st.dataset.n);
+            stars.forEach((x) => { x.style.opacity = Number(x.dataset.n) <= n ? "1" : ".35"; });
+            try { await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: tok, rating: n }) }); say("Thanks for rating!", "ok"); }
+            catch (e) { say(e.message, "err"); }
+          };
+        });
+      } catch (e) { $("trackOut").innerHTML = `<div class="msg err">${e.message}</div>`; }
     }
-    $("track-btn").onclick = checkTrack;
+    $("trackBtn").onclick = checkTrack;
     const savedTrack = localStorage.getItem("printsetu-last-track");
-    if (savedTrack) $("track-input").value = savedTrack;
+    if (savedTrack) $("trackInput").value = savedTrack;
 
-    // Enhanced ID Card Designer (live preview + photo embed + PDF)
-    function updateIdPreview() {
-      const color = $("id-color").value || "#0f766e";
-      const org = $("id-org").value || "Organisation";
-      const name = $("id-name").value || "Cardholder";
-      const num = $("id-num").value || "ID-001";
-      const role = $("id-role").value || "Member";
-      $("idp-hdr").style.background = color;
-      $("idp-bhdr").style.background = color;
-      $("idp-hdr").textContent = org;
-      $("idp-name").textContent = name;
-      $("idp-num").textContent = "ID: " + num;
-      $("idp-role").textContent = "Role: " + role;
-      $("idp-bref").textContent = "REF: " + num;
-    }
-    ["id-org", "id-name", "id-num", "id-role", "id-color"].forEach((id) => $(id).addEventListener("input", updateIdPreview));
-    $("id-photo").onchange = async () => {
-      const f = $("id-photo").files[0];
-      if (!f) return;
-      idPhotoBytes = await f.arrayBuffer();
-      idPhotoMime = f.type;
-      const url = URL.createObjectURL(f);
-      $("idp-photo").innerHTML = `<img src="${url}" alt="photo">`;
-    };
-    async function buildIdCardBlob() {
-      const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
-      const doc = await PDFDocument.create();
-      const font = await doc.embedFont(StandardFonts.Helvetica);
-      const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-      const pt = 72 / 25.4, w = 85.6 * pt, h = 54 * pt;
-      const hex = ($("id-color").value || "#0f766e").replace("#", "");
-      const n = parseInt(hex, 16);
-      const accent = rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-      const org = $("id-org").value || "Organisation";
-      const fullName = $("id-name").value || "Cardholder";
-      const idNum = $("id-num").value || "ID-001";
-      const role = $("id-role").value || "Member";
-
-      const front = doc.addPage([w, h]);
-      front.drawRectangle({ x: 0, y: h - 28, width: w, height: 28, color: accent });
-      front.drawText(org.slice(0, 38), { x: 10, y: h - 18, size: 10, font: bold, color: rgb(1, 1, 1) });
-      front.drawRectangle({ x: 10, y: 22, width: 52, height: 64, borderColor: accent, borderWidth: 1 });
-      if (idPhotoBytes) {
-        const img = idPhotoMime === "image/png" ? await doc.embedPng(idPhotoBytes) : await doc.embedJpg(idPhotoBytes);
-        front.drawImage(img, { x: 11, y: 23, width: 50, height: 62 });
-      } else {
-        front.drawText("PHOTO", { x: 20, y: 50, size: 7, font, color: rgb(0.45, 0.45, 0.45) });
-      }
-      front.drawText(fullName.slice(0, 30), { x: 72, y: h - 44, size: 11, font: bold, color: rgb(0.1, 0.1, 0.1) });
-      front.drawText("ID: " + idNum.slice(0, 24), { x: 72, y: h - 58, size: 8, font, color: rgb(0.25, 0.25, 0.25) });
-      front.drawText("Role: " + role.slice(0, 24), { x: 72, y: h - 70, size: 8, font, color: rgb(0.3, 0.3, 0.3) });
-
-      const back = doc.addPage([w, h]);
-      back.drawRectangle({ x: 0, y: h - 14, width: w, height: 14, color: accent });
-      back.drawText("CARD DETAILS & RETURN NOTICE", { x: 10, y: h - 30, size: 8, font: bold, color: rgb(0.15, 0.15, 0.15) });
-      back.drawText("If found, please return to the issuing organisation.", { x: 10, y: h - 46, size: 7.5, font, color: rgb(0.3, 0.3, 0.3) });
-      back.drawText("REF: " + idNum.slice(0, 40), { x: 10, y: 18, size: 7, font, color: rgb(0.2, 0.2, 0.2) });
-      return new Blob([await doc.save()], { type: "application/pdf" });
-    }
-    $("id-export").onclick = async () => {
-      const blob = await buildIdCardBlob();
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "printsetu-id-card.pdf"; a.click();
-    };
-    $("id-use").onclick = async () => {
-      const blob = await buildIdCardBlob();
-      useGeneratedFile(new File([blob], "id-card.pdf", { type: "application/pdf" }));
-    };
-
-    // Loyalty OTP
-    $("loy-req").onclick = async () => {
+    // OTP-gated Loyalty
+    $("loyReq").onclick = async () => {
       try {
-        const res = await api("/api/loyalty/request-otp", { method: "POST", body: JSON.stringify({ branch_id: branchInfo?.branch?.id, phone: $("loy-phone").value }) });
-        otpChallengeId = res.challenge_id;
-        $("loy-verify-box").classList.remove("hidden");
-        $("loy-out").innerHTML = `<div class="msg ok">${res.message}${res.dev_otp ? " (Dev OTP: <b>" + res.dev_otp + "</b>)" : ""}</div>`;
-      } catch (e) { $("loy-out").innerHTML = `<div class="msg err">${e.message}</div>`; }
+        const res = await api("/api/loyalty/request-otp", { method: "POST", body: JSON.stringify({ branch_id: branchInfo?.branch?.id, phone: $("loyPhone").value }) });
+        otpChallengeId = res.challenge_id; $("loyVerifyBox").classList.remove("hide");
+        $("loyOut").innerHTML = `<div class="msg ok">${res.message}${res.dev_otp ? " (Dev OTP: <b>" + res.dev_otp + "</b>)" : ""}</div>`;
+      } catch (e) { $("loyOut").innerHTML = `<div class="msg err">${e.message}</div>`; }
     };
-    $("loy-verify").onclick = async () => {
+    $("loyVerify").onclick = async () => {
       try {
-        const res = await api("/api/loyalty/verify-otp", { method: "POST", body: JSON.stringify({ challenge_id: otpChallengeId, code: $("loy-otp").value }) });
+        const res = await api("/api/loyalty/verify-otp", { method: "POST", body: JSON.stringify({ challenge_id: otpChallengeId, code: $("loyOtp").value }) });
         const l = res.loyalty;
-        $("loy-out").innerHTML = `<div class="msg ok">Verified! Eligible prints: <b>${l.eligible_prints}</b> · Free prints earned: <b>${l.free_prints_earned}</b> · Redeemed: <b>${l.free_prints_redeemed}</b></div>`;
-      } catch (e) { $("loy-out").innerHTML = `<div class="msg err">${e.message}</div>`; }
+        $("loyOut").innerHTML = `<div class="msg ok">Verified! Eligible prints: <b>${l.eligible_prints}</b> · Earned: <b>${l.free_prints_earned}</b> · Redeemed: <b>${l.free_prints_redeemed}</b></div>`;
+      } catch (e) { $("loyOut").innerHTML = `<div class="msg err">${e.message}</div>`; }
     };
 
-    // Mount modular on-device tools
-    if (window.PrintSetuPassport) window.PrintSetuPassport.mount($("tab-passport"), { onUseFile: useGeneratedFile });
-    if (window.PrintSetuPdfTools) window.PrintSetuPdfTools.mount($("tab-pdf"), { onUseFile: useGeneratedFile });
-    if (window.PrintSetuTemplates) window.PrintSetuTemplates.mount($("tab-templates"), { onUseFile: useGeneratedFile });
+    // Mount modular tools
+    window.PrintSetuIdScanner?.mount($("idRoot"), { onUseFile: useGeneratedFile, onNotify: say });
+    window.PrintSetuPassport?.mount($("ppRoot"), { onUseFile: useGeneratedFile });
+    window.PrintSetuTemplates?.mount($("tplRoot"), { onUseFile: useGeneratedFile });
+    window.PrintSetuPdfTools?.mount($("pdfRoot"), { onUseFile: useGeneratedFile });
+
+    // Embedded counter mode (?tool=doc|id|pp|tpl|pdf)
+    if (TOOL && ["doc", "id", "pp", "tpl", "pdf"].includes(TOOL)) {
+      document.body.classList.add("tool");
+      if (TOOL === "doc") $("toolActs").classList.remove("hide");
+      switchTab(TOOL);
+    }
 
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+    draw();
     loadBranch();
+  })();
   </script>
 </body>
 </html>

@@ -50,7 +50,7 @@
         <div>
           <label>Backdrop Tint (manual fallback)</label>
           <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap" id="ppm-colors">
-            ${BG_COLORS.map((c, i) => `<button type="button" data-hex="${c.hex}" style="padding:6px 10px;border-radius:8px;border:2px solid ${i === 0 ? "#0f766e" : "#cbd5e1"};background:${c.hex};color:${c.hex === "#2f6fd6" || c.hex === "#d93a3a" ? "#fff" : "#0f172a"};font-weight:600;cursor:pointer">${c.name}</button>`).join("")}
+            ${BG_COLORS.map((c, i) => `<button type="button" data-hex="${c.hex}" style="padding:6px 10px;border-radius:8px;border:2px solid ${i === 0 ? "#087ab7" : "#cbd5e1"};background:${c.hex};color:${c.hex === "#2f6fd6" || c.hex === "#d93a3a" ? "#fff" : "#0f172a"};font-weight:600;cursor:pointer">${c.name}</button>`).join("")}
           </div>
         </div>
       </div>
@@ -185,7 +185,7 @@
       b.onclick = () => {
         bgHex = b.dataset.hex;
         root.querySelectorAll("#ppm-colors button").forEach((x) => { x.style.borderColor = "#cbd5e1"; });
-        b.style.borderColor = "#0f766e";
+        b.style.borderColor = "#087ab7";
         drawSheet();
       };
     });

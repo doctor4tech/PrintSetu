@@ -7,11 +7,11 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/admin/assets/brand/printsetu-favicon-32.png">
   <script src="/admin/assets/vendor/qrcode.min.js"></script>
   <style>
-    :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--muted:#64748b;--brand:#0f766e;--line:#cbd5e1;--ok:#15803d;--ok-bg:#dcfce7;--err:#b91c1c;--err-bg:#fee2e2;--warn:#92400e;--warn-bg:#fef3c7}
+    :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--muted:#64748b;--brand:#087ab7;--line:#dbe6f2;--ok:#15803d;--ok-bg:#dcfce7;--err:#b91c1c;--err-bg:#fee2e2;--warn:#92400e;--warn-bg:#fef3c7}
     *{box-sizing:border-box}
     body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
     .hidden{display:none!important}
-    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f172a,#0f766e)}
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f172a,#087ab7)}
     .auth-card{background:#fff;width:100%;max-width:440px;border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
     .auth-card img{width:48px;height:48px;margin-bottom:8px}
     .layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
@@ -93,6 +93,7 @@
       <div class="meta" id="side-meta">—</div>
       <button class="nav-btn active" data-view="queue">Live Queue</button>
       <button class="nav-btn" data-view="photocopy">Photocopy</button>
+      <button class="nav-btn" data-view="tools">Print Tools</button>
       <button class="nav-btn" data-view="orders">Orders &amp; Billing</button>
       <button class="nav-btn" data-view="printers">Printers</button>
       <button class="nav-btn" data-view="pricing">Pricing &amp; Services</button>
@@ -147,6 +148,18 @@
           <div><label>Scaling</label><select id="pc-scale"><option value="fit">Fit to page</option><option value="actual">Actual size</option><option value="shrink">Shrink oversized</option></select></div>
         </div>
         <button class="btn" id="pc-submit" style="margin-top:12px">Create Photocopy Order</button>
+      </section>
+
+      <!-- EMBEDDED PRINT TOOLS -->
+      <section id="view-tools" class="card hidden">
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="btn sm" data-tool="doc">📄 Document / Photo</button>
+          <button type="button" class="btn sec sm" data-tool="id">🪪 ID Card Scan</button>
+          <button type="button" class="btn sec sm" data-tool="pp">🧑 Passport Photo</button>
+          <button type="button" class="btn sec sm" data-tool="tpl">📝 Templates</button>
+          <button type="button" class="btn sec sm" data-tool="pdf">🛠 PDF Tools</button>
+        </div>
+        <iframe id="tools-frame" title="PrintSetu Print Tools" style="width:100%;min-height:760px;border:1px solid #dbe6f2;border-radius:12px;background:#fff"></iframe>
       </section>
 
       <!-- ORDERS & BILLING -->
@@ -441,6 +454,7 @@
       $("view-title").textContent = document.querySelector(`.nav-btn[data-view="${view}"]`)?.textContent || view;
       try {
         if (view === "queue") await loadQueue();
+        else if (view === "tools") openToolFrame("doc");
         else if (view === "orders") await loadOrders();
         else if (view === "printers") await loadPrinters();
         else if (view === "pricing") await loadPricing();
@@ -452,6 +466,18 @@
         else if (view === "qr") await loadQrAndUpdates();
       } catch (e) { toast(e.message, "err"); }
     }
+
+    function openToolFrame(tool) {
+      const base = (API_BASE || (IS_STATIC_HOST ? ".." : "")).replace(/\/+$/, "");
+      const prefix = base ? base + "/" : "/";
+      $("tools-frame").src = `${prefix}?tool=${encodeURIComponent(tool)}`;
+      document.querySelectorAll("#view-tools button[data-tool]").forEach((b) => {
+        b.classList.toggle("sec", b.dataset.tool !== tool);
+      });
+    }
+    document.querySelectorAll("#view-tools button[data-tool]").forEach((b) => {
+      b.onclick = () => openToolFrame(b.dataset.tool);
+    });
 
     async function loadQueue() {
       const q = await api("/api/queue");

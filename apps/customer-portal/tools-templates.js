@@ -8,7 +8,7 @@
     const page = doc.addPage([595.28, 841.89]); // A4
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-    const accent = rgb(15 / 255, 118 / 255, 110 / 255);
+    const accent = rgb(8 / 255, 122 / 255, 183 / 255);
     let y = 785;
 
     const line = (text, opts = {}) => {
