@@ -1,0 +1,76 @@
+name: Publish Pre-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0-alpha.1)"
+        required: true
+        default: "v0.1.0-alpha.1"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download latest verified Windows & Android artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p rel/windows rel/android
+          WIN_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Windows Installer" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          AND_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build & Validate Android Counter APK" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "Using Windows run $WIN_RUN and Android run $AND_RUN"
+          gh run download "$WIN_RUN" -R "${{ github.repository }}" -n PrintSetu-Setup-Windows -D rel/windows
+          gh run download "$AND_RUN" -R "${{ github.repository }}" -n PrintSetu-Counter-APK -D rel/android
+          ls -lh rel/windows rel/android
+          (cd rel/windows && sha256sum -c PrintSetu-Setup.exe.sha256)
+          (cd rel/android && sha256sum -c PrintSetu-Counter.apk.sha256)
+
+      - name: Create or update GitHub Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          WIN_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Setup.exe.sha256)
+          AND_SHA=$(awk '{print $1}' rel/android/PrintSetu-Counter.apk.sha256)
+          cat > rel/notes.md <<EOF
+          ## PrintSetu $TAG (Pre-release)
+
+          Standalone local-first smart printing, photocopy & document-services platform.
+
+          ### Live PWA Preview
+          - Customer Portal PWA: https://doctor4tech.github.io/PrintSetu/
+          - Counter & Admin Portal: https://doctor4tech.github.io/PrintSetu/admin/
+          - Downloads Hub: https://doctor4tech.github.io/PrintSetu/downloads.html
+
+          ### Included Installers
+          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`)** — self-contained per-user Inno Setup installer bundling SHA-256-verified Node.js 22 LTS (\`node:sqlite\`), portable SumatraPDF 3.6.1, and symlink-free production dependencies. Preserves \`%LOCALAPPDATA%\\PrintSetuData\` across upgrades.
+            - SHA-256: \`$WIN_SHA\`
+          - **Android Counter App (\`PrintSetu-Counter.apk\`)** — standalone \`com.printsetu.counter\` debug-signed APK with LAN/cloud health-checked connection screen and bundled offline Counter Portal.
+            - SHA-256: \`$AND_SHA\`
+
+          ### Known Limitations
+          - Unsigned Windows installer / debug-signed Android APK (pre-release testing only).
+          - Physical Windows printer printing, live payment gateways, SMS/WhatsApp OTP providers, and physical Android device testing have not yet been run.
+          EOF
+
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "$TAG" -R "${{ github.repository }}" --prerelease --notes-file rel/notes.md
+            gh release upload "$TAG" -R "${{ github.repository }}" --clobber \
+              rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256 \
+              rel/android/PrintSetu-Counter.apk rel/android/PrintSetu-Counter.apk.sha256
+          else
+            gh release create "$TAG" -R "${{ github.repository }}" --prerelease --target "${{ github.sha }}" \
+              --title "PrintSetu $TAG (Windows Installer + Android Counter APK)" \
+              --notes-file rel/notes.md \
+              rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256 \
+              rel/android/PrintSetu-Counter.apk rel/android/PrintSetu-Counter.apk.sha256
+          fi

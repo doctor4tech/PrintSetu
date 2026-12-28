@@ -1,5 +1,5 @@
-const CACHE = "printsetu-customer-v1";
-const ASSETS = ["/", "/manifest.webmanifest", "/assets/brand/printsetu-favicon-192.png"];
+const CACHE = "printsetu-customer-v2";
+const ASSETS = ["./", "./manifest.webmanifest", "./assets/brand/printsetu-favicon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}));

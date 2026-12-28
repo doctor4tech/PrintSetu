@@ -1,0 +1,53 @@
+name: Deploy Live PWA (GitHub Pages)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/customer-portal/**"
+      - "apps/admin-portal/**"
+      - ".github/workflows/pages-pwa.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build static PWA bundle
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/admin
+          cp -R apps/customer-portal/. _site/
+          cp -R apps/admin-portal/. _site/admin/
+          python3 - <<'PY'
+          from pathlib import Path
+          # Make admin portal assets relative under /PrintSetu/admin/
+          admin_html = Path("_site/admin/index.html")
+          text = admin_html.read_text(encoding="utf-8")
+          text = text.replace("/admin/assets/", "./assets/")
+          admin_html.write_text(text, encoding="utf-8")
+          PY
+          touch _site/.nojekyll
+          ls -la _site _site/admin
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
