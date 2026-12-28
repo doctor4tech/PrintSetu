@@ -643,7 +643,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "admin-plans-list") {
-      const { data: plans } = await admin.from("ps_plans").select("*").order("sort_order");
+      const { data: plans, error } = await admin.from("ps_plans").select("*").order("sort_order");
+      if (error) return json({ error: error.message }, 500);
       return json({ plans: plans || [] });
     }
 

@@ -85,10 +85,10 @@ jobs:
       - name: Smoke-test deployed DB, RLS, and Edge Function
         run: |
           set -euo pipefail
-          # 1. Verify tables & private bucket exist
-          CHECK_SQL="select (select count(*) from pg_tables where schemaname='public' and tablename like 'ps_%' and rowsecurity=true) as ps_rls_tables, (select public from storage.buckets where id='printsetu-files') as bucket_is_public, (select count(*) from public.ps_plans) as seeded_plans, (select count(*) from public.ps_platform_admins) as platform_admins;"
+          # 1. Verify tables, private bucket, privileges, and auth users count
+          CHECK_SQL="select (select count(*) from pg_tables where schemaname='public' and tablename like 'ps_%' and rowsecurity=true) as ps_rls_tables, (select public from storage.buckets where id='printsetu-files') as bucket_is_public, (select count(*) from public.ps_plans) as seeded_plans, (select count(*) from public.ps_platform_admins) as platform_admins, has_table_privilege('service_role', 'public.ps_plans', 'SELECT') as sr_can_select_plans, (select count(*) from auth.users) as auth_users;"
           jq -n --arg q "$CHECK_SQL" '{query: $q}' > /tmp/chk.json
-          echo "RLS-enabled ps_* tables:"
+          echo "DB check:"
           curl -sfS -X POST "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query" \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \
@@ -102,13 +102,15 @@ jobs:
             echo "Public anon/publishable key not found; skipping HTTP POST smoke test."
             exit 0
           fi
-          # 3. Verify plans list from Edge Function
-          echo "admin-plans-list:"
-          curl -sfS -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
+          # 3. Verify plans list from Edge Function (fail loudly if empty or error)
+          echo "admin-plans-list raw:"
+          curl -sS -w "\nHTTP=%{http_code}\n" -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
             -H "Content-Type: application/json" \
             -H "apikey: ${PUB_KEY}" \
             -H "Authorization: Bearer ${PUB_KEY}" \
-            -d '{"action":"admin-plans-list"}' | jq '.plans | map({id, name, price_monthly_paise})'
+            -d '{"action":"admin-plans-list"}' | tee /tmp/plans.txt
+          PLAN_COUNT=$(head -n -1 /tmp/plans.txt | jq '.plans | length')
+          test "$PLAN_COUNT" -ge 4
           # 4. Verify invalid x-agent-key is rejected (401)
           AG_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
             -H "Content-Type: application/json" \
