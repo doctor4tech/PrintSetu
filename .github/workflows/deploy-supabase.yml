@@ -53,7 +53,7 @@ jobs:
 
       - name: Push Edge Function
         run: |
-          supabase functions deploy printsetu-api --project-ref "${SUPABASE_PROJECT_REF}" --no-verify-jwt
+          supabase functions deploy printsetu-api --remote="${SUPABASE_PROJECT_REF}" --no-verify-jwt --yes
 
       - name: Promote Super Admin (if Auth user exists)
         env:
@@ -82,18 +82,45 @@ jobs:
           cat /tmp/sa_resp.json
           if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then exit 1; fi
 
-      - name: Smoke-test deployed Edge Function
+      - name: Smoke-test deployed DB, RLS, and Edge Function
         run: |
           set -euo pipefail
-          ANON_KEY=$(curl -sS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+          # 1. Verify tables & private bucket exist
+          CHECK_SQL="select (select count(*) from pg_tables where schemaname='public' and tablename like 'ps_%' and rowsecurity=true) as ps_rls_tables, (select public from storage.buckets where id='printsetu-files') as bucket_is_public, (select count(*) from public.ps_plans) as seeded_plans, (select count(*) from public.ps_platform_admins) as platform_admins;"
+          jq -n --arg q "$CHECK_SQL" '{query: $q}' > /tmp/chk.json
+          echo "RLS-enabled ps_* tables:"
+          curl -sfS -X POST "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/chk.json
+          echo ""
+          # 2. Fetch public anon/publishable key only (never print or use service_role)
+          PUB_KEY=$(curl -sfS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys" \
-            | jq -r 'map(select(.name == "anon")) | .[0].api_key // empty')
-          if [ -z "$ANON_KEY" ]; then
-            echo "Anon key not returned; skipping live POST smoke test."
+            | jq -r '(map(select(.name == "anon"))[0].api_key // map(select(.type == "publishable"))[0].api_key // empty)')
+          if [ -z "$PUB_KEY" ]; then
+            echo "Public anon/publishable key not found; skipping HTTP POST smoke test."
             exit 0
           fi
+          # 3. Verify plans list from Edge Function
+          echo "admin-plans-list:"
           curl -sfS -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
             -H "Content-Type: application/json" \
-            -H "apikey: ${ANON_KEY}" \
-            -H "Authorization: Bearer ${ANON_KEY}" \
+            -H "apikey: ${PUB_KEY}" \
+            -H "Authorization: Bearer ${PUB_KEY}" \
             -d '{"action":"admin-plans-list"}' | jq '.plans | map({id, name, price_monthly_paise})'
+          # 4. Verify invalid x-agent-key is rejected (401)
+          AG_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
+            -H "Content-Type: application/json" \
+            -H "apikey: ${PUB_KEY}" \
+            -H "Authorization: Bearer ${PUB_KEY}" \
+            -H "x-agent-key: pst_invalid_test" \
+            -d '{"action":"agent-poll"}')
+          echo "invalid agent-poll HTTP=$AG_CODE"
+          test "$AG_CODE" = "401"
+          # 5. Verify direct anon REST access to ps_tenants is blocked (401/403)
+          RLS_CODE=$(curl -sS -o /dev/null -w "%{http_code}" "https://${SUPABASE_PROJECT_REF}.supabase.co/rest/v1/ps_tenants?select=*" \
+            -H "apikey: ${PUB_KEY}" \
+            -H "Authorization: Bearer ${PUB_KEY}")
+          echo "anon REST ps_tenants HTTP=$RLS_CODE"
+          test "$RLS_CODE" = "401" -o "$RLS_CODE" = "403"
