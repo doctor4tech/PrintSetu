@@ -1,0 +1,22 @@
+# Standalone PrintSetu Supabase Configuration
+# Replace project_id with your own dedicated PrintSetu Supabase project ref when linking.
+project_id = "printsetu-standalone"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[functions.printsetu-api]
+verify_jwt = false

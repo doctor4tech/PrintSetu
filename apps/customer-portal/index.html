@@ -262,7 +262,7 @@
     </div>
 
     <p id="footerLinks" class="footer-link">
-      Staff / Counter? <a href="./admin/">Open Counter &amp; Admin Portal</a> · <a href="./downloads.html">Download Windows &amp; Android Apps</a><br>
+      Staff / Counter? <a href="./admin/">Counter Portal</a> · <a href="./admin/super-admin.html">Shop SaaS / Super Admin</a> · <a href="./downloads.html">Apps</a><br>
       Files are stored privately and never exposed through guessable URLs.
     </p>
   </main>
@@ -289,12 +289,24 @@
 
     const params = new URLSearchParams(location.search);
     const TOOL = params.get("tool");
+    const shortCode = (params.get("c") || "").trim().toUpperCase();
+    const urlSb = params.get("sb");
+    const urlKey = params.get("key");
+    if (urlSb && urlKey) {
+      localStorage.setItem("printsetu-cloud-cfg", JSON.stringify({ supabaseUrl: urlSb.replace(/\/+$/, ""), supabaseAnonKey: urlKey.trim() }));
+    }
+    let savedCloud = {};
+    try { savedCloud = JSON.parse(localStorage.getItem("printsetu-cloud-cfg") || "{}"); } catch {}
+    const cloudCfg = {
+      supabaseUrl: (window.PRINTSETU_CLOUD_CONFIG?.supabaseUrl || savedCloud.supabaseUrl || "").replace(/\/+$/, ""),
+      supabaseAnonKey: (window.PRINTSETU_CLOUD_CONFIG?.supabaseAnonKey || savedCloud.supabaseAnonKey || "").trim(),
+    };
     const urlApi = params.get("api");
     if (urlApi) localStorage.setItem("printsetu-counter-server", urlApi.replace(/\/+$/, ""));
     const IS_STATIC = /\.github\.io$/i.test(location.hostname);
     let API_BASE = ((IS_STATIC || urlApi) ? (localStorage.getItem("printsetu-counter-server") || "") : "").replace(/\/+$/, "");
 
-    let files = [], activeTab = "doc", branchInfo = null, previewMode = false, otpChallengeId = null;
+    let files = [], activeTab = "doc", branchInfo = null, previewMode = false, cloudMode = false, otpChallengeId = null;
 
     const typeOf = (f) => {
       if (f.type && Object.values(OK_EXT).includes(f.type)) return f.type;
@@ -332,6 +344,24 @@
       const r = await fetch(target, { headers: { "content-type": "application/json", ...(opts.headers || {}) }, ...opts });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || "Request failed (" + r.status + ")");
+      return data;
+    }
+
+    async function cloudCall(action, payload = {}) {
+      if (!cloudCfg.supabaseUrl || !cloudCfg.supabaseAnonKey) {
+        throw new Error("Supabase Cloud QR settings are not configured.");
+      }
+      const r = await fetch(cloudCfg.supabaseUrl + "/functions/v1/printsetu-api", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          apikey: cloudCfg.supabaseAnonKey,
+          authorization: "Bearer " + cloudCfg.supabaseAnonKey,
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || "Cloud request failed (" + r.status + ")");
       return data;
     }
 
@@ -490,20 +520,20 @@
     async function refreshEstimate() {
       if (previewMode || !branchInfo) { computeLocalEstimate(); return; }
       try {
-        const res = await api("/api/public/estimate", {
-          method: "POST",
-          body: JSON.stringify({
-            branch_id: branchInfo.branch.id,
-            paper_size: $("pp").value,
-            is_color: $("cl").value === "1",
-            is_duplex: $("dx").value === "1",
-            copies: Math.max(1, Number($("cp").value) || 1),
-            page_count: totalEstimatedPages(),
-            service_keys: selectedServiceKeys(),
-          }),
-        });
+        const reqBody = {
+          paper_size: $("pp").value,
+          is_color: $("cl").value === "1",
+          is_duplex: $("dx").value === "1",
+          copies: Math.max(1, Number($("cp").value) || 1),
+          page_count: totalEstimatedPages(),
+          service_keys: selectedServiceKeys(),
+        };
+        const res = cloudMode
+          ? await cloudCall("estimate-price", { short_code: shortCode, ...reqBody })
+          : await api("/api/public/estimate", { method: "POST", body: JSON.stringify({ branch_id: branchInfo.branch.id, ...reqBody }) });
+        const pages = res.estimate.selected_page_count ?? res.estimate.page_count ?? totalEstimatedPages();
         $("estTotal").textContent = fmt(res.estimate.total_paise);
-        $("estDetail").textContent = `${res.estimate.selected_page_count} page(s) × ${res.estimate.copies} copy/copies · Subtotal ${fmt(res.estimate.subtotal_paise)} · Tax ${fmt(res.estimate.tax_paise)}`;
+        $("estDetail").textContent = `${pages} page(s) × ${res.estimate.copies} copy/copies · Subtotal ${fmt(res.estimate.subtotal_paise)} · Tax ${fmt(res.estimate.tax_paise)}`;
       } catch {
         computeLocalEstimate();
       }
@@ -632,33 +662,63 @@
 
     async function loadBranch() {
       if (TOOL) return;
+      if (shortCode && cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey) {
+        try {
+          const info = await cloudCall("shop-info", { short_code: shortCode });
+          cloudMode = true;
+          previewMode = !info.shop.accepting_orders;
+          branchInfo = { business: info.shop, branch: info.branch, extra_services: info.services || [], pricing: info.pricing };
+          if (info.shop.brand_color && /^#[0-9a-f]{3,8}$/i.test(info.shop.brand_color)) {
+            document.documentElement.style.setProperty("--g", info.shop.brand_color);
+          }
+          $("shop-name").textContent = info.shop.name;
+          $("shop-sub").textContent = `${info.branch.name} (${info.branch.short_code}) · ${info.shop.accepting_orders ? "Open" : "Closed"}`;
+          $("net-badge").textContent = info.shop.accepting_orders ? "QR Cloud" : "Closed";
+          if (info.shop.accepting_orders) $("introBanner").classList.add("hide");
+          else showBanner(info.shop.closed_reason || "This shop is currently not accepting print orders.", "warn", false);
+          renderExtraServices(info.services || []);
+          if (!info.shop.loyalty_enabled) {
+            $("loyaltyDisabled").classList.remove("hide");
+            $("loyaltyForm").classList.add("hide");
+          }
+          refreshEstimate();
+          return;
+        } catch (e) {
+          cloudMode = false;
+          previewMode = true;
+          $("shop-sub").textContent = "QR Counter Unavailable";
+          $("net-badge").textContent = "Offline";
+          showBanner(`Could not load QR counter ${shortCode}: ${e.message}. On-device document & ID tools still work below.`, "warn", true);
+          refreshEstimate();
+          return;
+        }
+      }
+      if (shortCode && (!cloudCfg.supabaseUrl || !cloudCfg.supabaseAnonKey)) {
+        previewMode = true;
+        $("shop-sub").textContent = `Counter ${shortCode}`;
+        $("net-badge").textContent = "Setup";
+        showBanner(`QR code ${shortCode} detected, but Supabase Cloud URL / anon key are not configured on this host yet. Open with ?c=${shortCode}&sb=YOUR_SUPABASE_URL&key=YOUR_ANON_KEY or connect a local Agent below.`, "warn", true);
+        refreshEstimate();
+        return;
+      }
       if (IS_STATIC && !API_BASE) {
         previewMode = true;
         $("shop-sub").textContent = "Live PWA Preview";
         $("net-badge").textContent = "Preview";
-        showBanner("Live PWA Preview: multi-file crop/straighten, photo enhance, PDF preview, ID Card Scanner (A4 CR80), Passport Photo Maker, Templates & PDF Tools all run right in your browser. Connect a PrintSetu Agent to submit real print jobs.", "warn", true);
+        showBanner("Live PWA Preview: multi-file crop/straighten, photo enhance, PDF preview, ID Card Scanner (A4 CR80), Passport Photo Maker, Templates & PDF Tools all run right in your browser. Scan a shop QR code (?c=CODE) or connect a PrintSetu Agent to print.", "warn", true);
         refreshEstimate();
         return;
       }
       try {
         const b = params.get("b") || "";
         branchInfo = await api("/api/public/branch" + (b ? "?b=" + encodeURIComponent(b) : ""));
+        cloudMode = false;
         previewMode = false;
         $("introBanner").classList.add("hide");
         $("shop-name").textContent = branchInfo.business.name;
         $("shop-sub").textContent = branchInfo.branch.name + (branchInfo.branch.is_open ? " · Open" : " · Closed");
         $("net-badge").textContent = "Online";
-        const sw = $("serviceOptions"); sw.innerHTML = "";
-        if (branchInfo.extra_services?.length) {
-          sw.classList.remove("hide");
-          const lbl = document.createElement("label"); lbl.textContent = "Extra Services (optional)"; sw.append(lbl);
-          branchInfo.extra_services.forEach((s) => {
-            const lab = document.createElement("label"); lab.className = "chk";
-            lab.innerHTML = `<input type="checkbox" data-service-key="${s.service_key}"> ${s.label} — ${fmt(s.price_paise)} / ${s.price_unit.toLowerCase()}`;
-            lab.querySelector("input").onchange = refreshEstimate;
-            sw.append(lab);
-          });
-        }
+        renderExtraServices(branchInfo.extra_services || []);
         if (!branchInfo.business.loyalty_enabled) {
           $("loyaltyDisabled").classList.remove("hide");
           $("loyaltyForm").classList.add("hide");
@@ -673,6 +733,26 @@
       }
     }
 
+    function renderExtraServices(list) {
+      const sw = $("serviceOptions"); sw.innerHTML = "";
+      if (list?.length) {
+        sw.classList.remove("hide");
+        const lbl = document.createElement("label"); lbl.textContent = "Extra Services (optional)"; sw.append(lbl);
+        list.forEach((s) => {
+          const lab = document.createElement("label"); lab.className = "chk";
+          const inpEl = document.createElement("input");
+          inpEl.type = "checkbox";
+          inpEl.dataset.serviceKey = s.service_key;
+          inpEl.value = s.service_key;
+          inpEl.onchange = refreshEstimate;
+          lab.append(inpEl, document.createTextNode(` ${s.label} — ${fmt(s.price_paise)} / ${String(s.price_unit || "ORDER").toLowerCase()}`));
+          sw.append(lab);
+        });
+      } else {
+        sw.classList.add("hide");
+      }
+    }
+
     function fileToBase64(blob) {
       return new Promise((res, rej) => {
         const r = new FileReader();
@@ -682,49 +762,89 @@
       });
     }
 
+    async function submitCloudOrder(blob, meta) {
+      const expRaw = $("ex").value;
+      const createRes = await cloudCall("create-upload", {
+        short_code: shortCode,
+        idempotency_key: crypto.randomUUID(),
+        file_name: meta.file_name,
+        mime_type: meta.mime_type,
+        byte_size: blob.size,
+        expire_minutes: expRaw === "" ? undefined : Number(expRaw),
+        paper_size: meta.paper_size,
+        is_color: meta.is_color,
+        is_duplex: meta.is_duplex,
+        copies: meta.copies,
+        orientation: meta.orientation,
+        page_range: meta.page_range || "all",
+        page_scaling: meta.page_scaling,
+        custom_scale_percent: meta.custom_scale_percent,
+        service_keys: meta.service_keys,
+        customer_name: meta.customer_name,
+        customer_phone: meta.customer_phone,
+        note: meta.notes,
+      });
+      if (createRes.already_submitted) {
+        return { order: createRes.order, tracking_token: "" };
+      }
+      const putRes = await fetch(createRes.signed_url, {
+        method: "PUT",
+        headers: { "content-type": meta.mime_type },
+        body: blob,
+      });
+      if (!putRes.ok) throw new Error(`Private file upload failed (HTTP ${putRes.status}).`);
+      const fin = await cloudCall("finalize-upload", {
+        order_id: createRes.order_id,
+        tracking_token: createRes.tracking_token,
+      });
+      return {
+        order: { token_number: fin.token_number || createRes.token_number, total_paise: fin.pricing?.total_paise ?? 0, status: fin.status },
+        tracking_token: createRes.tracking_token,
+      };
+    }
+
     $("send").onclick = async () => {
-      if (previewMode) return say("No PrintSetu Agent connected. Use Connect Agent above (or scan your shop's QR code) to submit real print jobs.", "warn");
+      if (previewMode) return say(cloudMode ? (branchInfo?.business?.closed_reason || "This shop is not accepting orders right now.") : "No PrintSetu Agent connected. Scan your shop's QR code (?c=CODE) or use Connect Agent above to submit real print jobs.", "warn");
       if (!files.length) return say("Please add at least one file first.", "err");
       const btn = $("send"); btn.disabled = true;
       try {
         const submitted = [];
+        const baseMeta = () => ({
+          paper_size: $("pp").value,
+          is_color: $("cl").value === "1",
+          is_duplex: $("dx").value === "1",
+          copies: Math.max(1, Number($("cp").value) || 1),
+          orientation: $("or").value === "landscape" ? "landscape" : "portrait",
+          page_range: files.length === 1 ? (selectedPageSpec() || "all") : "all",
+          page_scaling: $("scaling").value,
+          custom_scale_percent: Number($("customScale").value) || 100,
+          service_keys: selectedServiceKeys(),
+          customer_name: $("nm").value.trim(),
+          customer_phone: $("phone").value.trim(),
+          notes: $("nt").value.trim(),
+        });
         const imgs = files.filter(isImg);
         if ($("toPdf").checked && imgs.length) {
           say("Combining photos into PDF…", "info");
           const pdfBlob = await S.photosPdf(imgs, $("pp").value, $("or").value, $("en").value);
-          submitted.push(await api("/api/orders", {
-            method: "POST",
-            body: JSON.stringify({
-              branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(),
-              file_name: "Photos.pdf", mime_type: "application/pdf", file_base64: await fileToBase64(pdfBlob),
-              paper_size: $("pp").value, is_color: $("cl").value === "1", is_duplex: $("dx").value === "1",
-              copies: Math.max(1, Number($("cp").value) || 1), page_scaling: $("scaling").value,
-              custom_scale_percent: Number($("customScale").value) || 100, service_keys: selectedServiceKeys(),
-              customer_name: $("nm").value.trim(), customer_phone: $("phone").value.trim(), notes: $("nt").value.trim(),
-            }),
-          }));
+          const m = { ...baseMeta(), file_name: "Photos.pdf", mime_type: "application/pdf" };
+          submitted.push(cloudMode
+            ? await submitCloudOrder(pdfBlob, m)
+            : await api("/api/orders", { method: "POST", body: JSON.stringify({ branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(), ...m, file_base64: await fileToBase64(pdfBlob) }) }));
           files = files.filter((f) => !isImg(f));
         }
         for (const f of [...files]) {
-          say("Preparing " + f.name + "…", "info");
+          say((cloudMode ? "Uploading " : "Preparing ") + f.name + "…", "info");
           const prep = await prepare(f);
-          submitted.push(await api("/api/orders", {
-            method: "POST",
-            body: JSON.stringify({
-              branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(),
-              file_name: prep.name, mime_type: prep.mime, file_base64: await fileToBase64(prep.blob),
-              paper_size: $("pp").value, is_color: $("cl").value === "1", is_duplex: $("dx").value === "1",
-              copies: Math.max(1, Number($("cp").value) || 1), orientation: $("or").value === "landscape" ? "landscape" : "portrait",
-              page_scaling: $("scaling").value, custom_scale_percent: Number($("customScale").value) || 100,
-              service_keys: selectedServiceKeys(), customer_name: $("nm").value.trim(),
-              customer_phone: $("phone").value.trim(), notes: $("nt").value.trim(),
-            }),
-          }));
+          const m = { ...baseMeta(), file_name: prep.name, mime_type: prep.mime };
+          submitted.push(cloudMode
+            ? await submitCloudOrder(prep.blob, m)
+            : await api("/api/orders", { method: "POST", body: JSON.stringify({ branch_id: branchInfo?.branch?.id, idempotency_key: crypto.randomUUID(), ...m, file_base64: await fileToBase64(prep.blob) }) }));
         }
         files = []; draw();
         const last = submitted[submitted.length - 1];
         if (last?.tracking_token) { localStorage.setItem("printsetu-last-track", last.tracking_token); $("trackInput").value = last.tracking_token; }
-        say(submitted.map((r) => `Token ${r.order.token_number} (${fmt(r.order.total_paise)}) · Tracking: ${r.tracking_token}`).join(" | "), "ok");
+        say(submitted.map((r) => `Token ${r.order.token_number} (${fmt(r.order.total_paise)})${r.tracking_token ? " · Tracking: " + r.tracking_token : ""}`).join(" | "), "ok");
       } catch (e) { say(e.message, "err"); }
       finally { btn.disabled = false; }
     };
@@ -734,7 +854,10 @@
       const tok = $("trackInput").value.trim(); if (!tok) return;
       $("trackOut").innerHTML = '<p class="mut">Loading…</p>';
       try {
-        const res = await api("/api/track/" + encodeURIComponent(tok)), o = res.order;
+        const res = cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)
+          ? await cloudCall("track-status", { tracking_token: tok })
+          : await api("/api/track/" + encodeURIComponent(tok));
+        const o = res.order;
         $("trackOut").innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center">
             <strong>Token ${o.token_number}</strong><span class="state-pill">${o.status}</span>
@@ -747,7 +870,14 @@
           st.onclick = async () => {
             const n = Number(st.dataset.n);
             stars.forEach((x) => { x.style.opacity = Number(x.dataset.n) <= n ? "1" : ".35"; });
-            try { await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: tok, rating: n }) }); say("Thanks for rating!", "ok"); }
+            try {
+              if (cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)) {
+                await cloudCall("submit-rating", { tracking_token: tok, rating: n });
+              } else {
+                await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: tok, rating: n }) });
+              }
+              say("Thanks for rating!", "ok");
+            }
             catch (e) { say(e.message, "err"); }
           };
         });
@@ -759,6 +889,10 @@
 
     // OTP-gated Loyalty
     $("loyReq").onclick = async () => {
+      if (cloudMode) {
+        $("loyOut").innerHTML = '<div class="msg warn">Cloud SMS/WhatsApp OTP loyalty is not enabled on this Supabase project yet.</div>';
+        return;
+      }
       try {
         const res = await api("/api/loyalty/request-otp", { method: "POST", body: JSON.stringify({ branch_id: branchInfo?.branch?.id, phone: $("loyPhone").value }) });
         otpChallengeId = res.challenge_id; $("loyVerifyBox").classList.remove("hide");

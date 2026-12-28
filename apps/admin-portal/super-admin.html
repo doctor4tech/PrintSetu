@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PrintSetu · Super Admin SaaS Console</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
+  <style>
+    :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--mut:#64748b;--brand:#087ab7;--bd:#dbe6f2;--ok:#15803d;--ok-bg:#dcfce7;--warn:#92400e;--warn-bg:#fef3c7;--err:#b91c1c;--err-bg:#fee2e2}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+    .hidden{display:none!important}
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f172a,#087ab7)}
+    .auth-card{background:#fff;width:100%;max-width:440px;border-radius:16px;padding:26px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+    header{background:#0f172a;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+    main{max-width:1180px;margin:18px auto;padding:0 16px 48px}
+    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .tabs button{border:1px solid var(--bd);background:#fff;color:var(--ink);padding:9px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    .tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+    .kpi{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px}
+    .kpi .v{font-size:24px;font-weight:800;margin-top:4px;color:var(--brand)}
+    .card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:16px;overflow-x:auto;margin-bottom:14px}
+    label{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px;color:var(--mut)}
+    input,select{width:100%;padding:9px 11px;border:1px solid var(--bd);border-radius:9px;font:inherit}
+    .btn{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+    .btn.sec{background:#e2e8f0;color:var(--ink)}
+    .btn.danger{background:#dc2626;color:#fff}
+    .btn.sm{padding:5px 10px;font-size:12px}
+    .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+    th{color:var(--mut);font-size:11.5px;text-transform:uppercase}
+    .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#e0f2fe;color:#075985}
+    .pill.ACTIVE,.pill.PAID{background:var(--ok-bg);color:var(--ok)}
+    .pill.TRIAL,.pill.PENDING,.pill.PAST_DUE{background:var(--warn-bg);color:var(--warn)}
+    .pill.SUSPENDED,.pill.CANCELLED,.pill.FAILED{background:var(--err-bg);color:var(--err)}
+    .msg{padding:10px 12px;border-radius:9px;margin:10px 0;font-size:13.5px}
+    .msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.err{background:var(--err-bg);color:var(--err)}
+    .muted{color:var(--mut);font-size:12.5px}
+  </style>
+</head>
+<body>
+  <div id="auth-screen" class="auth-wrap">
+    <div class="auth-card">
+      <h1 style="margin:0 0 4px">PrintSetu Super Admin</h1>
+      <p class="muted" style="margin:0 0 12px">Multi-tenant SaaS Console — manage shops, subscriptions, plans &amp; invoices.</p>
+      <div id="auth-msg" class="msg hidden"></div>
+
+      <form id="cfg-form">
+        <label>PrintSetu Supabase Project URL</label>
+        <input id="sb-url" type="url" placeholder="https://YOUR_REF.supabase.co" required>
+        <label>Supabase Anon Key</label>
+        <input id="sb-key" placeholder="eyJ... or sb_publishable_..." required>
+        <label>Super Admin Email</label>
+        <input id="sa-email" type="email" required>
+        <label>Password</label>
+        <input id="sa-pass" type="password" required>
+        <button class="btn" type="submit" style="width:100%;margin-top:14px">Sign In as Super Admin</button>
+      </form>
+      <p class="muted" style="margin-top:12px">No default access to private customer files — tenant privacy is enforced server-side.</p>
+    </div>
+  </div>
+
+  <div id="console" class="hidden">
+    <header>
+      <div><strong>PrintSetu · Super Admin SaaS Console</strong><div class="muted" style="color:#cbd5e1" id="sa-meta">—</div></div>
+      <div class="row">
+        <button class="btn sec sm" id="refresh-btn">↻ Refresh</button>
+        <button class="btn danger sm" id="logout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="toast" class="msg hidden"></div>
+      <div class="kpis" id="kpis"></div>
+
+      <div class="tabs">
+        <button class="active" data-tab="tenants">Shops / Tenants</button>
+        <button data-tab="plans">Subscription Plans</button>
+        <button data-tab="invoices">Subscription Invoices</button>
+      </div>
+
+      <section id="tab-tenants" class="card">
+        <table>
+          <thead><tr><th>Shop &amp; QR Code</th><th>Plan</th><th>Status &amp; Expiry</th><th>Monthly Quota</th><th>Agent</th><th>Actions</th></tr></thead>
+          <tbody id="tenants-body"></tbody>
+        </table>
+      </section>
+
+      <section id="tab-plans" class="card hidden">
+        <table>
+          <thead><tr><th>ID</th><th>Plan Name</th><th>Monthly</th><th>Yearly</th><th>Limits (Br / Staff / Pr / Jobs)</th></tr></thead>
+          <tbody id="plans-body"></tbody>
+        </table>
+      </section>
+
+      <section id="tab-invoices" class="card hidden">
+        <table>
+          <thead><tr><th>Invoice</th><th>Shop</th><th>Plan / Cycle</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="invoices-body"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
+    let sbUrl = localStorage.getItem("ps-sb-url") || "";
+    let sbKey = localStorage.getItem("ps-sb-key") || "";
+    let jwt = localStorage.getItem("ps-sa-jwt") || "";
+    let plans = [];
+
+    if (sbUrl) $("sb-url").value = sbUrl;
+    if (sbKey) $("sb-key").value = sbKey;
+
+    function toast(text, kind = "ok") {
+      const el = $("toast"); el.textContent = text; el.className = "msg " + kind;
+      setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    async function callFn(action, body = {}) {
+      const r = await fetch(sbUrl.replace(/\/+$/, "") + "/functions/v1/printsetu-api", {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: sbKey, authorization: "Bearer " + jwt },
+        body: JSON.stringify({ action, ...body }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.error) throw new Error(data.error || "HTTP " + r.status);
+      return data;
+    }
+
+    $("cfg-form").onsubmit = async (e) => {
+      e.preventDefault();
+      sbUrl = $("sb-url").value.trim().replace(/\/+$/, "");
+      sbKey = $("sb-key").value.trim();
+      localStorage.setItem("ps-sb-url", sbUrl);
+      localStorage.setItem("ps-sb-key", sbKey);
+      try {
+        const res = await fetch(sbUrl + "/auth/v1/token?grant_type=password", {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: sbKey },
+          body: JSON.stringify({ email: $("sa-email").value.trim(), password: $("sa-pass").value }),
+        });
+        const tok = await res.json();
+        if (!res.ok || !tok.access_token) throw new Error(tok.error_description || tok.msg || "Login failed");
+        jwt = tok.access_token;
+        localStorage.setItem("ps-sa-jwt", jwt);
+        await enter();
+      } catch (err) {
+        $("auth-msg").textContent = err.message;
+        $("auth-msg").className = "msg err";
+      }
+    };
+
+    async function enter() {
+      const overview = await callFn("admin-overview");
+      $("auth-screen").classList.add("hidden");
+      $("console").classList.remove("hidden");
+      $("sa-meta").textContent = sbUrl;
+      renderKpis(overview);
+      await loadAll();
+    }
+
+    function renderKpis(o) {
+      $("kpis").innerHTML = `
+        <div class="kpi"><div class="muted">Total Shops</div><div class="v">${o.counts.TOTAL || 0}</div></div>
+        <div class="kpi"><div class="muted">Active Paid</div><div class="v">${o.counts.ACTIVE || 0}</div></div>
+        <div class="kpi"><div class="muted">Trial</div><div class="v">${o.counts.TRIAL || 0}</div></div>
+        <div class="kpi"><div class="muted">Suspended</div><div class="v">${o.counts.SUSPENDED || 0}</div></div>
+        <div class="kpi"><div class="muted">Jobs This Month</div><div class="v">${o.jobs_this_month || 0}</div></div>
+        <div class="kpi"><div class="muted">Est. MRR</div><div class="v">${fmt(o.mrr_paise)}</div></div>`;
+    }
+
+    async function loadAll() {
+      try {
+        const [ov, pRes, tRes, iRes] = await Promise.all([
+          callFn("admin-overview"),
+          callFn("admin-plans-list"),
+          callFn("admin-tenants-list"),
+          callFn("admin-invoices-list"),
+        ]);
+        renderKpis(ov);
+        plans = pRes.plans || [];
+        $("plans-body").innerHTML = plans.map((p) => `
+          <tr><td><code>${p.id}</code></td><td><b>${p.name}</b></td><td>${fmt(p.price_monthly_paise)}</td><td>${fmt(p.price_yearly_paise)}</td>
+          <td>${p.max_branches} / ${p.max_staff} / ${p.max_printers} / ${p.max_jobs_per_month}</td></tr>`).join("");
+
+        $("tenants-body").innerHTML = (tRes.tenants || []).map((t) => {
+          const qrCode = t.ps_branches?.[0]?.short_code || "—";
+          const limit = t.custom_job_quota || t.ps_plans?.max_jobs_per_month || "—";
+          const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
+          const online = t.agent?.last_seen_at ? ((Date.now() - Date.parse(t.agent.last_seen_at)) < 120000 ? "Online" : "Offline") : "Never paired";
+          return `<tr>
+            <td><b>${t.name}</b><div class="muted">QR: <code>${qrCode}</code> · ${t.slug}</div></td>
+            <td>${t.ps_plans?.name || t.plan_id}</td>
+            <td><span class="pill ${t.status}">${t.status}</span><div class="muted">${expiry ? new Date(expiry).toLocaleDateString() : "—"}</div></td>
+            <td>${t.monthly_jobs_used} / ${limit}</td>
+            <td>${online}</td>
+            <td class="row">
+              <button class="btn sm" onclick="updateTenant('${t.id}',{status:'ACTIVE',extend_days:30})">+30d Active</button>
+              <button class="btn sec sm" onclick="updateTenant('${t.id}',{extend_days:14})">+14d</button>
+              ${t.status !== "SUSPENDED" ? `<button class="btn danger sm" onclick="updateTenant('${t.id}',{status:'SUSPENDED'})">Suspend</button>` : `<button class="btn sm" onclick="updateTenant('${t.id}',{status:'ACTIVE'})">Unsuspend</button>`}
+            </td>
+          </tr>`;
+        }).join("") || '<tr><td colspan="6" class="muted">No shops registered yet.</td></tr>';
+
+        $("invoices-body").innerHTML = (iRes.invoices || []).map((i) => `
+          <tr>
+            <td><code>${i.invoice_number}</code></td>
+            <td>${i.ps_tenants?.name || i.tenant_id}</td>
+            <td>${i.plan_id} (${i.billing_cycle})</td>
+            <td>${fmt(i.amount_paise)}</td>
+            <td><span class="pill ${i.status}">${i.status}</span></td>
+            <td>${i.status === "PENDING" ? `<button class="btn sm" onclick="markPaid('${i.id}')">Mark Paid &amp; Activate</button>` : ""}</td>
+          </tr>`).join("") || '<tr><td colspan="6" class="muted">No invoices yet.</td></tr>';
+      } catch (e) { toast(e.message, "err"); }
+    }
+
+    window.updateTenant = async (id, patch) => {
+      try { await callFn("admin-tenant-update", { tenant_id: id, ...patch }); toast("Shop updated."); loadAll(); }
+      catch (e) { toast(e.message, "err"); }
+    };
+    window.markPaid = async (id) => {
+      try { const r = await callFn("admin-invoice-mark-paid", { invoice_id: id }); toast("Activated until " + new Date(r.activated_until).toLocaleDateString()); loadAll(); }
+      catch (e) { toast(e.message, "err"); }
+    };
+
+    document.querySelectorAll(".tabs button").forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        ["tenants", "plans", "invoices"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+      };
+    });
+    $("refresh-btn").onclick = loadAll;
+    $("logout-btn").onclick = () => { localStorage.removeItem("ps-sa-jwt"); location.reload(); };
+  </script>
+</body>
+</html>

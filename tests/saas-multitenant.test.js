@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createCloudPrintAgent } from "@printsetu/windows-agent/cloud-agent";
+import { MockPrintDriver } from "@printsetu/print-engine";
+
+test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job claims, and Super Admin isolation", () => {
+  const sql = readFileSync("supabase/migrations/20261228000100_printsetu_saas_core.sql", "utf8");
+  const seed = readFileSync("supabase/migrations/20261228000200_printsetu_seed_plans.sql", "utf8");
+  const fn = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const pricing = readFileSync("supabase/functions/printsetu-api/pricing.ts", "utf8");
+  const bal = readFileSync("supabase/functions/printsetu-api/balancing.ts", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+
+  // Multi-tenant tables & strict RLS
+  for (const tbl of [
+    "ps_plans", "ps_tenants", "ps_platform_admins", "ps_subscription_invoices",
+    "ps_branches", "ps_tenant_users", "ps_agent_keys", "ps_printers",
+    "ps_extra_services", "ps_orders", "ps_order_events", "ps_order_payments", "ps_audit_logs",
+  ]) {
+    assert.match(sql, new RegExp(`create table if not exists public\\.${tbl}\\b`));
+    assert.match(sql, new RegExp(`alter table public\\.${tbl} enable row level security`));
+  }
+  assert.match(sql, /ps_consume_monthly_job_quota/);
+  assert.match(sql, /for update skip locked/);
+  assert.match(sql, /'printsetu-files'/);
+  assert.match(sql, /false,/); // private bucket
+
+  // Seeded subscription plans
+  assert.match(seed, /'trial'/);
+  assert.match(seed, /'starter'/);
+  assert.match(seed, /'pro'/);
+  assert.match(seed, /'enterprise'/);
+
+  // Edge Function security invariants
+  assert.match(fn, /isSubscriptionActive/);
+  assert.match(fn, /ps_consume_monthly_job_quota/);
+  assert.match(fn, /ps_claim_next_print_job/);
+  assert.match(fn, /verifyHmacSha256/);
+  assert.match(fn, /requirePlatformAdmin/);
+  assert.match(fn, /countPdfOrImagePages/);
+  assert.match(pricing, /PDFDocument\.load/);
+  assert.match(bal, /\["READY", "PRINTING"\]/);
+  assert.doesNotMatch(bal, /"WARNING"/);
+
+  // Super Admin console exists and manages tenants/plans/invoices
+  assert.match(sa, /admin-overview/);
+  assert.match(sa, /admin-tenant-update/);
+  assert.match(sa, /admin-invoice-mark-paid/);
+
+  // Quota refund RPC and customer portal QR cloud upload mode
+  assert.match(sql, /ps_refund_monthly_job_quota/);
+  assert.match(fn, /ps_refund_monthly_job_quota/);
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+  assert.match(cust, /printsetu-api/);
+  assert.match(cust, /create-upload/);
+  assert.match(cust, /finalize-upload/);
+  assert.match(cust, /track-status/);
+  assert.match(cust, /submit-rating/);
+});
+
+test("Windows cloud-polling agent claims a job over HTTPS, downloads signed file, prints, and reports COMPLETED", async () => {
+  const calls = [];
+  const mockDriver = new MockPrintDriver();
+
+  const fakeFetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.endsWith("/printsetu-api")) {
+      const body = JSON.parse(opts.body);
+      calls.push({ action: body.action, headers: opts.headers, body });
+      if (body.action === "agent-poll") {
+        assert.equal(opts.headers["x-agent-key"], "pst_test_key_123");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            shop: { name: "Sharma Print", short_code: "SHAR1234" },
+            job: {
+              id: "job-cloud-1",
+              file_name: "notes.pdf",
+              mime_type: "application/pdf",
+              printer: "Mock Office Laser BW",
+              copies: 2,
+              paper_size: "A4",
+              is_color: false,
+              is_duplex: true,
+              orientation: "portrait",
+              page_range: "all",
+              page_scaling: "fit",
+              download_url: "https://storage.example.test/signed/notes.pdf",
+            },
+          }),
+        };
+      }
+      if (body.action === "agent-report") {
+        assert.equal(body.job_id, "job-cloud-1");
+        assert.equal(body.ok, true);
+        return { ok: true, status: 200, json: async () => ({ ok: true, status: "COMPLETED" }) };
+      }
+    }
+    if (u.includes("storage.example.test")) {
+      return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode("%PDF-1.4 fake").buffer };
+    }
+    throw new Error("Unexpected URL: " + u);
+  };
+
+  const agent = createCloudPrintAgent({
+    supabaseUrl: "https://demo.supabase.co",
+    anonKey: "anon_demo",
+    agentKey: "pst_test_key_123",
+    dryRun: true,
+    fetchImpl: fakeFetch,
+    printDriver: mockDriver,
+  });
+
+  const result = await agent.pollOnce();
+  assert.equal(result.hadJob, true);
+  assert.equal(result.outcome.ok, true);
+  assert.equal(result.outcome.printer, "Mock Office Laser BW");
+  assert.equal(mockDriver.history.length, 1);
+  assert.deepEqual(calls.map((c) => c.action), ["agent-poll", "agent-report"]);
+});

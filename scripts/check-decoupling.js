@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = process.cwd();
-const SCAN_DIRS = ["apps", "packages", "services", "database", "installers", ".github"];
+const SCAN_DIRS = ["apps", "packages", "services", "database", "supabase", "installers", ".github"];
 const FORBIDDEN_PATTERNS = [
   /ashiana/i,
   /oalfzgluqroqbbrulhpr/i,

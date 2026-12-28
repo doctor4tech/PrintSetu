@@ -1,4 +1,4 @@
-const CACHE = "printsetu-customer-v4";
+const CACHE = "printsetu-customer-v5";
 const ASSETS = [
   "./",
   "./manifest.webmanifest",
@@ -21,6 +21,6 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;
+  if (e.request.method !== "GET" || e.request.url.includes("/api/") || e.request.url.includes("/functions/v1/")) return;
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });

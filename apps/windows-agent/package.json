@@ -2,7 +2,10 @@
   "name": "@printsetu/windows-agent",
   "version": "0.1.0",
   "type": "module",
-  "exports": { ".": "./src/server.js" },
+  "exports": {
+    ".": "./src/server.js",
+    "./cloud-agent": "./src/cloud-agent.js"
+  },
   "bin": { "printsetu-agent": "./src/cli.js" },
   "dependencies": {
     "@printsetu/shared-types": "*",

@@ -1,0 +1,719 @@
+// PrintSetu Multi-Tenant QR-se-Print SaaS — Supabase Edge Function
+// Deploy ONLY to a dedicated standalone PrintSetu Supabase project.
+// Required secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+// Optional secret:  PRINTSETU_PAYMENT_WEBHOOK_SECRET
+
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import { calculateTrustedPrice, countPdfOrImagePages, DEFAULT_RATES_PAISE } from "./pricing.ts";
+import { choosePrinterForJob } from "./balancing.ts";
+
+const BUCKET = "printsetu-files";
+const MAX_BYTES = 50 * 1024 * 1024;
+const ALLOWED_MIME = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/plain",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]);
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, x-client-info, apikey, content-type, x-agent-key, x-printsetu-signature",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomToken(prefix: string): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return prefix + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function shortCode(name: string): string {
+  const clean = name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4).padEnd(4, "P");
+  const bytes = new Uint8Array(3);
+  crypto.getRandomValues(bytes);
+  const suffix = [...bytes].map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+  return (clean + suffix).slice(0, 8);
+}
+
+async function verifyHmacSha256(raw: string, sigHeader: string, secret: string): Promise<boolean> {
+  if (!secret || !sigHeader) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw));
+  const expected = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const given = sigHeader.replace(/^sha256=/i, "").trim().toLowerCase();
+  if (expected.length !== given.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+
+function isSubscriptionActive(tenant: Record<string, unknown>): { ok: boolean; reason?: string } {
+  const status = String(tenant.status || "");
+  if (status === "TRIAL") {
+    if (tenant.trial_ends_at && Date.parse(String(tenant.trial_ends_at)) <= Date.now()) {
+      return { ok: false, reason: "Shop trial has expired. Please renew subscription." };
+    }
+    return { ok: true };
+  }
+  if (status === "ACTIVE") {
+    if (tenant.subscription_ends_at && Date.parse(String(tenant.subscription_ends_at)) <= Date.now()) {
+      return { ok: false, reason: "Shop subscription has expired. Please renew." };
+    }
+    return { ok: true };
+  }
+  return { ok: false, reason: `Shop subscription is ${status}.` };
+}
+
+function safeFileName(raw: string): string {
+  return String(raw || "document.pdf").replace(/[^a-zA-Z0-9._\- ]/g, "_").slice(0, 120) || "document.pdf";
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST") return json({ error: "POST required." }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const webhookSecret = Deno.env.get("PRINTSETU_PAYMENT_WEBHOOK_SECRET") || "";
+  if (!supabaseUrl || !serviceKey) return json({ error: "Server not configured." }, 500);
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const rawBody = await req.text();
+  let input: Record<string, unknown> = {};
+  try {
+    input = rawBody ? JSON.parse(rawBody) : {};
+  } catch {
+    return json({ error: "Invalid JSON body." }, 400);
+  }
+  const action = String(input.action || "");
+
+  async function audit(tenantId: string | null, actorUserId: string | null, act: string, targetType: string, targetId: string | null, newValue: unknown, reason?: string) {
+    const { data: prev } = await admin.from("ps_audit_logs").select("entry_hash").order("seq", { ascending: false }).limit(1).maybeSingle();
+    const prevHash = prev?.entry_hash || "GENESIS";
+    const entryHash = await sha256Hex(JSON.stringify([prevHash, tenantId, actorUserId, act, targetType, targetId, newValue, reason || null]));
+    await admin.from("ps_audit_logs").insert({
+      tenant_id: tenantId, actor_user_id: actorUserId, action: act,
+      target_type: targetType, target_id: targetId, new_value: newValue,
+      reason: reason || null, prev_hash: prevHash, entry_hash: entryHash,
+    });
+  }
+
+  async function getAuthUser() {
+    const auth = req.headers.get("authorization") || "";
+    const jwt = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!jwt) return null;
+    const { data, error } = await admin.auth.getUser(jwt);
+    if (error || !data.user) return null;
+    return data.user;
+  }
+
+  async function requirePlatformAdmin(allowSupport = false) {
+    const user = await getAuthUser();
+    if (!user) return { error: json({ error: "Authentication required." }, 401) };
+    const { data: pa } = await admin
+      .from("ps_platform_admins")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (!pa) return { error: json({ error: "Platform Super Admin access required." }, 403) };
+    if (!allowSupport && pa.role_code !== "PLATFORM_ADMIN") {
+      return { error: json({ error: "Super Admin role required." }, 403) };
+    }
+    return { user, platformAdmin: pa };
+  }
+
+  async function requireTenantMember(tenantId?: string, allowedRoles?: string[]) {
+    const user = await getAuthUser();
+    if (!user) return { error: json({ error: "Authentication required." }, 401) };
+    let q = admin.from("ps_tenant_users").select("*").eq("user_id", user.id).eq("is_active", true);
+    if (tenantId) q = q.eq("tenant_id", tenantId);
+    const { data: rows } = await q;
+    if (!rows?.length) return { error: json({ error: "No active shop membership found." }, 403) };
+    const membership = allowedRoles ? rows.find((r) => allowedRoles.includes(r.role_code)) : rows[0];
+    if (!membership) return { error: json({ error: "Insufficient shop permissions." }, 403) };
+    return { user, membership, allMemberships: rows };
+  }
+
+  async function requireAgentKey() {
+    const rawKey = (req.headers.get("x-agent-key") || "").trim();
+    if (!rawKey.startsWith("pst_")) return { error: json({ error: "Valid x-agent-key required." }, 401) };
+    const keyHash = await sha256Hex(rawKey);
+    const { data: keyRow } = await admin
+      .from("ps_agent_keys")
+      .select("*")
+      .eq("key_hash", keyHash)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (!keyRow) return { error: json({ error: "Invalid or revoked agent key." }, 401) };
+    return { keyRow };
+  }
+
+  try {
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. PUBLIC CUSTOMER QR-SE-PRINT FLOW (customer's own 4G/5G internet!)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === "shop-info") {
+      const code = String(input.short_code || "").trim().toUpperCase();
+      if (!code) return json({ error: "Shop QR short_code is required." }, 400);
+      const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
+      if (!branch) return json({ error: "Print shop counter not found." }, 404);
+      const { data: tenant } = await admin.from("ps_tenants").select("id,name,slug,status,trial_ends_at,subscription_ends_at,brand_color,address,contact_phone,loyalty_enabled,currency").eq("id", branch.tenant_id).single();
+      if (!tenant) return json({ error: "Shop not found." }, 404);
+      const sub = isSubscriptionActive(tenant);
+      const { data: services } = await admin.from("ps_extra_services").select("service_key,label,price_paise,price_unit").eq("branch_id", branch.id).eq("enabled", true).order("sort_order");
+      return json({
+        shop: {
+          name: tenant.name,
+          brand_color: tenant.brand_color,
+          address: tenant.address,
+          contact_phone: tenant.contact_phone,
+          loyalty_enabled: tenant.loyalty_enabled,
+          currency: tenant.currency,
+          accepting_orders: sub.ok && branch.is_open,
+          closed_reason: !sub.ok ? sub.reason : !branch.is_open ? "This counter is currently closed." : null,
+        },
+        branch: { id: branch.id, short_code: branch.short_code, name: branch.name, is_open: branch.is_open, default_expire_minutes: branch.default_expire_minutes },
+        pricing: { rates_paise: branch.pricing_config?.rates_paise || DEFAULT_RATES_PAISE, tax_rate_bps: branch.pricing_config?.tax_rate_bps || 0, minimum_order_paise: branch.pricing_config?.minimum_order_paise || 0 },
+        services: services || [],
+      });
+    }
+
+    if (action === "estimate-price") {
+      const code = String(input.short_code || "").trim().toUpperCase();
+      const { data: branch } = await admin.from("ps_branches").select("id,pricing_config").eq("short_code", code).maybeSingle();
+      if (!branch) return json({ error: "Counter not found." }, 404);
+      const keys = Array.isArray(input.service_keys) ? input.service_keys.map(String) : [];
+      const { data: svcs } = keys.length
+        ? await admin.from("ps_extra_services").select("service_key,label,price_paise,price_unit").eq("branch_id", branch.id).eq("enabled", true).in("service_key", keys)
+        : { data: [] };
+      const estimate = calculateTrustedPrice({
+        paperSize: String(input.paper_size || "A4"),
+        isColor: Boolean(input.is_color),
+        isDuplex: Boolean(input.is_duplex),
+        copies: Number(input.copies) || 1,
+        pageCount: Number(input.page_count) || 1,
+        pricingConfig: branch.pricing_config || {},
+        extraServices: (svcs || []) as never,
+      });
+      return json({ estimate });
+    }
+
+    if (action === "create-upload") {
+      const code = String(input.short_code || "").trim().toUpperCase();
+      const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
+      if (!branch) return json({ error: "Print shop counter not found." }, 404);
+      if (!branch.is_open) return json({ error: "This counter is currently closed." }, 403);
+
+      const { data: tenant } = await admin.from("ps_tenants").select("*").eq("id", branch.tenant_id).single();
+      if (!tenant) return json({ error: "Shop not found." }, 404);
+      const sub = isSubscriptionActive(tenant);
+      if (!sub.ok) return json({ error: sub.reason }, 402);
+
+      const idempKey = input.idempotency_key ? String(input.idempotency_key).slice(0, 100) : null;
+      if (idempKey) {
+        const { data: dup } = await admin.from("ps_orders").select("id,token_number,status,total_paise,pricing_snapshot").eq("branch_id", branch.id).eq("idempotency_key", idempKey).maybeSingle();
+        if (dup) return json({ already_submitted: true, order: dup });
+      }
+
+      const mimeType = String(input.mime_type || "").toLowerCase();
+      const byteSize = Number(input.byte_size || 0);
+      if (!ALLOWED_MIME.has(mimeType)) return json({ error: "Unsupported file type." }, 415);
+      if (!Number.isSafeInteger(byteSize) || byteSize < 1 || byteSize > MAX_BYTES) return json({ error: "File size must be between 1 byte and 50 MB." }, 413);
+
+      // Atomic tenant monthly quota check & increment
+      const { data: quota } = await admin.rpc("ps_consume_monthly_job_quota", { p_tenant_id: tenant.id });
+      if (!quota?.allowed) {
+        return json({ error: "This shop has reached its plan limit or subscription is inactive.", code: quota?.reason }, 402);
+      }
+
+      const orderId = crypto.randomUUID();
+      const rawName = safeFileName(String(input.file_name || "document.pdf"));
+      const storagePath = `${tenant.id}/${branch.id}/${orderId}-${rawName}`;
+      const trackingToken = randomToken("trk_");
+      const trackingHash = await sha256Hex(trackingToken);
+      const { data: tokenNo } = await admin.rpc("ps_next_token_number", { p_branch_id: branch.id });
+      const rawExpire = input.expire_minutes !== undefined && input.expire_minutes !== "" ? Number(input.expire_minutes) : NaN;
+      const expireMinutes = Number.isFinite(rawExpire) ? Math.max(0, Math.min(43200, Math.floor(rawExpire))) : branch.default_expire_minutes;
+      const fileExpiresAt = expireMinutes > 0 ? new Date(Date.now() + expireMinutes * 60000).toISOString() : null;
+
+      const { data: uploadData, error: upErr } = await admin.storage.from(BUCKET).createSignedUploadUrl(storagePath);
+      if (upErr || !uploadData) {
+        await admin.rpc("ps_refund_monthly_job_quota", { p_tenant_id: tenant.id });
+        return json({ error: "Could not prepare private upload URL." }, 500);
+      }
+
+      const { error: insErr } = await admin.from("ps_orders").insert({
+        id: orderId, tenant_id: tenant.id, branch_id: branch.id,
+        token_number: tokenNo, tracking_token_hash: trackingHash,
+        tracking_expires_at: new Date(Date.now() + 72 * 3600000).toISOString(),
+        idempotency_key: idempKey, source_type: "CUSTOMER_UPLOAD",
+        customer_name: input.customer_name ? String(input.customer_name).slice(0, 80) : null,
+        customer_phone: input.customer_phone ? String(input.customer_phone).slice(0, 20) : null,
+        status: "UPLOADED", payment_status: "UNPAID",
+        file_name: rawName, mime_type: mimeType, byte_size: byteSize,
+        storage_path: storagePath, file_expires_at: fileExpiresAt,
+        is_color: Boolean(input.is_color), is_duplex: Boolean(input.is_duplex),
+        copies: Math.max(1, Math.min(500, Number(input.copies) || 1)),
+        paper_size: String(input.paper_size || "A4").toUpperCase(),
+        orientation: input.orientation === "landscape" ? "landscape" : "portrait",
+        page_range: String(input.page_range || "all").slice(0, 60),
+        page_scaling: ["actual", "fit", "shrink", "custom"].includes(String(input.page_scaling)) ? String(input.page_scaling) : "fit",
+        custom_scale_percent: input.custom_scale_percent ? Math.max(10, Math.min(400, Number(input.custom_scale_percent))) : null,
+        service_keys: Array.isArray(input.service_keys) ? input.service_keys.map(String) : [],
+        note: input.note ? String(input.note).slice(0, 300) : null,
+      });
+      if (insErr) {
+        await admin.rpc("ps_refund_monthly_job_quota", { p_tenant_id: tenant.id });
+        return json({ error: insErr.message }, 500);
+      }
+
+      return json({
+        order_id: orderId,
+        token_number: tokenNo,
+        tracking_token: trackingToken,
+        upload_path: storagePath,
+        upload_token: uploadData.token,
+        signed_url: uploadData.signedUrl,
+      }, 201);
+    }
+
+    if (action === "finalize-upload") {
+      const orderId = String(input.order_id || "");
+      const trackingToken = String(input.tracking_token || "");
+      const hash = await sha256Hex(trackingToken);
+      const { data: order } = await admin.from("ps_orders").select("*").eq("id", orderId).eq("tracking_token_hash", hash).maybeSingle();
+      if (!order) return json({ error: "Order not found or invalid token." }, 404);
+      if (order.status !== "UPLOADED") return json({ already_finalized: true, order: { id: order.id, token_number: order.token_number, status: order.status, total_paise: order.total_paise } });
+
+      const { data: branch } = await admin.from("ps_branches").select("*").eq("id", order.branch_id).single();
+      const { data: fileBlob, error: dlErr } = await admin.storage.from(BUCKET).download(order.storage_path);
+      if (dlErr || !fileBlob) return json({ error: "File upload not found in storage yet." }, 400);
+
+      const bytes = new Uint8Array(await fileBlob.arrayBuffer());
+      let pageCount = 1;
+      try {
+        const counted = await countPdfOrImagePages(order.mime_type, bytes);
+        if (counted !== null) pageCount = counted;
+      } catch (e) {
+        return json({ error: (e as Error).message || "Could not verify PDF integrity." }, 400);
+      }
+
+      const { data: svcs } = order.service_keys?.length
+        ? await admin.from("ps_extra_services").select("service_key,label,price_paise,price_unit").eq("branch_id", order.branch_id).eq("enabled", true).in("service_key", order.service_keys)
+        : { data: [] };
+
+      const snapshot = calculateTrustedPrice({
+        paperSize: order.paper_size, isColor: order.is_color, isDuplex: order.is_duplex,
+        copies: order.copies, pageCount, pricingConfig: branch?.pricing_config || {},
+        extraServices: (svcs || []) as never,
+      });
+
+      const nextStatus = branch?.auto_print ? "QUEUED" : "AWAITING_PAYMENT";
+      const { error: updErr } = await admin.from("ps_orders").update({
+        page_count: pageCount, subtotal_paise: snapshot.subtotal_paise,
+        tax_paise: snapshot.tax_paise, total_paise: snapshot.total_paise,
+        pricing_snapshot: snapshot, status: nextStatus, updated_at: new Date().toISOString(),
+      }).eq("id", order.id);
+      if (updErr) return json({ error: updErr.message }, 500);
+      await admin.from("ps_order_events").insert({
+        tenant_id: order.tenant_id, order_id: order.id, event_type: "UPLOAD_FINALIZED",
+        from_status: "UPLOADED", to_status: nextStatus, detail: { page_count: pageCount, total_paise: snapshot.total_paise },
+      });
+
+      return json({ success: true, status: nextStatus, token_number: order.token_number, pricing: snapshot });
+    }
+
+    if (action === "track-status") {
+      const hash = await sha256Hex(String(input.tracking_token || ""));
+      const { data: order } = await admin.from("ps_orders")
+        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id")
+        .eq("tracking_token_hash", hash).maybeSingle();
+      if (!order) return json({ error: "Order not found." }, 404);
+      const { data: branch } = await admin.from("ps_branches").select("name").eq("id", order.branch_id).single();
+      const { data: events } = await admin.from("ps_order_events").select("event_type,to_status,created_at").eq("order_id", order.id).order("created_at");
+      return json({ order: { ...order, counter_name: branch?.name || "Counter" }, events: events || [] });
+    }
+
+    if (action === "submit-rating") {
+      const hash = await sha256Hex(String(input.tracking_token || ""));
+      const rating = Math.floor(Number(input.rating));
+      if (rating < 1 || rating > 5) return json({ error: "Rating must be 1–5." }, 400);
+      const { data: order } = await admin.from("ps_orders").select("id,status").eq("tracking_token_hash", hash).maybeSingle();
+      if (!order) return json({ error: "Order not found." }, 404);
+      await admin.from("ps_orders").update({ rating, rating_comment: input.comment ? String(input.comment).slice(0, 300) : null }).eq("id", order.id);
+      return json({ ok: true });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 2. WINDOWS PRINT AGENT (outbound HTTPS poll with scoped x-agent-key!)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === "agent-poll") {
+      const ag = await requireAgentKey();
+      if ("error" in ag) return ag.error;
+      const { keyRow } = ag;
+
+      const { data: tenant } = await admin.from("ps_tenants").select("id,name,status,trial_ends_at,subscription_ends_at").eq("id", keyRow.tenant_id).single();
+      const { data: branch } = await admin.from("ps_branches").select("*").eq("id", keyRow.branch_id).single();
+      if (!tenant || !branch) return json({ error: "Branch not found." }, 404);
+
+      const installed = Array.isArray(input.printers) ? input.printers.map(String) : [];
+      const statusRows = Array.isArray(input.printer_status) ? input.printer_status : [];
+      await admin.from("ps_agent_keys").update({
+        last_seen_at: new Date().toISOString(),
+        last_version: input.agent_version ? String(input.agent_version).slice(0, 30) : null,
+        last_printers: installed,
+      }).eq("id", keyRow.id);
+
+      for (const r of statusRows) {
+        const st = ["READY", "PRINTING", "WARNING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(r.state)) ? String(r.state) : "UNKNOWN";
+        await admin.from("ps_printers").upsert({
+          branch_id: branch.id, tenant_id: tenant.id, printer_name: String(r.printer_name || r.name).slice(0, 120),
+          state: st, queue_length: Math.max(0, Number(r.queue_length) || 0),
+          paper_level_percent: typeof r.paper_level_percent === "number" ? r.paper_level_percent : null,
+          toner_level_percent: typeof r.toner_level_percent === "number" ? r.toner_level_percent : null,
+          ink_level_percent: typeof r.ink_level_percent === "number" ? r.ink_level_percent : null,
+          alerts: Array.isArray(r.alerts) ? r.alerts.map(String) : [],
+          status_detail: r.status_detail ? String(r.status_detail).slice(0, 200) : null,
+          checked_at: new Date().toISOString(),
+        });
+      }
+
+      const sub = isSubscriptionActive(tenant);
+      if (!sub.ok || branch.queue_paused) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, paused: branch.queue_paused, subscription_ok: sub.ok });
+
+      const { data: candidate } = await admin.from("ps_orders")
+        .select("*").eq("branch_id", branch.id).eq("status", "QUEUED").eq("reconcile_required", false)
+        .order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (!candidate) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, subscription_ok: true });
+
+      const pool = candidate.is_color ? (branch.color_printers || []) : (branch.bw_printers || []);
+      const printer = choosePrinterForJob({
+        pool, installed, autoBalance: branch.auto_balance,
+        healthRows: statusRows, healthAvailable: statusRows.length > 0,
+        requestedPrinter: candidate.requested_printer,
+      });
+      if (!printer) return json({ job: null, waiting_reason: "No healthy compatible printer available." });
+
+      const { data: claimed } = await admin.rpc("ps_claim_next_print_job", { p_branch_id: branch.id, p_order_id: candidate.id, p_printer_name: printer });
+      if (!claimed) return json({ job: null });
+
+      const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(claimed.storage_path, 300);
+      return json({
+        shop: { name: tenant.name, short_code: branch.short_code },
+        job: {
+          id: claimed.id, token_number: claimed.token_number, file_name: claimed.file_name,
+          mime_type: claimed.mime_type, printer, copies: claimed.copies,
+          paper_size: claimed.paper_size, is_color: claimed.is_color, is_duplex: claimed.is_duplex,
+          orientation: claimed.orientation, page_range: claimed.page_range,
+          page_scaling: claimed.page_scaling, custom_scale_percent: claimed.custom_scale_percent,
+          download_url: signed?.signedUrl || null,
+        },
+      });
+    }
+
+    if (action === "agent-report") {
+      const ag = await requireAgentKey();
+      if ("error" in ag) return ag.error;
+      const orderId = String(input.job_id || "");
+      const ok = Boolean(input.ok);
+      const { data: order } = await admin.from("ps_orders").select("*").eq("id", orderId).eq("branch_id", ag.keyRow.branch_id).maybeSingle();
+      if (!order) return json({ error: "Job not found for this counter." }, 404);
+
+      const nextStatus = ok ? "COMPLETED" : input.reconcile_required ? "PROCESSING" : "FAILED";
+      await admin.from("ps_orders").update({
+        status: nextStatus,
+        reconcile_required: Boolean(input.reconcile_required),
+        last_error: ok ? null : String(input.error || "Print failed").slice(0, 300),
+        completed_at: ok ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", order.id);
+      await admin.from("ps_order_events").insert({
+        tenant_id: order.tenant_id, order_id: order.id,
+        event_type: ok ? "PRINT_COMPLETED" : "PRINT_FAILED",
+        from_status: order.status, to_status: nextStatus,
+        detail: ok ? { printer: order.assigned_printer } : { error: input.error || "Print failed" },
+      });
+
+      // Immediate privacy delete if customer selected "Immediately after print"
+      if (ok && order.storage_path && order.file_expires_at === null) {
+        await admin.storage.from(BUCKET).remove([order.storage_path]).catch(() => {});
+        await admin.from("ps_orders").update({ file_deleted_at: new Date().toISOString() }).eq("id", order.id);
+      }
+      return json({ ok: true, status: nextStatus });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 3. SHOP OWNER / TENANT SELF-SERVE ONBOARDING & PORTAL (JWT Auth)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === "tenant-signup") {
+      const user = await getAuthUser();
+      if (!user) return json({ error: "Sign in first to register your print shop." }, 401);
+      const name = String(input.shop_name || "").trim();
+      if (name.length < 2) return json({ error: "Shop name is required." }, 400);
+      const slug = (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "shop") + "-" + Math.random().toString(36).slice(2, 6);
+      const code = shortCode(name);
+
+      const { data: tenant, error: tErr } = await admin.from("ps_tenants").insert({
+        slug, name, owner_user_id: user.id, plan_id: "trial", status: "TRIAL",
+        trial_ends_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+        contact_email: user.email, contact_phone: input.contact_phone || null, address: input.address || null,
+      }).select("*").single();
+      if (tErr || !tenant) return json({ error: tErr?.message || "Could not create shop." }, 500);
+
+      const { data: branch } = await admin.from("ps_branches").insert({
+        tenant_id: tenant.id, name: "Main Counter", short_code: code,
+        pricing_config: { rates_paise: DEFAULT_RATES_PAISE, tax_rate_bps: 0, minimum_order_paise: 0 },
+      }).select("*").single();
+
+      await admin.from("ps_tenant_users").insert({
+        tenant_id: tenant.id, user_id: user.id, role_code: "BUSINESS_OWNER", full_name: input.owner_name || user.email,
+      });
+      await admin.from("ps_extra_services").insert([
+        { tenant_id: tenant.id, branch_id: branch.id, service_key: "LAMINATION", label: "Lamination", price_paise: 2000, price_unit: "PAGE", sort_order: 1 },
+        { tenant_id: tenant.id, branch_id: branch.id, service_key: "SPIRAL_BINDING", label: "Spiral Binding", price_paise: 4000, price_unit: "COPY", sort_order: 2 },
+        { tenant_id: tenant.id, branch_id: branch.id, service_key: "STAPLING", label: "Stapling", price_paise: 500, price_unit: "COPY", sort_order: 3 },
+      ]);
+      await audit(tenant.id, user.id, "TENANT_CREATED", "tenant", tenant.id, { name, short_code: code, plan: "trial" });
+      return json({ tenant, branch }, 201);
+    }
+
+    if (action === "my-session") {
+      const user = await getAuthUser();
+      if (!user) return json({ error: "Authentication required." }, 401);
+      const { data: pa } = await admin.from("ps_platform_admins").select("role_code,full_name").eq("user_id", user.id).eq("is_active", true).maybeSingle();
+      const { data: memberships } = await admin.from("ps_tenant_users").select("*, ps_tenants(*, ps_plans(*))").eq("user_id", user.id).eq("is_active", true);
+      const tenantIds = (memberships || []).map((m) => m.tenant_id);
+      const { data: branches } = tenantIds.length ? await admin.from("ps_branches").select("*").in("tenant_id", tenantIds) : { data: [] };
+      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: memberships || [], branches: branches || [] });
+    }
+
+    if (action === "agent-key-create") {
+      const auth = await requireTenantMember(String(input.tenant_id || ""), ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const rawKey = randomToken("pst_");
+      const keyHash = await sha256Hex(rawKey);
+      const branchId = String(input.branch_id || "");
+      await admin.from("ps_agent_keys").update({ revoked_at: new Date().toISOString() }).eq("branch_id", branchId).eq("tenant_id", auth.membership.tenant_id).is("revoked_at", null);
+      await admin.from("ps_agent_keys").insert({
+        tenant_id: auth.membership.tenant_id, branch_id: branchId,
+        label: String(input.label || "Counter PC").slice(0, 60),
+        key_prefix: rawKey.slice(0, 10), key_hash: keyHash, created_by: auth.user.id,
+      });
+      await audit(auth.membership.tenant_id, auth.user.id, "AGENT_KEY_ROTATED", "branch", branchId, { key_prefix: rawKey.slice(0, 10) });
+      return json({ agent_key: rawKey, note: "Copy this key now — it is stored hashed and will not be shown again." }, 201);
+    }
+
+    if (action === "queue-list") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined);
+      if ("error" in auth) return auth.error;
+      const { data: orders } = await admin.from("ps_orders").select("*")
+        .eq("tenant_id", auth.membership.tenant_id)
+        .order("created_at", { ascending: false }).limit(150);
+      const { data: printers } = await admin.from("ps_printers").select("*").eq("tenant_id", auth.membership.tenant_id);
+      return json({ orders: orders || [], printers: printers || [] });
+    }
+
+    if (action === "job-approve" || action === "job-retry" || action === "job-cancel") {
+      const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const nextStatus = action === "job-cancel" ? "CANCELLED" : "QUEUED";
+      const { data: updated, error } = await admin.from("ps_orders").update({
+        status: nextStatus, last_error: null, reconcile_required: false, updated_at: new Date().toISOString(),
+      }).eq("id", String(input.order_id || "")).eq("tenant_id", auth.membership.tenant_id).select("*").single();
+      if (error || !updated) return json({ error: "Order not found." }, 404);
+      return json({ ok: true, order: updated });
+    }
+
+    if (action === "order-record-payment") {
+      const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "ACCOUNTANT", "BRANCH_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const orderId = String(input.order_id || "");
+      const amount = Math.floor(Number(input.amount_paise));
+      const method = String(input.method || "CASH").toUpperCase();
+      if (!["CASH", "UPI"].includes(method) || amount <= 0) return json({ error: "Invalid payment." }, 400);
+      const { data: order } = await admin.from("ps_orders").select("*").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).single();
+      if (!order) return json({ error: "Order not found." }, 404);
+      await admin.from("ps_order_payments").insert({
+        tenant_id: order.tenant_id, branch_id: order.branch_id, order_id: order.id,
+        method, amount_paise: amount, idempotency_key: input.idempotency_key || null, recorded_by: auth.user.id,
+      });
+      const paid = Number(order.paid_paise) + amount;
+      const payStatus = paid >= Number(order.total_paise) ? "PAID" : "PARTIALLY_PAID";
+      const nextStatus = payStatus === "PAID" && order.status === "AWAITING_PAYMENT" ? "QUEUED" : order.status;
+      await admin.from("ps_orders").update({ paid_paise: paid, payment_status: payStatus, status: nextStatus, updated_at: new Date().toISOString() }).eq("id", order.id);
+      return json({ ok: true, payment_status: payStatus, status: nextStatus });
+    }
+
+    if (action === "subscription-request-upgrade") {
+      const auth = await requireTenantMember(String(input.tenant_id || ""), ["BUSINESS_OWNER"]);
+      if ("error" in auth) return auth.error;
+      const planId = String(input.plan_id || "starter");
+      const cycle = String(input.billing_cycle || "MONTHLY").toUpperCase() === "YEARLY" ? "YEARLY" : "MONTHLY";
+      const { data: plan } = await admin.from("ps_plans").select("*").eq("id", planId).eq("is_active", true).single();
+      if (!plan) return json({ error: "Plan not found." }, 404);
+      const amount = cycle === "YEARLY" ? Number(plan.price_yearly_paise) : Number(plan.price_monthly_paise);
+      const invNo = `SUB-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const { data: inv, error } = await admin.from("ps_subscription_invoices").insert({
+        tenant_id: auth.membership.tenant_id, plan_id: plan.id, billing_cycle: cycle,
+        invoice_number: invNo, amount_paise: amount, status: "PENDING", created_by: auth.user.id,
+      }).select("*").single();
+      if (error) return json({ error: error.message }, 500);
+      return json({ invoice: inv }, 201);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 4. PLATFORM SUPER ADMIN (YOU — isolated in ps_platform_admins!)
+    //    Strictly NO default access to private customer documents/files!
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === "admin-overview") {
+      const sa = await requirePlatformAdmin(true);
+      if ("error" in sa) return sa.error;
+      const { data: tenants } = await admin.from("ps_tenants").select("id,status,plan_id,billing_cycle,monthly_jobs_used");
+      const { data: plans } = await admin.from("ps_plans").select("id,price_monthly_paise,price_yearly_paise");
+      const planMap = new Map((plans || []).map((p) => [p.id, p]));
+      const counts: Record<string, number> = { TOTAL: 0, TRIAL: 0, ACTIVE: 0, PAST_DUE: 0, SUSPENDED: 0, CANCELLED: 0 };
+      let jobsThisMonth = 0, mrrPaise = 0;
+      for (const t of tenants || []) {
+        counts.TOTAL++; counts[t.status] = (counts[t.status] || 0) + 1;
+        jobsThisMonth += Number(t.monthly_jobs_used || 0);
+        if (t.status === "ACTIVE") {
+          const p = planMap.get(t.plan_id);
+          if (p) mrrPaise += t.billing_cycle === "YEARLY" ? Math.round(Number(p.price_yearly_paise) / 12) : Number(p.price_monthly_paise);
+        }
+      }
+      return json({ counts, jobs_this_month: jobsThisMonth, mrr_paise: mrrPaise, currency: "INR" });
+    }
+
+    if (action === "admin-tenants-list") {
+      const sa = await requirePlatformAdmin(true);
+      if ("error" in sa) return sa.error;
+      const { data: tenants } = await admin.from("ps_tenants").select("*, ps_plans(name,max_jobs_per_month,max_branches,max_staff), ps_branches(id,name,short_code,is_open)").order("created_at", { ascending: false }).limit(200);
+      const { data: agents } = await admin.from("ps_agent_keys").select("tenant_id,last_seen_at,last_version").is("revoked_at", null);
+      const lastSeenMap = new Map<string, { last_seen_at: string; last_version: string }>();
+      for (const a of agents || []) if (a.last_seen_at) lastSeenMap.set(a.tenant_id, { last_seen_at: a.last_seen_at, last_version: a.last_version });
+      return json({ tenants: (tenants || []).map((t) => ({ ...t, agent: lastSeenMap.get(t.id) || null })) });
+    }
+
+    if (action === "admin-tenant-update") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const tenantId = String(input.tenant_id || "");
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (input.status) patch.status = String(input.status).toUpperCase();
+      if (input.plan_id) patch.plan_id = String(input.plan_id);
+      if (input.custom_job_quota !== undefined) patch.custom_job_quota = input.custom_job_quota === null ? null : Math.max(1, Number(input.custom_job_quota));
+      if (input.extend_days) {
+        const { data: cur } = await admin.from("ps_tenants").select("status,trial_ends_at,subscription_ends_at").eq("id", tenantId).single();
+        const baseMs = Math.max(Date.now(), Date.parse(String(cur?.status === "TRIAL" ? cur?.trial_ends_at : cur?.subscription_ends_at || 0)) || Date.now());
+        const nextIso = new Date(baseMs + Number(input.extend_days) * 86400000).toISOString();
+        if ((patch.status || cur?.status) === "TRIAL") patch.trial_ends_at = nextIso;
+        else patch.subscription_ends_at = nextIso;
+      }
+      const { data: updated, error } = await admin.from("ps_tenants").update(patch).eq("id", tenantId).select("*").single();
+      if (error) return json({ error: error.message }, 400);
+      await audit(tenantId, sa.user.id, "SUPER_ADMIN_TENANT_UPDATE", "tenant", tenantId, patch, input.reason ? String(input.reason) : undefined);
+      return json({ tenant: updated });
+    }
+
+    if (action === "admin-plans-list") {
+      const { data: plans } = await admin.from("ps_plans").select("*").order("sort_order");
+      return json({ plans: plans || [] });
+    }
+
+    if (action === "admin-plan-upsert") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const p = input.plan as Record<string, unknown>;
+      const { data, error } = await admin.from("ps_plans").upsert({
+        id: String(p.id), name: String(p.name), description: p.description || null,
+        price_monthly_paise: Math.max(0, Number(p.price_monthly_paise) || 0),
+        price_yearly_paise: Math.max(0, Number(p.price_yearly_paise) || 0),
+        max_branches: Math.max(1, Number(p.max_branches) || 1),
+        max_staff: Math.max(1, Number(p.max_staff) || 2),
+        max_printers: Math.max(1, Number(p.max_printers) || 2),
+        max_jobs_per_month: Math.max(1, Number(p.max_jobs_per_month) || 500),
+        is_public: p.is_public !== false, is_active: p.is_active !== false, updated_at: new Date().toISOString(),
+      }).select("*").single();
+      if (error) return json({ error: error.message }, 400);
+      return json({ plan: data });
+    }
+
+    if (action === "admin-invoices-list") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const { data } = await admin.from("ps_subscription_invoices").select("*, ps_tenants(name,slug)").order("created_at", { ascending: false }).limit(200);
+      return json({ invoices: data || [] });
+    }
+
+    if (action === "admin-invoice-mark-paid" || action === "payment-webhook") {
+      let invId = "";
+      let providerRef = "";
+      let actorId: string | null = null;
+
+      if (action === "payment-webhook") {
+        if (!webhookSecret) return json({ error: "Webhook secret not configured." }, 503);
+        const sig = req.headers.get("x-printsetu-signature") || "";
+        if (!(await verifyHmacSha256(rawBody, sig, webhookSecret))) return json({ error: "Invalid webhook signature." }, 401);
+        invId = String(input.invoice_id || "");
+        providerRef = String(input.provider_ref || "");
+      } else {
+        const sa = await requirePlatformAdmin(false);
+        if ("error" in sa) return sa.error;
+        invId = String(input.invoice_id || "");
+        providerRef = String(input.provider_ref || `MANUAL-${Date.now()}`);
+        actorId = sa.user.id;
+      }
+
+      const { data: inv } = await admin.from("ps_subscription_invoices").select("*").eq("id", invId).single();
+      if (!inv) return json({ error: "Invoice not found." }, 404);
+      if (inv.status === "PAID") return json({ duplicate: true, ok: true });
+
+      const days = inv.billing_cycle === "YEARLY" ? 365 : 30;
+      const start = new Date();
+      const end = new Date(start.getTime() + days * 86400000);
+      const { error: invErr } = await admin.from("ps_subscription_invoices").update({
+        status: "PAID", provider_ref: providerRef, paid_at: start.toISOString(),
+        period_start: start.toISOString(), period_end: end.toISOString(), updated_at: start.toISOString(),
+      }).eq("id", inv.id).eq("status", "PENDING");
+      if (invErr) return json({ error: invErr.message }, invErr.code === "23505" ? 409 : 500);
+      const { error: tenErr } = await admin.from("ps_tenants").update({
+        plan_id: inv.plan_id, billing_cycle: inv.billing_cycle, status: "ACTIVE",
+        subscription_started_at: start.toISOString(), subscription_ends_at: end.toISOString(), updated_at: start.toISOString(),
+      }).eq("id", inv.tenant_id);
+      if (tenErr) return json({ error: tenErr.message }, 500);
+      await audit(inv.tenant_id, actorId, "SUBSCRIPTION_ACTIVATED", "subscription_invoice", inv.id, { plan_id: inv.plan_id, period_end: end.toISOString(), provider_ref: providerRef });
+      return json({ ok: true, activated_until: end.toISOString() });
+    }
+
+    return json({ error: `Unknown action: ${action}` }, 400);
+  } catch (err) {
+    return json({ error: (err as Error).message || "Internal error." }, 500);
+  }
+});
