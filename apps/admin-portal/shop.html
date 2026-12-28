@@ -231,8 +231,11 @@
       <form id="auth-form">
         <label for="a-email">Email</label>
         <input id="a-email" type="email" required autocomplete="email" placeholder="owner@yourshop.com">
-        <label for="a-pass">Password</label>
-        <input id="a-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px">
+          <label for="a-pass" style="margin:0">Password</label>
+          <button type="button" id="forgot-link" style="background:none;border:0;padding:0;color:var(--brand);font:inherit;font-size:12px;font-weight:600;cursor:pointer">Forgot password?</button>
+        </div>
+        <input id="a-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" style="margin-top:5px">
         <button class="btn" id="auth-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Shop Portal</button>
 
         <details class="adv">
@@ -242,6 +245,24 @@
           <label for="sb-key">Public Client Key</label>
           <input id="sb-key" placeholder="Auto-configured">
         </details>
+      </form>
+
+      <form id="forgot-form" class="hidden">
+        <p class="mut" style="margin:0 0 8px;font-size:13px">Enter your shop owner email. We'll send a password reset link.</p>
+        <label for="f-email">Registered Email</label>
+        <input id="f-email" type="email" required autocomplete="email" placeholder="owner@yourshop.com">
+        <button class="btn" id="forgot-submit" type="submit" style="width:100%;margin-top:14px;padding:11px">Send Reset Link</button>
+        <button class="btn sec" id="forgot-back" type="button" style="width:100%;margin-top:8px">← Back to Sign In</button>
+      </form>
+
+      <form id="reset-form" class="hidden">
+        <p class="mut" style="margin:0 0 8px;font-size:13px">Choose a new password for your shop account (minimum 6 characters).</p>
+        <label for="rp-new">New Password</label>
+        <input id="rp-new" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
+        <label for="rp-confirm">Confirm New Password</label>
+        <input id="rp-confirm" type="password" required minlength="6" autocomplete="new-password" placeholder="Re-enter new password">
+        <button class="btn ok" id="reset-submit" type="submit" style="width:100%;margin-top:14px;padding:11px">Update Password</button>
+        <button class="btn sec" id="reset-cancel" type="button" style="width:100%;margin-top:8px">← Back to Sign In</button>
       </form>
 
       <div class="row" style="justify-content:center;margin-top:16px;font-size:12.5px">
@@ -515,6 +536,21 @@
               <button type="submit" class="btn" style="padding:10px 20px">Save Rates &amp; Settings</button>
             </div>
           </form>
+
+          <div class="sub-card" style="margin-top:18px">
+            <h4>Account Security — Change Password</h4>
+            <p class="mut" style="font-size:12.5px;margin:0 0 8px">Update the password used to sign in to this shop account on web and Android APK.</p>
+            <form id="chg-pass-form">
+              <div class="grid2" style="gap:10px">
+                <div><label for="cp-new">New Password</label><input id="cp-new" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters"></div>
+                <div><label for="cp-confirm">Confirm New Password</label><input id="cp-confirm" type="password" required minlength="6" autocomplete="new-password" placeholder="Re-enter new password"></div>
+              </div>
+              <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="submit" class="btn sec" id="cp-submit">Update Password</button>
+                <span id="cp-msg" class="mut" style="font-size:12.5px"></span>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -594,8 +630,98 @@
       return data;
     }
 
-    $("at-login").onclick = () => { authMode = "login"; $("at-login").classList.add("active"); $("at-signup").classList.remove("active"); $("auth-submit").textContent = "Sign In to Shop Portal"; $("auth-msg").classList.add("hidden"); };
-    $("at-signup").onclick = () => { authMode = "signup"; $("at-signup").classList.add("active"); $("at-login").classList.remove("active"); $("auth-submit").textContent = "Create Owner Account"; $("auth-msg").classList.add("hidden"); };
+    let recoveryToken = "";
+    function showAuthView(mode) {
+      const tabs = document.querySelector(".auth-tabs");
+      if (mode === "login" || mode === "signup") {
+        authMode = mode;
+        tabs?.classList.remove("hidden");
+        $("auth-form").classList.remove("hidden");
+        $("forgot-form").classList.add("hidden");
+        $("reset-form").classList.add("hidden");
+        $("at-login").classList.toggle("active", mode === "login");
+        $("at-signup").classList.toggle("active", mode === "signup");
+        $("forgot-link").classList.toggle("hidden", mode !== "login");
+        $("auth-submit").textContent = mode === "login" ? "Sign In to Shop Portal" : "Create Owner Account";
+      } else if (mode === "forgot") {
+        tabs?.classList.add("hidden");
+        $("auth-form").classList.add("hidden");
+        $("forgot-form").classList.remove("hidden");
+        $("reset-form").classList.add("hidden");
+        if ($("a-email").value.trim() && !$("f-email").value.trim()) $("f-email").value = $("a-email").value.trim();
+      } else if (mode === "reset") {
+        tabs?.classList.add("hidden");
+        $("auth-form").classList.add("hidden");
+        $("forgot-form").classList.add("hidden");
+        $("reset-form").classList.remove("hidden");
+      }
+      $("auth-msg").classList.add("hidden");
+    }
+
+    $("at-login").onclick = () => showAuthView("login");
+    $("at-signup").onclick = () => showAuthView("signup");
+    $("forgot-link").onclick = () => showAuthView("forgot");
+    $("forgot-back").onclick = () => showAuthView("login");
+    $("reset-cancel").onclick = () => { recoveryToken = ""; showAuthView("login"); };
+
+    $("forgot-form").onsubmit = async (e) => {
+      e.preventDefault();
+      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
+      sbKey = ($("sb-key").value.trim() || sbKey);
+      if (!sbUrl || !sbKey) return authMsg("Cloud connection is not configured yet.");
+      const email = $("f-email").value.trim();
+      if (!email) return authMsg("Please enter your registered email address.");
+      const btn = $("forgot-submit");
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const redirectTo = isAndroidApp
+          ? "https://doctor4tech.github.io/PrintSetu/admin/shop.html"
+          : (location.origin + location.pathname);
+        const res = await fetch(sbUrl + "/auth/v1/recover?redirect_to=" + encodeURIComponent(redirectTo), {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: sbKey },
+          body: JSON.stringify({ email, redirect_to: redirectTo }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Could not send reset link (HTTP " + res.status + ")");
+        authMsg("If an account exists for " + email + ", a password reset link has been sent. Check your inbox (and Spam folder), then click the link to set a new password.", "ok");
+      } catch (err) {
+        authMsg(err.message, "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "Send Reset Link";
+      }
+    };
+
+    $("reset-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const pw = $("rp-new").value;
+      const pw2 = $("rp-confirm").value;
+      if (pw.length < 6) return authMsg("Password must be at least 6 characters.");
+      if (pw !== pw2) return authMsg("Passwords do not match.");
+      if (!recoveryToken) return authMsg("Reset link expired or missing. Request a new link.");
+      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
+      sbKey = ($("sb-key").value.trim() || sbKey);
+      const btn = $("reset-submit");
+      btn.disabled = true; btn.textContent = "Updating…";
+      try {
+        const res = await fetch(sbUrl + "/auth/v1/user", {
+          method: "PUT",
+          headers: { "content-type": "application/json", apikey: sbKey, authorization: "Bearer " + recoveryToken },
+          body: JSON.stringify({ password: pw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Could not update password");
+        recoveryToken = "";
+        jwt = ""; localStorage.removeItem("ps-shop-jwt");
+        $("rp-new").value = ""; $("rp-confirm").value = "";
+        showAuthView("login");
+        authMsg("Password updated successfully! Sign in with your new password.", "ok");
+      } catch (err) {
+        authMsg(err.message, "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "Update Password";
+      }
+    };
 
     $("auth-form").onsubmit = async (e) => {
       e.preventDefault();
@@ -1202,9 +1328,53 @@
       }
     };
 
+    $("chg-pass-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const pw = $("cp-new").value;
+      const pw2 = $("cp-confirm").value;
+      const msg = $("cp-msg");
+      if (pw.length < 6) { msg.style.color = "var(--err)"; msg.textContent = "Minimum 6 characters required."; return; }
+      if (pw !== pw2) { msg.style.color = "var(--err)"; msg.textContent = "Passwords do not match."; return; }
+      const btn = $("cp-submit");
+      btn.disabled = true; btn.textContent = "Updating…";
+      msg.style.color = "var(--mut)"; msg.textContent = "";
+      try {
+        const res = await fetch(sbUrl + "/auth/v1/user", {
+          method: "PUT",
+          headers: { "content-type": "application/json", apikey: sbKey, authorization: "Bearer " + jwt },
+          body: JSON.stringify({ password: pw }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Could not update password");
+        $("cp-new").value = ""; $("cp-confirm").value = "";
+        msg.style.color = "var(--ok)"; msg.textContent = "Password updated!";
+        toast("Account password updated successfully.");
+      } catch (err) {
+        msg.style.color = "var(--err)"; msg.textContent = err.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "Update Password";
+      }
+    };
+
     $("refresh-btn").onclick = bootSession;
 
-    bootSession();
+    // Detect password recovery redirect (#access_token=...&type=recovery or #error_description=...)
+    const hashParams = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+    if (hashParams.get("error_description")) {
+      const errText = decodeURIComponent(hashParams.get("error_description").replace(/\+/g, " "));
+      history.replaceState(null, "", location.pathname + location.search);
+      showAuthView("forgot");
+      authMsg("Reset link issue: " + errText + ". Please request a new reset link.", "err");
+    } else if (hashParams.get("type") === "recovery" && hashParams.get("access_token")) {
+      recoveryToken = hashParams.get("access_token");
+      history.replaceState(null, "", location.pathname + location.search);
+      $("auth-screen").classList.remove("hidden");
+      $("onboarding-screen").classList.add("hidden");
+      $("app").classList.add("hidden");
+      showAuthView("reset");
+    } else {
+      bootSession();
+    }
   })();
   </script>
 </body>

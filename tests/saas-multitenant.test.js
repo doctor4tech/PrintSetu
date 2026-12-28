@@ -77,6 +77,12 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   assert.match(shop, /openShopTool/);
   assert.match(shop, /s-logo-file/);
   assert.match(shop, /shopInitials/);
+  assert.match(shop, /id="forgot-form"/);
+  assert.match(shop, /id="reset-form"/);
+  assert.match(shop, /id="chg-pass-form"/);
+  assert.match(shop, /\/auth\/v1\/recover/);
+  assert.match(shop, /\/auth\/v1\/user/);
+  assert.match(shop, /recovery/);
 
   // Customer portal live Token/Printing/Queue/Completed animations, logo/initials & clean footer
   assert.match(cust, /printer-anim/);
