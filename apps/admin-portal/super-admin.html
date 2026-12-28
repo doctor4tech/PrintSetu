@@ -66,6 +66,7 @@
     <header>
       <div><strong>PrintSetu · Super Admin SaaS Console</strong><div class="muted" style="color:#cbd5e1" id="sa-meta">—</div></div>
       <div class="row">
+        <a class="btn sec sm" href="./shop.html" style="text-decoration:none">Shop Portal ↗</a>
         <button class="btn sec sm" id="refresh-btn">↻ Refresh</button>
         <button class="btn danger sm" id="logout-btn">Sign Out</button>
       </div>
@@ -195,7 +196,7 @@
           const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
           const online = t.agent?.last_seen_at ? ((Date.now() - Date.parse(t.agent.last_seen_at)) < 120000 ? "Online" : "Offline") : "Never paired";
           return `<tr>
-            <td><b>${t.name}</b><div class="muted">QR: <code>${qrCode}</code> · ${t.slug}</div></td>
+            <td><b>${t.name}</b><div class="muted">QR: <a href="../?c=${encodeURIComponent(qrCode)}" target="_blank" rel="noopener"><code>${qrCode}</code></a> · ${t.slug}</div></td>
             <td>${t.ps_plans?.name || t.plan_id}</td>
             <td><span class="pill ${t.status}">${t.status}</span><div class="muted">${expiry ? new Date(expiry).toLocaleDateString() : "—"}</div></td>
             <td>${t.monthly_jobs_used} / ${limit}</td>

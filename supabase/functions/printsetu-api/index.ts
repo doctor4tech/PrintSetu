@@ -511,7 +511,81 @@ Deno.serve(async (req) => {
       const { data: memberships } = await admin.from("ps_tenant_users").select("*, ps_tenants(*, ps_plans(*))").eq("user_id", user.id).eq("is_active", true);
       const tenantIds = (memberships || []).map((m) => m.tenant_id);
       const { data: branches } = tenantIds.length ? await admin.from("ps_branches").select("*").in("tenant_id", tenantIds) : { data: [] };
-      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: memberships || [], branches: branches || [] });
+      const { data: agents } = tenantIds.length
+        ? await admin.from("ps_agent_keys").select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers").in("tenant_id", tenantIds).is("revoked_at", null)
+        : { data: [] };
+      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: memberships || [], branches: branches || [], agents: agents || [] });
+    }
+
+    if (action === "branch-update-settings") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "BRANCH_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const branchId = String(input.branch_id || "");
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof input.is_open === "boolean") patch.is_open = input.is_open;
+      if (typeof input.auto_print === "boolean") patch.auto_print = input.auto_print;
+      if (typeof input.auto_balance === "boolean") patch.auto_balance = input.auto_balance;
+      if (typeof input.queue_paused === "boolean") patch.queue_paused = input.queue_paused;
+      if (input.default_expire_minutes !== undefined) {
+        const em = Number(input.default_expire_minutes);
+        if (Number.isFinite(em)) patch.default_expire_minutes = Math.max(0, Math.min(43200, Math.floor(em)));
+      }
+      if (input.pricing_config && typeof input.pricing_config === "object") {
+        const pc = input.pricing_config as Record<string, unknown>;
+        const cleanRates: Record<string, Record<string, number>> = {};
+        if (pc.rates_paise && typeof pc.rates_paise === "object") {
+          for (const [paper, row] of Object.entries(pc.rates_paise as Record<string, Record<string, unknown>>)) {
+            if (!["A4", "A3", "A5", "LEGAL", "LETTER", "4X6"].includes(paper.toUpperCase()) || !row || typeof row !== "object") continue;
+            cleanRates[paper.toUpperCase()] = {
+              bw_simplex: Math.max(0, Math.min(100000, Math.floor(Number(row.bw_simplex) || 0))),
+              bw_duplex: Math.max(0, Math.min(100000, Math.floor(Number(row.bw_duplex) || 0))),
+              color_simplex: Math.max(0, Math.min(100000, Math.floor(Number(row.color_simplex) || 0))),
+              color_duplex: Math.max(0, Math.min(100000, Math.floor(Number(row.color_duplex) || 0))),
+            };
+          }
+        }
+        patch.pricing_config = {
+          rates_paise: Object.keys(cleanRates).length ? cleanRates : DEFAULT_RATES_PAISE,
+          tax_rate_bps: Math.max(0, Math.min(5000, Math.floor(Number(pc.tax_rate_bps) || 0))),
+          minimum_order_paise: Math.max(0, Math.min(100000, Math.floor(Number(pc.minimum_order_paise) || 0))),
+        };
+      }
+      const { data: branch, error: bErr } = await admin.from("ps_branches").update(patch)
+        .eq("id", branchId).eq("tenant_id", auth.membership.tenant_id).select("*").single();
+      if (bErr || !branch) return json({ error: bErr?.message || "Branch not found." }, 404);
+
+      if (auth.membership.role_code === "BUSINESS_OWNER") {
+        const tenantPatch: Record<string, unknown> = {};
+        if (input.brand_color && /^#[0-9a-f]{6}$/i.test(String(input.brand_color))) tenantPatch.brand_color = String(input.brand_color);
+        if (input.address !== undefined) tenantPatch.address = String(input.address).slice(0, 200);
+        if (input.contact_phone !== undefined) tenantPatch.contact_phone = String(input.contact_phone).slice(0, 20);
+        if (Object.keys(tenantPatch).length) {
+          tenantPatch.updated_at = new Date().toISOString();
+          await admin.from("ps_tenants").update(tenantPatch).eq("id", auth.membership.tenant_id);
+        }
+      }
+      await audit(auth.membership.tenant_id, auth.user.id, "BRANCH_SETTINGS_UPDATED", "branch", branchId, patch);
+      return json({ ok: true, branch });
+    }
+
+    if (action === "my-invoices") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "ACCOUNTANT", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const { data: invoices, error } = await admin.from("ps_subscription_invoices").select("*")
+        .eq("tenant_id", auth.membership.tenant_id).order("created_at", { ascending: false }).limit(50);
+      if (error) return json({ error: error.message }, 500);
+      return json({ invoices: invoices || [] });
+    }
+
+    if (action === "job-download-url") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const { data: order } = await admin.from("ps_orders").select("id,file_name,storage_path,file_deleted_at")
+        .eq("id", String(input.order_id || "")).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
+      if (!order || !order.storage_path || order.file_deleted_at) return json({ error: "File is no longer available (expired or deleted)." }, 404);
+      const { data: signed, error: sErr } = await admin.storage.from(BUCKET).createSignedUrl(order.storage_path, 120);
+      if (sErr || !signed) return json({ error: "Could not create signed download URL." }, 500);
+      return json({ signed_url: signed.signedUrl, file_name: order.file_name, expires_in: 120 });
     }
 
     if (action === "agent-key-create") {
