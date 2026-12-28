@@ -1,0 +1,198 @@
+name: Build Shop & Admin APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/android-shop/**"
+      - "apps/android-admin/**"
+      - "apps/admin-portal/**"
+      - "apps/customer-portal/**"
+      - ".github/workflows/build-role-apks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-role-apk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: shop
+            app_dir: apps/android-shop
+            app_id: com.printsetu.shop
+            app_name: PrintSetu Shop
+            apk_name: PrintSetu-Shop.apk
+            artifact_name: PrintSetu-Shop-APK
+            stage_customer: "true"
+          - role: admin
+            app_dir: apps/android-admin
+            app_id: com.printsetu.admin
+            app_name: PrintSetu Admin
+            apk_name: PrintSetu-Admin.apk
+            artifact_name: PrintSetu-Admin-APK
+            stage_customer: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate ${{ matrix.app_name }} identity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          cfg = Path("${{ matrix.app_dir }}/capacitor.config.ts").read_text()
+          html = Path("${{ matrix.app_dir }}/www/index.html").read_text()
+          assert 'appId: "${{ matrix.app_id }}"' in cfg, "Missing appId"
+          assert 'appName: "${{ matrix.app_name }}"' in cfg, "Missing appName"
+          assert "${{ matrix.app_id }}" in html, "Missing appId in entrypoint"
+          assert Path("${{ matrix.app_dir }}/www/icon.png").is_file(), "Missing icon.png"
+          print("PASS: ${{ matrix.app_name }} (${{ matrix.app_id }}) verified.")
+          PY
+
+      - name: Stage portal assets & inject public cloud config
+        env:
+          SUPABASE_PROJECT_REF: aentgtjbgwhjksjcjuio
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "${{ matrix.app_dir }}"
+          rm -rf www/admin www/customer
+          mkdir -p www/admin
+          cp -R ../admin-portal/. www/admin/
+          if [ "${{ matrix.stage_customer }}" = "true" ]; then
+            mkdir -p www/customer
+            cp -R ../customer-portal/. www/customer/
+          fi
+          if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            PUB_KEY=$(curl -sfS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+              "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys" \
+              | jq -r '(map(select(.name == "anon"))[0].api_key // map(select(.type == "publishable"))[0].api_key // empty)')
+            if [ -n "$PUB_KEY" ]; then
+              jq -n --arg url "https://${SUPABASE_PROJECT_REF}.supabase.co" --arg key "$PUB_KEY" \
+                '"window.PRINTSETU_CLOUD_CONFIG = " + ({supabaseUrl: $url, supabaseAnonKey: $key} | tojson) + ";"' \
+                -r > www/admin/cloud-config.js
+              if [ -d www/customer ]; then cp www/admin/cloud-config.js www/customer/cloud-config.js; fi
+              echo "Injected public cloud config into ${{ matrix.apk_name }}."
+            fi
+          fi
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          build_num = int(os.environ["GITHUB_RUN_NUMBER"])
+          Path("www/app-version.json").write_text(
+              json.dumps({"app": "${{ matrix.role }}", "version": f"0.1.{build_num}", "version_code": build_num}, indent=2),
+              encoding="utf-8",
+          )
+          for fname in ("shop.html", "super-admin.html"):
+              p = Path("www/admin") / fname
+              if p.exists():
+                  text = p.read_text(encoding="utf-8")
+                  if Path("www/customer").exists():
+                      text = text.replace("../downloads.html", "../customer/downloads.html")
+                      text = text.replace('href="../"', 'href="../customer/"')
+                      text = text.replace("../?", "../customer/?")
+                  else:
+                      text = text.replace("../downloads.html", "https://doctor4tech.github.io/PrintSetu/downloads.html")
+                      text = text.replace('href="../"', 'href="https://doctor4tech.github.io/PrintSetu/"')
+                      text = text.replace("../?", "https://doctor4tech.github.io/PrintSetu/?")
+                  p.write_text(text, encoding="utf-8")
+          PY
+          test -f www/admin/cloud-config.js
+          test -f www/app-version.json
+
+      - name: Install Capacitor dependencies
+        working-directory: ${{ matrix.app_dir }}
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android project & configure version + icons
+        working-directory: ${{ matrix.app_dir }}
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          rm -rf android
+          npx cap add android
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          from PIL import Image
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = manifest_path.read_text(encoding="utf-8")
+          if "android.permission.INTERNET" not in manifest:
+              manifest = manifest.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
+                  1,
+              )
+          manifest_path.write_text(manifest, encoding="utf-8")
+
+          build_num = int(os.environ["BUILD_NUM"])
+          gradle_path = Path("android/app/build.gradle")
+          gradle = gradle_path.read_text(encoding="utf-8")
+          gradle = re.sub(r'versionCode\s+\d+', f'versionCode {build_num}', gradle, count=1)
+          gradle = re.sub(r'versionName\s+"[^"]+"', f'versionName "0.1.{build_num}"', gradle, count=1)
+          gradle_path.write_text(gradle, encoding="utf-8")
+
+          src = Image.open("www/icon.png").convert("RGBA")
+          res = Path("android/app/src/main/res")
+          for folder, px in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              icon = src.resize((px, px), Image.Resampling.LANCZOS)
+              icon.save(d / "ic_launcher.png")
+              icon.save(d / "ic_launcher_round.png")
+              icon.save(d / "ic_launcher_foreground.png")
+          print(f"Configured ${{ matrix.app_id }} v0.1.{build_num} (code {build_num})")
+          PY
+
+      - name: Sync Capacitor & build APK (debug-signed)
+        working-directory: ${{ matrix.app_dir }}
+        run: |
+          set -euo pipefail
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK signature, package ID, and checksum
+        env:
+          BUILD_NUM: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK_SRC="${{ matrix.app_dir }}/android/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p "dist-${{ matrix.role }}"
+          APK_OUT="dist-${{ matrix.role }}/${{ matrix.apk_name }}"
+          cp "$APK_SRC" "$APK_OUT"
+          test -s "$APK_OUT"
+          unzip -t "$APK_OUT" >/dev/null
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_OUT"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK_OUT")"
+          echo "$BADGING" | head -n 5
+          echo "$BADGING" | grep -F "package: name='${{ matrix.app_id }}' versionCode='$BUILD_NUM' versionName='0.1.$BUILD_NUM'"
+          sha256sum "$APK_OUT" | awk '{print $1 "  ${{ matrix.apk_name }}"}' > "$APK_OUT.sha256"
+          cat "$APK_OUT.sha256"
+          ls -lh "dist-${{ matrix.role }}/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            dist-${{ matrix.role }}/${{ matrix.apk_name }}
+            dist-${{ matrix.role }}/${{ matrix.apk_name }}.sha256

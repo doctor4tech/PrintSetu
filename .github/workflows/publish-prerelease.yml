@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0-alpha.1)"
+        description: "Release tag (e.g. v0.1.0-alpha.3)"
         required: true
-        default: "v0.1.0-alpha.1"
+        default: "v0.1.0-alpha.3"
 
 permissions:
   contents: write
@@ -18,20 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download latest verified Windows & Android artifacts
+      - name: Download latest verified Windows, Shop, Admin & Counter artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p rel/windows rel/android
+          mkdir -p rel/windows rel/counter rel/shop rel/admin
           WIN_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Windows Installer" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           AND_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build & Validate Android Counter APK" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          echo "Using Windows run $WIN_RUN and Android run $AND_RUN"
+          ROLE_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Shop & Admin APKs" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "Using Windows=$WIN_RUN Counter=$AND_RUN RoleAPKs=$ROLE_RUN"
           gh run download "$WIN_RUN" -R "${{ github.repository }}" -n PrintSetu-Setup-Windows -D rel/windows
-          gh run download "$AND_RUN" -R "${{ github.repository }}" -n PrintSetu-Counter-APK -D rel/android
-          ls -lh rel/windows rel/android
+          gh run download "$AND_RUN" -R "${{ github.repository }}" -n PrintSetu-Counter-APK -D rel/counter
+          gh run download "$ROLE_RUN" -R "${{ github.repository }}" -n PrintSetu-Shop-APK -D rel/shop
+          gh run download "$ROLE_RUN" -R "${{ github.repository }}" -n PrintSetu-Admin-APK -D rel/admin
           (cd rel/windows && sha256sum -c PrintSetu-Setup.exe.sha256)
-          (cd rel/android && sha256sum -c PrintSetu-Counter.apk.sha256)
+          (cd rel/counter && sha256sum -c PrintSetu-Counter.apk.sha256)
+          (cd rel/shop && sha256sum -c PrintSetu-Shop.apk.sha256)
+          (cd rel/admin && sha256sum -c PrintSetu-Admin.apk.sha256)
+          ls -lh rel/windows rel/counter rel/shop rel/admin
 
       - name: Create or update GitHub Pre-release
         env:
@@ -40,45 +45,58 @@ jobs:
         run: |
           set -euo pipefail
           WIN_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Setup.exe.sha256)
-          AND_SHA=$(awk '{print $1}' rel/android/PrintSetu-Counter.apk.sha256)
-          WIN_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Windows Installer" --status success --limit 1 --json databaseId,number --jq '.[0].number')
-          AND_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build & Validate Android Counter APK" --status success --limit 1 --json databaseId,number --jq '.[0].number')
-          WIN_VER="0.1.${WIN_RUN}"
-          AND_VER="0.1.${AND_RUN}"
+          AND_SHA=$(awk '{print $1}' rel/counter/PrintSetu-Counter.apk.sha256)
+          SHOP_SHA=$(awk '{print $1}' rel/shop/PrintSetu-Shop.apk.sha256)
+          ADM_SHA=$(awk '{print $1}' rel/admin/PrintSetu-Admin.apk.sha256)
+          WIN_NUM=$(gh run list -R "${{ github.repository }}" --workflow "Build Windows Installer" --status success --limit 1 --json number --jq '.[0].number')
+          AND_NUM=$(gh run list -R "${{ github.repository }}" --workflow "Build & Validate Android Counter APK" --status success --limit 1 --json number --jq '.[0].number')
+          ROLE_NUM=$(gh run list -R "${{ github.repository }}" --workflow "Build Shop & Admin APKs" --status success --limit 1 --json number --jq '.[0].number')
+          WIN_VER="0.1.${WIN_NUM}"
+          AND_VER="0.1.${AND_NUM}"
+          SHOP_VER="0.1.${ROLE_NUM}"
+          ADM_VER="0.1.${ROLE_NUM}"
           cat > rel/notes.md <<EOF
           ## PrintSetu $TAG (Pre-release)
 
           Standalone multi-tenant QR-se-Print & local-first smart printing platform.
 
           - Windows Build: \`v$WIN_VER\`
+          - Shop APK Build: \`v$SHOP_VER\`
+          - Admin APK Build: \`v$ADM_VER\`
           - Android Build: \`v$AND_VER\`
 
-          ### Live Web & PWA
+          ### Live Web & Installable PWAs
           - Customer Portal PWA: https://doctor4tech.github.io/PrintSetu/
-          - Shop Owner Cloud Portal: https://doctor4tech.github.io/PrintSetu/admin/shop.html
-          - Super Admin Console: https://doctor4tech.github.io/PrintSetu/admin/super-admin.html
+          - Shop Owner App (PWA): https://doctor4tech.github.io/PrintSetu/admin/shop.html
+          - Super Admin App (PWA): https://doctor4tech.github.io/PrintSetu/admin/super-admin.html
           - Downloads Hub: https://doctor4tech.github.io/PrintSetu/downloads.html
 
-          ### Included Installers
-          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`, v$WIN_VER)** — self-contained per-user Inno Setup installer bundling SHA-256-verified Node.js 22 LTS (\`node:sqlite\`), portable SumatraPDF 3.6.1, symlink-free dependencies, and in-app update checker. Preserves \`%LOCALAPPDATA%\\PrintSetuData\` across upgrades.
+          ### Included Apps & Installers
+          - **PrintSetu Shop APK (\`PrintSetu-Shop.apk\`, v$SHOP_VER, \`com.printsetu.shop\`)** — Dedicated Shop Owner mobile app (Queue, Print Tools, QR Poster, PC Agent, Forgot/Reset Password, Billing & Updates).
+            - SHA-256: \`$SHOP_SHA\`
+          - **PrintSetu Admin APK (\`PrintSetu-Admin.apk\`, v$ADM_VER, \`com.printsetu.admin\`)** — Dedicated Super Admin mobile app (Shops, Renew Subscriptions, Plans, Invoices & Updates).
+            - SHA-256: \`$ADM_SHA\`
+          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`, v$WIN_VER)** — Self-contained per-user Inno Setup installer bundling Node.js 22 LTS, SumatraPDF 3.6.1, and in-app update checker. Preserves \`%LOCALAPPDATA%\\PrintSetuData\`.
             - SHA-256: \`$WIN_SHA\`
-          - **Android Counter App (\`PrintSetu-Counter.apk\`, v$AND_VER)** — standalone \`com.printsetu.counter\` debug-signed APK with Shop Owner & Super Admin PWA login, local Wi-Fi Agent mode, bundled Print Tools, and in-app update checker.
+          - **PrintSetu Counter APK (\`PrintSetu-Counter.apk\`, v$AND_VER, \`com.printsetu.counter\`)** — All-in-one / local Wi-Fi Counter APK.
             - SHA-256: \`$AND_SHA\`
 
           ### Known Limitations
-          - Unsigned Windows installer / debug-signed Android APK (pre-release testing only).
+          - Unsigned Windows installer / debug-signed Android APKs (pre-release testing only).
           - Physical Windows printer printing, live payment gateways, SMS/WhatsApp OTP providers, and physical Android device testing have not yet been run.
           EOF
 
+          ASSETS=(
+            rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256
+            rel/counter/PrintSetu-Counter.apk rel/counter/PrintSetu-Counter.apk.sha256
+            rel/shop/PrintSetu-Shop.apk rel/shop/PrintSetu-Shop.apk.sha256
+            rel/admin/PrintSetu-Admin.apk rel/admin/PrintSetu-Admin.apk.sha256
+          )
           if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
             gh release edit "$TAG" -R "${{ github.repository }}" --prerelease --notes-file rel/notes.md
-            gh release upload "$TAG" -R "${{ github.repository }}" --clobber \
-              rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256 \
-              rel/android/PrintSetu-Counter.apk rel/android/PrintSetu-Counter.apk.sha256
+            gh release upload "$TAG" -R "${{ github.repository }}" --clobber "${ASSETS[@]}"
           else
             gh release create "$TAG" -R "${{ github.repository }}" --prerelease --target "${{ github.sha }}" \
-              --title "PrintSetu $TAG (Windows Installer + Android Counter APK)" \
-              --notes-file rel/notes.md \
-              rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256 \
-              rel/android/PrintSetu-Counter.apk rel/android/PrintSetu-Counter.apk.sha256
+              --title "PrintSetu $TAG (Shop APK + Admin APK + Windows Installer)" \
+              --notes-file rel/notes.md "${ASSETS[@]}"
           fi

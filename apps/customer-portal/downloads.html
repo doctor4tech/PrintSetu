@@ -7,66 +7,98 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
   <style>
     body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;line-height:1.5}
-    header{background:linear-gradient(135deg,#087ab7,#0e7490);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:12px}
+    header{background:linear-gradient(135deg,#087ab7,#0f172a);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:12px}
     header img{width:40px;height:40px;border-radius:10px;background:#fff;padding:3px}
-    main{max-width:760px;margin:22px auto;padding:0 14px 48px}
-    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:14px}
-    .btn{display:inline-block;background:#087ab7;color:#fff;text-decoration:none;font-weight:700;padding:11px 16px;border-radius:10px;margin-top:8px}
+    main{max-width:780px;margin:22px auto;padding:0 14px 48px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:14px;display:flex;gap:14px;align-items:flex-start}
+    .card .ic{width:54px;height:54px;border-radius:13px;flex-shrink:0}
+    .card .body{flex:1;min-width:0}
+    .btn{display:inline-block;background:#087ab7;color:#fff;text-decoration:none;font-weight:700;padding:10px 15px;border-radius:10px;margin:8px 6px 0 0;font-size:14px}
+    .btn.ok{background:#16a34a}
+    .btn.dark{background:#0f172a}
     .btn.sec{background:#e2e8f0;color:#0f172a}
     .muted{color:#64748b;font-size:13.5px}
     code{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:12.5px}
+    @media(max-width:520px){.card{flex-direction:column}}
   </style>
 </head>
 <body>
   <header>
     <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
     <div>
-      <h1 style="margin:0;font-size:20px">PrintSetu Downloads</h1>
-      <p style="margin:0;font-size:13px;opacity:.92">Standalone Windows Agent, Android Counter App &amp; Live PWA</p>
+      <h1 style="margin:0;font-size:20px">PrintSetu Apps &amp; Downloads</h1>
+      <p style="margin:0;font-size:13px;opacity:.92">Separate Apps for Shop Owners, Super Admin, Windows PC &amp; Customers</p>
     </div>
   </header>
   <main>
     <div class="card">
-      <h2 style="margin-top:0">Windows PrintSetu Agent Installer</h2>
-      <p class="muted">Self-contained per-user installer bundling Node.js 22 LTS (<code>node:sqlite</code>), SumatraPDF 3.6.1, and production dependencies. Business data is kept separately in <code>%LOCALAPPDATA%\PrintSetuData</code> and preserved across upgrades.</p>
-      <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe">Download PrintSetu-Setup.exe</a>
-      <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Setup.exe.sha256">SHA-256</a>
-      <p class="muted" id="dl-win-meta" style="margin-bottom:0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
+      <img class="ic" src="./admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop">
+      <div class="body">
+        <h2 style="margin:0 0 4px">PrintSetu Shop App (<code>com.printsetu.shop</code>)</h2>
+        <p class="muted" style="margin:0 0 6px">Dedicated app for <b>Shop Owners</b> — Live Print Queue, Print Tools (ID/Passport/PDF), QR Poster, PC Agent key pairing, Shop Logo &amp; Rates, Forgot/Reset Password, and Billing.</p>
+        <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Shop.apk</a>
+        <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+        <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
+        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Debug-signed standalone Android APK.</p>
+      </div>
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0">Android Counter Portal APK (<code>com.printsetu.counter</code>)</h2>
-      <p class="muted">Shop Owner &amp; Super Admin PWA login plus local Wi-Fi Windows Agent connection. Includes bundled offline portals and in-app update checker.</p>
-      <a class="btn" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk">Download PrintSetu-Counter.apk</a>
-      <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.1/PrintSetu-Counter.apk.sha256">SHA-256</a>
-      <p class="muted" id="dl-apk-meta" style="margin-bottom:0">Debug-signed pre-release APK for sideload testing.</p>
+      <img class="ic" src="./admin/assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
+      <div class="body">
+        <h2 style="margin:0 0 4px">PrintSetu Admin App (<code>com.printsetu.admin</code>)</h2>
+        <p class="muted" style="margin:0 0 6px">Dedicated app for <b>Super Admin</b> — All Print Shops, KPIs, <b>Renew Subscription</b> modal, Plan Editor, and Invoices.</p>
+        <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Admin.apk</a>
+        <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+        <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
+        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Debug-signed standalone Android APK.</p>
+      </div>
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0">Live Web, SaaS &amp; PWA Links</h2>
-      <p class="muted">Install the Customer Portal PWA directly on Android, iPhone, tablet, or desktop browser. Shop owners and Super Admins can manage multi-tenant QR-se-Print subscriptions from the cloud console.</p>
-      <a class="btn" href="./">Open Customer Portal PWA</a>
-      <a class="btn" href="./admin/shop.html">Shop Owner Cloud Portal &amp; QR Poster</a>
-      <a class="btn sec" href="./admin/">Open Local Counter Portal</a>
-      <a class="btn sec" href="./admin/super-admin.html">Super Admin Console</a>
-      <a class="btn sec" id="dl-notes" href="https://github.com/doctor4tech/PrintSetu/releases/tag/v0.1.0-alpha.1">View Release Notes</a>
+      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Windows">
+      <div class="body">
+        <h2 style="margin:0 0 4px">Windows PrintSetu Agent Installer</h2>
+        <p class="muted" style="margin:0 0 6px">Self-contained per-user installer bundling Node.js 22 LTS (<code>node:sqlite</code>), SumatraPDF 3.6.1, and in-app updater. Data in <code>%LOCALAPPDATA%\PrintSetuData</code> is preserved across upgrades.</p>
+        <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Setup.exe">Download PrintSetu-Setup.exe</a>
+        <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Setup.exe.sha256">SHA-256</a>
+        <p class="muted" id="dl-win-meta" style="margin:8px 0 0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Counter">
+      <div class="body">
+        <h2 style="margin:0 0 4px">All-in-One / Local Wi-Fi Counter APK (<code>com.printsetu.counter</code>)</h2>
+        <p class="muted" style="margin:0 0 6px">Combined app supporting Shop Portal, Super Admin, and direct local Wi-Fi Windows Agent counter connection.</p>
+        <a class="btn sec" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Counter.apk">Download PrintSetu-Counter.apk</a>
+        <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases/download/v0.1.0-alpha.2/PrintSetu-Counter.apk.sha256">SHA-256</a>
+        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Debug-signed pre-release APK.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="body">
+        <h2 style="margin:0 0 6px">Customer Portal &amp; Release Notes</h2>
+        <a class="btn" href="./">Open Customer Portal PWA</a>
+        <a class="btn sec" id="dl-notes" href="https://github.com/doctor4tech/PrintSetu/releases">View Release Notes</a>
+      </div>
     </div>
   </main>
   <script>
     fetch("./latest-version.json?t=" + Date.now()).then((r) => r.ok ? r.json() : null).then((m) => {
       if (!m) return;
-      if (m.windows?.url) document.getElementById("dl-win").href = m.windows.url;
-      if (m.windows?.sha256_url) document.getElementById("dl-win-sha").href = m.windows.sha256_url;
-      if (m.windows?.version) {
-        const mb = m.windows.size_bytes ? " · " + (m.windows.size_bytes / 1048576).toFixed(1) + " MB" : "";
-        document.getElementById("dl-win-meta").textContent = "Latest: v" + m.windows.version + " (" + (m.release_tag || "") + ")" + mb + " · Pre-release (unsigned).";
-      }
-      if (m.android?.url) document.getElementById("dl-apk").href = m.android.url;
-      if (m.android?.sha256_url) document.getElementById("dl-apk-sha").href = m.android.sha256_url;
-      if (m.android?.version) {
-        const mb = m.android.size_bytes ? " · " + (m.android.size_bytes / 1048576).toFixed(1) + " MB" : "";
-        document.getElementById("dl-apk-meta").textContent = "Latest: v" + m.android.version + " (" + (m.release_tag || "") + ")" + mb + " · Debug-signed pre-release APK.";
-      }
+      const setItem = (obj, dlId, shaId, metaId, note) => {
+        if (!obj) return;
+        if (obj.url) document.getElementById(dlId).href = obj.url;
+        if (obj.sha256_url) document.getElementById(shaId).href = obj.sha256_url;
+        const mb = obj.size_bytes ? " · " + (obj.size_bytes / 1048576).toFixed(1) + " MB" : "";
+        document.getElementById(metaId).textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
+      };
+      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Debug-signed standalone APK.");
+      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Debug-signed standalone APK.");
+      setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Pre-release (unsigned).");
+      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Debug-signed pre-release APK.");
       if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
     }).catch(() => {});
   </script>

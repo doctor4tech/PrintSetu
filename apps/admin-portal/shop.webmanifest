@@ -1,0 +1,13 @@
+{
+  "name": "PrintSetu Shop Owner",
+  "short_name": "PS Shop",
+  "start_url": "./shop.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#087ab7",
+  "icons": [
+    { "src": "./assets/brand/shop-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./assets/brand/shop-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

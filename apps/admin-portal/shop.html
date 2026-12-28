@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#0f172a">
   <title>PrintSetu · Shop Owner Cloud Portal &amp; QR Poster</title>
   <meta name="description" content="Manage QR-se-Print orders, printable A4 QR standee posters, Windows PC agent pairing, print rates, and subscriptions.">
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/shop-icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/brand/shop-icon-192.png">
+  <link rel="manifest" href="./shop.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -595,12 +597,27 @@
     let orderFilter = "ALL";
     let refreshTimer = null;
 
-    if (new URLSearchParams(location.search).get("android") === "1") {
-      try { sessionStorage.setItem("ps-android", "1"); } catch {}
-    }
+    const sp = new URLSearchParams(location.search);
+    if (sp.get("android") === "1") { try { sessionStorage.setItem("ps-android", "1"); } catch {} }
+    if (sp.get("standalone") === "1") { try { sessionStorage.setItem("ps-standalone", "1"); } catch {} }
+    if (sp.get("app")) { try { sessionStorage.setItem("ps-app", sp.get("app")); } catch {} }
     const isAndroidApp = (() => { try { return sessionStorage.getItem("ps-android") === "1"; } catch { return false; } })();
-    if (isAndroidApp) {
+    const isStandaloneApp = (() => { try { return sessionStorage.getItem("ps-standalone") === "1"; } catch { return false; } })();
+    const appKind = (() => { try { return sessionStorage.getItem("ps-app") || "counter"; } catch { return "counter"; } })();
+    if (isAndroidApp && !isStandaloneApp) {
       ["back-apps-auth", "back-apps-sep", "back-apps-hdr"].forEach((id) => $(id)?.classList.remove("hidden"));
+    }
+    if (isStandaloneApp) {
+      const saLink = document.querySelector('#auth-screen a[href="./super-admin.html"]');
+      if (saLink) {
+        saLink.classList.add("hidden");
+        if (saLink.nextElementSibling?.classList.contains("mut")) saLink.nextElementSibling.classList.add("hidden");
+      }
+      const appsLink = document.querySelector('#auth-screen a[href="../downloads.html"]');
+      if (appsLink) {
+        appsLink.classList.add("hidden");
+        if (appsLink.previousElementSibling?.classList.contains("mut")) appsLink.previousElementSibling.classList.add("hidden");
+      }
     }
 
     $("sb-url").value = sbUrl;
@@ -1314,12 +1331,14 @@
         const r = await fetch(feedBase + "?t=" + Date.now());
         if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
         const m = await r.json();
+        const apkObj = (appKind === "shop" && m.shop?.url) ? m.shop : (m.shop || m.android);
         if (m.windows?.url) $("shop-upd-win").href = m.windows.url;
-        if (m.android?.url) $("shop-upd-apk").href = m.android.url;
+        if (apkObj?.url) $("shop-upd-apk").href = apkObj.url;
         const winMb = m.windows?.size_bytes ? ` (${(m.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
-        const apkMb = m.android?.size_bytes ? ` (${(m.android.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const apkMb = apkObj?.size_bytes ? ` (${(apkObj.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const apkLabel = apkObj === m.shop ? "Shop APK" : "Android APK";
         msg.className = "msg ok";
-        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · Android <b>v${esc(m.android?.version || "—")}</b>${apkMb}. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
+        msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(apkObj?.version || "—")}</b>${apkMb}. ${m.release_url ? `<a href="${esc(m.release_url)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">Release notes ↗</a>` : ""}`;
       } catch (err) {
         msg.className = "msg err";
         msg.textContent = "Could not check updates: " + (err.message || "Network error") + ". Use the download buttons above.";

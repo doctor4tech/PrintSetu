@@ -1,0 +1,19 @@
+{
+  "name": "@printsetu/android-admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Android Super Admin SaaS Console app (com.printsetu.admin).",
+  "scripts": {
+    "sync": "npx cap sync android",
+    "build:apk": "npx cap build android --androidreleasetype APK"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "typescript": "^5.9.0"
+  }
+}

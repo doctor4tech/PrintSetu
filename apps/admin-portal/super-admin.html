@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#0f172a">
   <title>PrintSetu · Super Admin SaaS Console</title>
   <meta name="description" content="Manage PrintSetu multi-tenant print shops, subscription plans, quotas, renewals, and invoices.">
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/admin-icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/brand/admin-icon-192.png">
+  <link rel="manifest" href="./super-admin.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -186,7 +188,7 @@
   <div id="auth-screen" class="auth-wrap">
     <div class="auth-card">
       <div class="auth-head">
-        <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+        <img src="./assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
         <div>
           <h1>PrintSetu Super Admin</h1>
           <p>Multi-tenant SaaS Console · Subscriptions &amp; Billing</p>
@@ -209,10 +211,10 @@
           <input id="sb-key" placeholder="Auto-configured">
         </details>
       </form>
-      <div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;font-size:12.5px">
+      <div id="sa-auth-links" style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;font-size:12.5px">
         <a id="back-apps-auth" class="hidden" href="../index.html" style="color:var(--brand);font-weight:600;text-decoration:none">← All Modes</a>
         <span id="back-apps-sep" class="mut hidden">·</span>
-        <a href="./shop.html" style="color:var(--brand);font-weight:600;text-decoration:none">Shop Portal</a>
+        <a id="sa-shop-link-auth" href="./shop.html" style="color:var(--brand);font-weight:600;text-decoration:none">Shop Portal</a>
       </div>
       <p class="mut" style="margin:10px 0 0;text-align:center">Strict privacy: no default access to customer documents.</p>
     </div>
@@ -223,7 +225,7 @@
     <header>
       <div class="hdr-in">
         <div class="brand">
-          <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+          <img src="./assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
           <div class="brand-txt">
             <div class="brand-title">PrintSetu <span class="brand-tag">Super Admin</span></div>
             <div class="brand-sub" id="sa-meta">—</div>
@@ -231,7 +233,8 @@
         </div>
         <div class="hdr-acts">
           <a class="btn ghost-dark sm hidden" id="back-apps-hdr" href="../index.html">← Apps</a>
-          <a class="btn ghost-dark sm" href="./shop.html">Shop Portal ↗</a>
+          <a class="btn ghost-dark sm" id="sa-shop-link-hdr" href="./shop.html">Shop Portal ↗</a>
+          <button type="button" class="btn ghost-dark sm" id="sa-upd-btn" title="Check for App Updates">↻ Update</button>
           <button type="button" class="btn ghost-dark sm icon" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
           <button type="button" class="btn danger-solid sm" id="logout-btn">Sign Out</button>
         </div>
@@ -369,6 +372,23 @@
     </div>
   </div>
 
+  <!-- APP UPDATE MODAL -->
+  <div id="sa-upd-modal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>PrintSetu Admin Updates</h3>
+        <button type="button" class="btn sec sm icon" id="sa-upd-close" aria-label="Close">✕</button>
+      </div>
+      <div id="sa-upd-cur" class="mut" style="margin-bottom:10px">Checking installed version…</div>
+      <div id="sa-upd-msg" class="msg">Click <b>Check Now</b> to look for the latest PrintSetu Admin APK &amp; release.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn" id="sa-upd-check">↻ Check Now</button>
+        <a class="btn ok hidden" id="sa-upd-dl" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">⬇ Download Admin APK</a>
+        <a class="btn sec" id="sa-upd-all" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">All Downloads ↗</a>
+      </div>
+    </div>
+  </div>
+
   <script src="./cloud-config.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -386,12 +406,17 @@
     let tenantStatusFilter = "ALL";
     let invoiceStatusFilter = "ALL";
 
-    if (new URLSearchParams(location.search).get("android") === "1") {
-      try { sessionStorage.setItem("ps-android", "1"); } catch {}
-    }
+    const sp = new URLSearchParams(location.search);
+    if (sp.get("android") === "1") { try { sessionStorage.setItem("ps-android", "1"); } catch {} }
+    if (sp.get("standalone") === "1") { try { sessionStorage.setItem("ps-standalone", "1"); } catch {} }
+    if (sp.get("app")) { try { sessionStorage.setItem("ps-app", sp.get("app")); } catch {} }
     const isAndroidApp = (() => { try { return sessionStorage.getItem("ps-android") === "1"; } catch { return false; } })();
-    if (isAndroidApp) {
+    const isStandaloneApp = (() => { try { return sessionStorage.getItem("ps-standalone") === "1"; } catch { return false; } })();
+    if (isAndroidApp && !isStandaloneApp) {
       ["back-apps-auth", "back-apps-sep", "back-apps-hdr"].forEach((id) => $(id)?.classList.remove("hidden"));
+    }
+    if (isStandaloneApp) {
+      ["sa-shop-link-auth", "sa-shop-link-hdr"].forEach((id) => $(id)?.classList.add("hidden"));
     }
 
     if (sbUrl) $("sb-url").value = sbUrl;
@@ -775,6 +800,51 @@
         ["tenants", "plans", "invoices"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
       };
     });
+    let saInstalledVer = "web";
+    if (isAndroidApp) {
+      fetch("../app-version.json").then((r) => r.ok ? r.json() : null).then((m) => {
+        if (m?.version) saInstalledVer = String(m.version);
+      }).catch(() => {});
+    }
+    const cmpVer = (a, b) => {
+      const pa = String(a || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      const pb = String(b || "0").replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+      }
+      return 0;
+    };
+    $("sa-upd-btn").onclick = () => {
+      $("sa-upd-cur").textContent = saInstalledVer === "web" ? "Running live web / PWA version" : `Installed: v${saInstalledVer}`;
+      $("sa-upd-modal").classList.remove("hidden");
+    };
+    $("sa-upd-close").onclick = () => $("sa-upd-modal").classList.add("hidden");
+    $("sa-upd-check").onclick = async () => {
+      const btn = $("sa-upd-check");
+      const msg = $("sa-upd-msg");
+      const dl = $("sa-upd-dl");
+      btn.disabled = true; btn.textContent = "Checking…";
+      try {
+        const feedUrl = isAndroidApp ? "https://doctor4tech.github.io/PrintSetu/latest-version.json" : "../latest-version.json";
+        const r = await fetch(feedUrl + "?t=" + Date.now());
+        if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
+        const m = await r.json();
+        const adminObj = m.admin || m.android;
+        if (adminObj?.url) { dl.href = adminObj.url; dl.classList.remove("hidden"); }
+        const mb = adminObj?.size_bytes ? ` (${(adminObj.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const newer = saInstalledVer !== "web" && Boolean(adminObj?.version && cmpVer(adminObj.version, saInstalledVer) > 0);
+        msg.className = "msg ok";
+        msg.textContent = newer
+          ? `Update available! Admin APK v${adminObj.version}${mb} (${m.release_tag || ""}). Tap Download Admin APK to update.`
+          : `Latest release: ${m.release_tag || "latest"} · Admin APK v${adminObj?.version || "—"}${mb}.`;
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = "Update check failed: " + (err.message || "Network error");
+      } finally {
+        btn.disabled = false; btn.textContent = "↻ Check Now";
+      }
+    };
+
     $("refresh-btn").onclick = loadAll;
     $("logout-btn").onclick = () => { localStorage.removeItem("ps-sa-jwt"); location.reload(); };
 
