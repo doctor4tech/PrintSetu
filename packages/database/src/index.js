@@ -6,7 +6,17 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_PRICING_CONFIG } from "@printsetu/pricing-engine";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_MIGRATIONS_DIR = resolve(__dirname, "../../../database/migrations");
+function resolveDefaultMigrationsDir() {
+  if (process.env.PRINTSETU_MIGRATIONS_DIR && existsSync(process.env.PRINTSETU_MIGRATIONS_DIR)) {
+    return resolve(process.env.PRINTSETU_MIGRATIONS_DIR);
+  }
+  const candidates = [
+    resolve(__dirname, "../../../database/migrations"),    // workspace: packages/database/src
+    resolve(__dirname, "../../../../database/migrations"), // bundled: node_modules/@printsetu/database/src
+  ];
+  return candidates.find((p) => existsSync(p)) || candidates[0];
+}
+export const DEFAULT_MIGRATIONS_DIR = resolveDefaultMigrationsDir();
 
 export function openDatabase(dbPath, { migrationsDir = DEFAULT_MIGRATIONS_DIR } = {}) {
   if (dbPath !== ":memory:") {

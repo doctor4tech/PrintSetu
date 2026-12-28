@@ -9,7 +9,11 @@ on:
       - "apps/customer-portal/**"
       - "apps/admin-portal/**"
       - "packages/**"
+      - "database/migrations/**"
       - "installers/windows/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-windows-agent.yml"
 
 permissions:
   contents: read
@@ -17,18 +21,174 @@ permissions:
 jobs:
   build-installer:
     runs-on: windows-latest
+    env:
+      SUMATRA_VERSION: "3.6.1"
     steps:
       - uses: actions/checkout@v4
-      - name: Build Inno Setup installer
+
+      - name: Download latest Node.js 22 LTS (SHA-256 verified)
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $dl = Join-Path $env:RUNNER_TEMP "ps-dl"
+          New-Item -ItemType Directory -Force installers/windows/build, $dl | Out-Null
+
+          $index = Invoke-RestMethod "https://nodejs.org/dist/index.json"
+          $release = $index | Where-Object { $_.version -match '^v22\.' -and $_.lts } | Select-Object -First 1
+          if (-not $release) { throw "Could not resolve latest Node.js 22 LTS release." }
+          $ver = $release.version
+          Write-Host "Using Node.js $ver (LTS: $($release.lts))"
+
+          $zip = "node-$ver-win-x64.zip"
+          Invoke-WebRequest "https://nodejs.org/dist/$ver/$zip" -OutFile "$dl/$zip"
+          Invoke-WebRequest "https://nodejs.org/dist/$ver/SHASUMS256.txt" -OutFile "$dl/SHASUMS256.txt"
+          $expected = ((Get-Content "$dl/SHASUMS256.txt" | Where-Object { $_ -match [regex]::Escape($zip) + '$' }) -split '\s+')[0]
+          $actual = (Get-FileHash "$dl/$zip" -Algorithm SHA256).Hash.ToLower()
+          if (-not $expected -or $expected -ne $actual) {
+            throw "Node.js SHA-256 mismatch (expected $expected, got $actual)"
+          }
+          Write-Host "Verified Node.js SHA-256: $actual"
+
+          Expand-Archive "$dl/$zip" -DestinationPath "$dl/node" -Force
+          Copy-Item "$dl/node/node-$ver-win-x64/node.exe" installers/windows/build/node.exe -Force
+          & installers/windows/build/node.exe -e "import('node:sqlite').then(m => { const d = new m.DatabaseSync(':memory:'); console.log('bundled node:sqlite OK'); })"
+          if ($LASTEXITCODE -ne 0) { throw "Bundled node.exe does not support node:sqlite" }
+
+      - name: Download portable SumatraPDF (x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dl = Join-Path $env:RUNNER_TEMP "ps-dl"
+          New-Item -ItemType Directory -Force installers/windows/build, $dl | Out-Null
+
+          $zip = "SumatraPDF-$env:SUMATRA_VERSION-64.zip"
+          Invoke-WebRequest "https://www.sumatrapdfreader.org/dl/rel/$env:SUMATRA_VERSION/$zip" -OutFile "$dl/$zip"
+          $hash = (Get-FileHash "$dl/$zip" -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SumatraPDF $env:SUMATRA_VERSION SHA-256: $hash"
+
+          Expand-Archive "$dl/$zip" -DestinationPath "$dl/sumatra" -Force
+          $exe = Get-ChildItem "$dl/sumatra" -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "SumatraPDF.exe not found in archive" }
+          Copy-Item $exe.FullName installers/windows/build/SumatraPDF.exe -Force
+
+      - name: Stage symlink-free production node_modules
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rootPkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $pdfLibVer = $rootPkg.dependencies.'pdf-lib'
+          if (-not $pdfLibVer) { throw "pdf-lib version missing from root package.json" }
+
+          $stage = Join-Path $env:RUNNER_TEMP "ps-deps"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force $stage | Out-Null
+
+          @{
+            name = "printsetu-bundle-deps"
+            private = $true
+            type = "module"
+            dependencies = @{ "pdf-lib" = $pdfLibVer }
+          } | ConvertTo-Json -Depth 4 | Set-Content "$stage/package.json" -Encoding UTF8
+
+          Push-Location $stage
+          npm install --omit=dev --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install for bundled deps failed" }
+          Pop-Location
+
+          $dest = "installers/windows/build/node_modules"
+          if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$stage/node_modules/*" $dest -Recurse -Force
+
+          # Copy workspace packages as real directories (no NTFS junctions/symlinks)
+          $scopeDir = Join-Path $dest "@printsetu"
+          New-Item -ItemType Directory -Force $scopeDir | Out-Null
+          Get-ChildItem packages -Directory | ForEach-Object {
+            Copy-Item $_.FullName (Join-Path $scopeDir $_.Name) -Recurse -Force
+          }
+
+          # Remove any nested node_modules inside copied workspace packages
+          Get-ChildItem $scopeDir -Directory | ForEach-Object {
+            $nm = Join-Path $_.FullName "node_modules"
+            if (Test-Path $nm) { Remove-Item $nm -Recurse -Force }
+          }
+
+          Write-Host "Staged bundled node_modules:"
+          Get-ChildItem $scopeDir | Select-Object -ExpandProperty Name
+
+      - name: Smoke-test bundled Windows runtime layout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $mockRoot = Join-Path $env:RUNNER_TEMP "ps-install-smoke"
+          $mockData = Join-Path $env:RUNNER_TEMP "ps-data-smoke"
+          if (Test-Path $mockRoot) { Remove-Item $mockRoot -Recurse -Force }
+          if (Test-Path $mockData) { Remove-Item $mockData -Recurse -Force }
+          New-Item -ItemType Directory -Force $mockRoot, $mockData | Out-Null
+
+          Copy-Item package.json $mockRoot/
+          Copy-Item apps/windows-agent "$mockRoot/apps/windows-agent" -Recurse -Force
+          Copy-Item apps/customer-portal "$mockRoot/apps/customer-portal" -Recurse -Force
+          Copy-Item apps/admin-portal "$mockRoot/apps/admin-portal" -Recurse -Force
+          Copy-Item database/migrations "$mockRoot/database/migrations" -Recurse -Force
+          Copy-Item installers/windows/build/node.exe "$mockRoot/node.exe"
+          Copy-Item installers/windows/build/SumatraPDF.exe "$mockRoot/SumatraPDF.exe"
+          Copy-Item installers/windows/build/node_modules "$mockRoot/node_modules" -Recurse -Force
+
+          $env:PRINTSETU_DATA_DIR = $mockData
+          $env:PRINTSETU_DRY_RUN = "true"
+          $env:PRINTSETU_HOST = "127.0.0.1"
+          $env:PRINTSETU_PORT = "4799"
+          $env:PRINTSETU_SUMATRA_PATH = "$mockRoot/SumatraPDF.exe"
+
+          $outLog = Join-Path $env:RUNNER_TEMP "ps-smoke-out.log"
+          $errLog = Join-Path $env:RUNNER_TEMP "ps-smoke-err.log"
+          $proc = Start-Process -FilePath "$mockRoot/node.exe" -ArgumentList "`"$mockRoot/apps/windows-agent/src/cli.js`"" -WorkingDirectory $mockRoot -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru -NoNewWindow
+          try {
+            $ok = $false
+            for ($i = 0; $i -lt 20; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $resp = Invoke-RestMethod "http://127.0.0.1:4799/api/health" -TimeoutSec 2
+                if ($resp.ok -eq $true -and $resp.product -eq "PrintSetu") {
+                  Write-Host "Smoke test PASS: $($resp | ConvertTo-Json -Compress)"
+                  $ok = $true
+                  break
+                }
+              } catch {}
+            }
+            if (-not $ok) {
+              if (Test-Path $outLog) { Write-Host "--- STDOUT ---"; Get-Content $outLog }
+              if (Test-Path $errLog) { Write-Host "--- STDERR ---"; Get-Content $errLog }
+              throw "Bundled PrintSetu Agent failed health check smoke test."
+            }
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - name: Stamp version and build Inno Setup installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "0.1.$env:GITHUB_RUN_NUMBER"
+          $issPath = "installers/windows/PrintSetu-Setup.iss"
+          (Get-Content $issPath -Raw) -replace '#define AppVersion "[^"]+"', "#define AppVersion `"$version`"" | Set-Content -Path $issPath -Encoding UTF8 -NoNewline
+
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
-          New-Item -ItemType Directory -Force installers/windows/build, installers/windows/output | Out-Null
-          & $iscc "installers/windows/PrintSetu-Setup.iss"
+          & $iscc $issPath
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
-          Get-FileHash installers/windows/output/PrintSetu-Setup.exe -Algorithm SHA256
+
+          $exePath = "installers/windows/output/PrintSetu-Setup.exe"
+          $sha = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
+          "$sha  PrintSetu-Setup.exe" | Set-Content -Path "$exePath.sha256" -Encoding ASCII
+          Write-Host "Built $exePath (version $version)"
+          Write-Host "SHA-256: $sha"
+          Get-Item $exePath, "$exePath.sha256" | Select-Object Name, Length
+
       - uses: actions/upload-artifact@v4
         with:
           name: PrintSetu-Setup-Windows
-          path: installers/windows/output/PrintSetu-Setup.exe
+          path: |
+            installers/windows/output/PrintSetu-Setup.exe
+            installers/windows/output/PrintSetu-Setup.exe.sha256
