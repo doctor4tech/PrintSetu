@@ -1,6 +1,6 @@
 # Standalone PrintSetu Supabase Configuration
 # Replace project_id with your own dedicated PrintSetu Supabase project ref when linking.
-project_id = "printsetu-standalone"
+project_id = "aentgtjbgwhjksjcjuio"
 
 [api]
 enabled = true

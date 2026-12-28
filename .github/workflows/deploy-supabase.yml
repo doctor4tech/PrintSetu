@@ -1,0 +1,99 @@
+name: Deploy Supabase SaaS
+
+on:
+  workflow_dispatch:
+    inputs:
+      super_admin_email:
+        description: "Existing Supabase Auth user email to promote to PLATFORM_ADMIN (optional)"
+        required: false
+        default: "rajkumargaur54@gmail.com"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Migrate DB & Deploy printsetu-api
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_PROJECT_REF: aentgtjbgwhjksjcjuio
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require SUPABASE_ACCESS_TOKEN secret
+        run: |
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::Add SUPABASE_ACCESS_TOKEN under Repository Settings -> Secrets and variables -> Actions first."
+            exit 1
+          fi
+
+      - name: Run SQL migrations via Supabase Management API
+        run: |
+          set -euo pipefail
+          for f in supabase/migrations/*.sql; do
+            echo "Applying $f..."
+            jq -n --rawfile q "$f" '{query: $q}' > /tmp/payload.json
+            code=$(curl -sS -o /tmp/resp.json -w "%{http_code}" \
+              -X POST "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query" \
+              -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data-binary @/tmp/payload.json)
+            if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+              echo "::error::Migration $f failed (HTTP $code): $(cat /tmp/resp.json)"
+              exit 1
+            fi
+          done
+          echo "All migrations applied."
+
+      - name: Deploy printsetu-api Edge Function (verify_jwt=false)
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Push Edge Function
+        run: |
+          supabase functions deploy printsetu-api --project-ref "${SUPABASE_PROJECT_REF}" --no-verify-jwt
+
+      - name: Promote Super Admin (if Auth user exists)
+        env:
+          SA_EMAIL: ${{ inputs.super_admin_email }}
+        run: |
+          if [ -z "${SA_EMAIL:-}" ]; then
+            echo "No super_admin_email provided; skipping."
+            exit 0
+          fi
+          if ! [[ "$SA_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+            echo "::error::Invalid email format for super_admin_email."
+            exit 1
+          fi
+          SQL="insert into public.ps_platform_admins (user_id, role_code, full_name)
+               select id, 'PLATFORM_ADMIN', coalesce(raw_user_meta_data->>'full_name', 'Super Admin')
+               from auth.users where lower(email) = lower('${SA_EMAIL}')
+               on conflict (user_id) do update set role_code = 'PLATFORM_ADMIN', is_active = true
+               returning user_id, role_code;"
+          jq -n --arg q "$SQL" '{query: $q}' > /tmp/sa.json
+          code=$(curl -sS -o /tmp/sa_resp.json -w "%{http_code}" \
+            -X POST "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/sa.json)
+          echo "HTTP=$code"
+          cat /tmp/sa_resp.json
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then exit 1; fi
+
+      - name: Smoke-test deployed Edge Function
+        run: |
+          set -euo pipefail
+          ANON_KEY=$(curl -sS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys" \
+            | jq -r 'map(select(.name == "anon")) | .[0].api_key // empty')
+          if [ -z "$ANON_KEY" ]; then
+            echo "Anon key not returned; skipping live POST smoke test."
+            exit 0
+          fi
+          curl -sfS -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
+            -H "Content-Type: application/json" \
+            -H "apikey: ${ANON_KEY}" \
+            -H "Authorization: Bearer ${ANON_KEY}" \
+            -d '{"action":"admin-plans-list"}' | jq '.plans | map({id, name, price_monthly_paise})'
