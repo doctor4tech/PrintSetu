@@ -29,15 +29,19 @@
         <p class="muted" style="margin-top:0">Upload Front &amp; Back photos of any ID card. Even if tilted on a table, PrintSetu auto-detects edges, straightens, crops, and places both sides on A4 at exact physical size (<strong>85.6 × 54 mm</strong>).</p>
         <div class="grid2">
           <div class="slot">
-            <div class="top"><b>Front side *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ 90°</button></span></div>
+            <div class="top"><b>Front side *</b><span class="acts"><button type="button" id="autoF">✨ Auto</button><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ 90°</button></span></div>
             <input type="file" id="fF" accept="image/jpeg,image/png,image/webp" style="margin-top:8px">
             <div class="fine"><span class="muted">Tilt:</span><button type="button" id="lessF">−1°</button><b id="angleF">0°</b><button type="button" id="moreF">+1°</button><button type="button" id="resetF">Reset</button></div>
           </div>
           <div class="slot">
-            <div class="top"><b>Back side</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ 90°</button></span></div>
+            <div class="top"><b>Back side</b><span class="acts"><button type="button" id="autoB">✨ Auto</button><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ 90°</button></span></div>
             <input type="file" id="fB" accept="image/jpeg,image/png,image/webp" style="margin-top:8px">
             <div class="fine"><span class="muted">Tilt:</span><button type="button" id="lessB">−1°</button><b id="angleB">0°</b><button type="button" id="moreB">+1°</button><button type="button" id="resetB">Reset</button></div>
           </div>
+        </div>
+        <div class="row" style="margin-top:8px;align-items:center">
+          <button type="button" class="tab on" id="idOrientLand" style="padding:7px 10px">▬ Landscape (85.6 × 54 mm)</button>
+          <button type="button" class="tab" id="idOrientPort" style="padding:7px 10px">▮ Portrait (54 × 85.6 mm)</button>
         </div>
         <div class="row" style="margin-top:6px;align-items:center">
           <label class="chk"><input type="checkbox" id="ac" checked> Auto crop + straighten</label>
@@ -100,6 +104,16 @@
       notify(t, k);
     };
 
+    let cardOrient = "landscape"; // "landscape" (85.6x54mm) | "portrait" (54x85.6mm)
+    const setCardOrient = (o) => {
+      cardOrient = o === "portrait" ? "portrait" : "landscape";
+      q("idOrientLand").classList.toggle("on", cardOrient === "landscape");
+      q("idOrientPort").classList.toggle("on", cardOrient === "portrait");
+      renderId();
+    };
+    q("idOrientLand").onclick = () => setCardOrient("landscape");
+    q("idOrientPort").onclick = () => setCardOrient("portrait");
+
     q("idSubScan").onclick = () => {
       q("idSubScan").classList.add("on"); q("idSubMake").classList.remove("on");
       q("idScanPane").classList.remove("hide"); q("idMakePane").classList.add("hide");
@@ -111,13 +125,15 @@
     };
 
     const slots = {
-      front: { bmp: null, crop: null, rot: 0, enh: null, triedEnh: false },
-      back: { bmp: null, crop: null, rot: 0, enh: null, triedEnh: false },
+      front: { bmp: null, crop: null, quad: null, warped: null, rot: 0, enh: null, triedEnh: false },
+      back: { bmp: null, crop: null, quad: null, warped: null, rot: 0, enh: null, triedEnh: false },
     };
 
     function drawCard(ctx, slot, x, y, w, h, auto) {
-      const [BW, BH] = S.dimsOf(slot.bmp);
-      const src = slot.enh || slot.bmp;
+      const useWarped = auto && slot.warped;
+      const baseSrc = useWarped ? slot.warped : slot.bmp;
+      const src = slot.enh || baseSrc;
+      const [BW, BH] = S.dimsOf(src);
       const user = ((slot.rot % 360) + 360) % 360;
       const [tw, th] = user % 180 ? [h, w] : [w, h];
       ctx.save();
@@ -125,14 +141,20 @@
       ctx.clip();
       ctx.translate(x + w / 2, y + h / 2);
       ctx.rotate(user * Math.PI / 180);
-      if (auto && slot.crop) {
+      if (useWarped) {
+        const sc = Math.max(tw / BW, th / BH);
+        ctx.scale(sc, sc);
+        ctx.drawImage(src, -BW / 2, -BH / 2, BW, BH);
+      } else if (auto && slot.crop) {
         const r = slot.crop, sa = r.w / r.h, ta = tw / th;
         let sx, sy;
         if (Math.abs(sa / ta - 1) < 0.08) { sx = tw / r.w; sy = th / r.h; }
         else { sx = sy = Math.max(tw / r.w, th / r.h); }
         ctx.scale(sx, sy); ctx.rotate(-r.a); ctx.drawImage(src, -r.cx, -r.cy, BW, BH);
       } else {
-        const turn = (user % 180 ? BH / BW : BW / BH) < 1 ? Math.PI / 2 : 0;
+        const wantPort = cardOrient === "portrait";
+        const isPort = (user % 180 ? BH / BW : BW / BH) < 1;
+        const turn = wantPort !== isPort ? Math.PI / 2 : 0;
         const [pw, ph] = turn ? [BH, BW] : [BW, BH];
         const sc = Math.max(tw / pw, th / ph);
         ctx.rotate(turn); ctx.scale(sc, sc); ctx.drawImage(src, -BW / 2, -BH / 2, BW, BH);
@@ -147,13 +169,22 @@
     function renderId() {
       const cv = q("idcv"), ctx = cv.getContext("2d"), auto = q("ac").checked;
       ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
-      const CW = 1011, CH = 638, x = Math.round((cv.width - CW) / 2);
-      let y = 330;
-      for (const k of ["front", "back"]) {
-        const sl = slots[k];
+      const isPort = cardOrient === "portrait";
+      const CW = isPort ? 638 : 1011;
+      const CH = isPort ? 1011 : 638;
+      const hasBack = Boolean(slots.back.bmp);
+      const positions = isPort
+        ? (hasBack
+          ? [{ k: "front", x: Math.round((cv.width - CW * 2 - 140) / 2), y: 520 }, { k: "back", x: Math.round((cv.width - CW * 2 - 140) / 2) + CW + 140, y: 520 }]
+          : [{ k: "front", x: Math.round((cv.width - CW) / 2), y: 520 }])
+        : [{ k: "front", x: Math.round((cv.width - CW) / 2), y: 330 }, { k: "back", x: Math.round((cv.width - CW) / 2), y: 330 + CH + 160 }];
+
+      for (const pos of positions) {
+        const sl = slots[pos.k];
         if (sl.bmp && q("enId").checked && !sl.enh) {
-          sl.enh = S.enhanceAuto(S.toCanvas(sl.bmp));
-          if (!sl.crop && !sl.triedEnh) {
+          const base = auto && sl.warped ? sl.warped : sl.bmp;
+          sl.enh = S.enhanceAuto(S.toCanvas(base));
+          if (!sl.crop && !sl.warped && !sl.triedEnh) {
             sl.triedEnh = true;
             const [OW] = S.dimsOf(sl.bmp), f2 = OW / sl.enh.width, c2 = S.detectCrop(sl.enh);
             if (c2) sl.crop = { cx: c2.cx * f2, cy: c2.cy * f2, w: c2.w * f2, h: c2.h * f2, a: c2.a, confidence: c2.confidence };
@@ -161,29 +192,51 @@
         }
         if (sl.bmp && !q("enId").checked) sl.enh = null;
         if (!sl.bmp) {
-          if (k === "front") {
+          if (pos.k === "front") {
             ctx.fillStyle = "#94a3b8"; ctx.font = "64px system-ui, sans-serif";
-            ctx.textAlign = "center"; ctx.fillText("Upload Front ID card photo", cv.width / 2, y + CH / 2);
+            ctx.textAlign = "center"; ctx.fillText("Upload Front ID card photo", cv.width / 2, pos.y + CH / 2);
           }
           continue;
         }
-        drawCard(ctx, sl, x, y, CW, CH, auto);
-        y += CH + 160;
+        drawCard(ctx, sl, pos.x, pos.y, CW, CH, auto);
+      }
+    }
+
+    function autoDetectSlot(k, quiet = false) {
+      const sl = slots[k];
+      if (!sl.bmp) { if (!quiet) say("Upload a photo for this side first.", "info"); return; }
+      sl.quad = null; sl.warped = null; sl.crop = null; sl.enh = null; sl.triedEnh = false;
+      // 1. Try 4-corner perspective detection first (fixes angled/tilted photos!)
+      const dq = S.detectCardQuad ? S.detectCardQuad(sl.bmp) : null;
+      if (dq) {
+        sl.quad = dq.quad;
+        sl.warped = S.warpQuad(sl.bmp, dq.quad);
+        if (!quiet) say("Perspective auto-straightened! Tap ✂ Crop to fine-tune corners.", "ok");
+        if (k === "front" && dq.orientation && dq.orientation !== cardOrient) setCardOrient(dq.orientation);
+        return;
+      }
+      // 2. Fallback to rotated + edge-refined CR80 bounding box
+      sl.crop = S.detectCrop(sl.bmp);
+      if (sl.crop) {
+        if (k === "front" && sl.crop.orientation && sl.crop.orientation !== cardOrient) setCardOrient(sl.crop.orientation);
+        if (!quiet) say("Card edges detected & straightened!", "ok");
+      } else if (q("ac").checked) {
+        say("Card edges not clearly detected — tap ✂ Crop and use ◇ 4-Corner or Landscape/Portrait.", "info");
       }
     }
 
     async function pickSlot(k, file) {
       const sl = slots[k];
-      sl.bmp = null; sl.crop = null; sl.rot = 0; sl.enh = null; sl.triedEnh = false;
+      sl.bmp = null; sl.crop = null; sl.quad = null; sl.warped = null; sl.rot = 0; sl.enh = null; sl.triedEnh = false;
       if (file) {
         if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { say("Choose a JPG, PNG, or WEBP image.", "err"); }
         else {
           try {
             sl.bmp = await S.loadBitmap(file);
-            sl.crop = S.detectCrop(sl.bmp);
-            if (!sl.crop && q("ac").checked) {
-              say("Card edges not clearly detected — use ✂ Crop to adjust manually.", "info");
-            } else if (sl.crop) {
+            autoDetectSlot(k, true);
+            if (!sl.quad && !sl.crop && q("ac").checked) {
+              say("Card edges not clearly detected — tap ✂ Crop (Landscape, Portrait, or 4-Corner).", "info");
+            } else {
               q("idScanMsg").classList.add("hidden");
             }
           } catch (e) { say(e.message, "err"); }
@@ -199,6 +252,7 @@
       q("less" + cap).onclick = () => { slot.rot -= 1; update(); };
       q("more" + cap).onclick = () => { slot.rot += 1; update(); };
       q("reset" + cap).onclick = () => { slot.rot = 0; update(); };
+      q("auto" + cap).onclick = () => { autoDetectSlot(key, false); q("ac").checked = true; renderId(); };
     }
     bindFine("front"); bindFine("back");
 
@@ -212,15 +266,29 @@
       if (!sl.bmp) { say("Upload a photo for this side first.", "info"); return; }
       const [W, H] = S.dimsOf(sl.bmp);
       let init = null;
-      if (sl.crop) {
+      if (sl.quad) {
+        init = { quad: sl.quad };
+      } else if (sl.crop) {
         const c = sl.crop, ca = Math.abs(Math.cos(c.a)), sa = Math.abs(Math.sin(c.a));
         const bw = c.w * ca + c.h * sa, bh = c.w * sa + c.h * ca;
         init = { x: Math.max(0, c.cx - bw / 2), y: Math.max(0, c.cy - bh / 2), w: Math.min(W, bw), h: Math.min(H, bh) };
       }
-      const res = await S.cropDialog(sl.enh || sl.bmp, init, true);
+      const res = await S.cropDialog(sl.bmp, init, true, { orientation: cardOrient, allowQuad: true });
       if (!res) return;
-      const port = res.h > res.w * 1.05;
-      sl.crop = { cx: res.x + res.w / 2, cy: res.y + res.h / 2, w: port ? res.h : res.w, h: port ? res.w : res.h, a: port ? -Math.PI / 2 : 0, confidence: 1 };
+      sl.enh = null;
+      if (res.quad) {
+        sl.quad = res.quad;
+        sl.warped = S.warpQuad(sl.bmp, res.quad);
+        sl.crop = null;
+        const [ww, wh] = S.dimsOf(sl.warped);
+        const detOrient = wh > ww * 1.05 ? "portrait" : "landscape";
+        if (k === "front") setCardOrient(detOrient);
+      } else {
+        sl.quad = null; sl.warped = null;
+        const port = res.h > res.w * 1.05;
+        sl.crop = { cx: res.x + res.w / 2, cy: res.y + res.h / 2, w: res.w, h: res.h, a: 0, confidence: 1, orientation: port ? "portrait" : "landscape" };
+        if (k === "front") setCardOrient(res.orientation || (port ? "portrait" : "landscape"));
+      }
       q("ac").checked = true;
       renderId();
     }

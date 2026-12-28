@@ -177,18 +177,32 @@
 
   const ENHANCERS = { auto: enhanceAuto, doc: enhanceDoc };
 
-  /* ---------- touch / pointer 4-corner manual crop modal ---------- */
-  function cropDialog(bmp, init, lockRatio) {
+  /* ---------- touch / pointer crop + 4-corner perspective straighten modal ---------- */
+  function cropDialog(bmp, init, lockRatio, opts = {}) {
     return new Promise((resolve) => {
       const [W, H] = dimsOf(bmp);
+      const isCardMode = !!lockRatio;
+      const allowQuad = opts.allowQuad !== false && isCardMode;
+      const startQuad = Array.isArray(init?.quad) && init.quad.length === 4 ? init.quad : null;
+      let mode = startQuad ? "quad" : "rect"; // "rect" | "quad"
+      let orientation = opts.orientation === "portrait" ? "portrait" : "landscape"; // "landscape" | "portrait" | "free"
+      if (init && !startQuad && init.h > init.w * 1.05) orientation = "portrait";
+
       const ov = document.createElement("div");
       ov.id = "psCropModal";
       ov.innerHTML =
-        '<div class="cbox"><div class="mut" style="color:#e2e8f0;text-align:center">Drag corners to crop. Drag inside to move.</div>' +
+        '<div class="cbox" style="width:min(100%,620px)">' +
+        '<div style="color:#e2e8f0;font-size:13px;font-weight:600;text-align:center" id="psCropHint">Drag corners to crop. Drag inside to move.</div>' +
+        '<div class="crow" style="margin-bottom:2px">' +
+        `<button type="button" data-a="land" class="${orientation === "landscape" && mode === "rect" ? "pri" : ""}">▬ Landscape</button>` +
+        `<button type="button" data-a="port" class="${orientation === "portrait" && mode === "rect" ? "pri" : ""}">▮ Portrait</button>` +
+        '<button type="button" data-a="free">⬚ Free</button>' +
+        (allowQuad ? `<button type="button" data-a="quad" class="${mode === "quad" ? "pri" : ""}">◇ 4-Corner</button>` : "") +
+        (isCardMode ? '<button type="button" data-a="auto">✨ Auto</button>' : "") +
+        "</div>" +
         "<canvas></canvas>" +
         '<div class="crow">' +
         '<button type="button" data-a="full">Full Photo</button>' +
-        (lockRatio ? '<button type="button" data-a="lock">Ratio lock: ON</button><button type="button" data-a="flip">⇄ Portrait/Landscape</button>' : "") +
         '<button type="button" data-a="cancel">Cancel</button>' +
         '<button type="button" data-a="ok" class="pri">✔ Apply Crop</button>' +
         "</div></div>";
@@ -196,45 +210,130 @@
 
       const cv = ov.querySelector("canvas");
       const ctx = cv.getContext("2d");
-      const k = Math.min(Math.min(innerWidth - 24, 560) / W, Math.max(200, innerHeight * 0.6) / H);
-      cv.width = Math.round(W * k);
-      cv.height = Math.round(H * k);
+      const hint = ov.querySelector("#psCropHint");
+      const k = Math.min(Math.min(innerWidth - 24, 580) / W, Math.max(220, innerHeight * 0.56) / H);
+      cv.width = Math.max(80, Math.round(W * k));
+      cv.height = Math.max(80, Math.round(H * k));
 
-      let ratio = lockRatio ? 1.586 : 0;
-      let locked = !!lockRatio;
-      let r = init ? { x: init.x * k, y: init.y * k, w: init.w * k, h: init.h * k } : null;
+      const CARD_RATIO = 85.6 / 54; // 1.5852 CR80
+      let ratio = orientation === "portrait" ? 1 / CARD_RATIO : CARD_RATIO;
+      let locked = isCardMode;
+      let r = init && !startQuad && typeof init.w === "number"
+        ? { x: init.x * k, y: init.y * k, w: init.w * k, h: init.h * k }
+        : null;
+      let quad = startQuad
+        ? startQuad.map(([px, py]) => [px * k, py * k])
+        : [[cv.width * 0.1, cv.height * 0.15], [cv.width * 0.9, cv.height * 0.15], [cv.width * 0.9, cv.height * 0.85], [cv.width * 0.1, cv.height * 0.85]];
+
+      const syncModeBtns = () => {
+        ov.querySelectorAll("[data-a='land'],[data-a='port'],[data-a='free'],[data-a='quad']").forEach((b) => b.classList.remove("pri"));
+        if (mode === "quad") {
+          ov.querySelector("[data-a='quad']")?.classList.add("pri");
+          hint.textContent = "Drag the 4 green corners onto the exact card corners to straighten perspective.";
+        } else {
+          const activeKey = !locked ? "free" : orientation === "portrait" ? "port" : "land";
+          ov.querySelector(`[data-a='${activeKey}']`)?.classList.add("pri");
+          hint.textContent = locked
+            ? `CR80 ${orientation === "portrait" ? "Portrait (54×85.6 mm)" : "Landscape (85.6×54 mm)"} — drag corners or inside to move.`
+            : "Free crop — drag any corner to crop, or drag inside to move.";
+        }
+      };
+
       const fitRatio = () => {
         const cx = r ? r.x + r.w / 2 : cv.width / 2;
         const cy = r ? r.y + r.h / 2 : cv.height / 2;
-        const w = Math.min(cv.width * 0.86, cv.height * 0.86 * ratio);
+        const w = Math.min(cv.width * 0.88, cv.height * 0.88 * ratio);
         const h = w / ratio;
         r = { x: Math.max(0, Math.min(cv.width - w, cx - w / 2)), y: Math.max(0, Math.min(cv.height - h, cy - h / 2)), w, h };
+      };
+      const rectToQuad = () => {
+        quad = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]];
+      };
+      const quadToRect = () => {
+        const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
+        const x = Math.max(0, Math.min(...xs)), y = Math.max(0, Math.min(...ys));
+        const x2 = Math.min(cv.width, Math.max(...xs)), y2 = Math.min(cv.height, Math.max(...ys));
+        r = { x, y, w: Math.max(30, x2 - x), h: Math.max(30, y2 - y) };
       };
       if (!r) {
         if (locked) fitRatio();
         else r = { x: cv.width * 0.08, y: cv.height * 0.08, w: cv.width * 0.84, h: cv.height * 0.84 };
       }
+      if (!startQuad) rectToQuad();
 
       const HS = 14;
+      const drawHandle = (px, py) => {
+        ctx.beginPath();
+        ctx.arc(px, py, HS, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(16,185,129,0.92)";
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // Crisp center crosshair
+        ctx.beginPath();
+        ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py);
+        ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      };
+
       const draw = () => {
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
-        ctx.fillStyle = "rgba(2,20,42,.6)";
-        ctx.fillRect(0, 0, cv.width, r.y);
-        ctx.fillRect(0, r.y + r.h, cv.width, cv.height - r.y - r.h);
-        ctx.fillRect(0, r.y, r.x, r.h);
-        ctx.fillRect(r.x + r.w, r.y, cv.width - r.x - r.w, r.h);
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(r.x, r.y, r.w, r.h);
-        ctx.fillStyle = "#10b981";
-        for (const [px, py] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+        if (mode === "quad") {
+          ctx.save();
+          ctx.fillStyle = "rgba(2,20,42,.58)";
           ctx.beginPath();
-          ctx.arc(px, py, HS, 0, 7);
-          ctx.fill();
-          ctx.strokeStyle = "#fff";
-          ctx.lineWidth = 2;
+          ctx.rect(0, 0, cv.width, cv.height);
+          ctx.moveTo(quad[0][0], quad[0][1]);
+          ctx.lineTo(quad[1][0], quad[1][1]);
+          ctx.lineTo(quad[2][0], quad[2][1]);
+          ctx.lineTo(quad[3][0], quad[3][1]);
+          ctx.closePath();
+          ctx.fill("evenodd");
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(quad[0][0], quad[0][1]);
+          for (let i = 1; i < 4; i++) ctx.lineTo(quad[i][0], quad[i][1]);
+          ctx.closePath();
           ctx.stroke();
+          // Faint alignment diagonals / thirds
+          ctx.strokeStyle = "rgba(255,255,255,.35)";
+          ctx.lineWidth = 1;
+          for (const t of [1 / 3, 2 / 3]) {
+            const ax = quad[0][0] + (quad[1][0] - quad[0][0]) * t, ay = quad[0][1] + (quad[1][1] - quad[0][1]) * t;
+            const bx = quad[3][0] + (quad[2][0] - quad[3][0]) * t, by = quad[3][1] + (quad[2][1] - quad[3][1]) * t;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+            const cx2 = quad[0][0] + (quad[3][0] - quad[0][0]) * t, cy2 = quad[0][1] + (quad[3][1] - quad[0][1]) * t;
+            const dx2 = quad[1][0] + (quad[2][0] - quad[1][0]) * t, dy2 = quad[1][1] + (quad[2][1] - quad[1][1]) * t;
+            ctx.beginPath(); ctx.moveTo(cx2, cy2); ctx.lineTo(dx2, dy2); ctx.stroke();
+          }
+          ctx.restore();
+          quad.forEach(([px, py]) => drawHandle(px, py));
+        } else {
+          ctx.fillStyle = "rgba(2,20,42,.58)";
+          ctx.fillRect(0, 0, cv.width, r.y);
+          ctx.fillRect(0, r.y + r.h, cv.width, cv.height - r.y - r.h);
+          ctx.fillRect(0, r.y, r.x, r.h);
+          ctx.fillRect(r.x + r.w, r.y, cv.width - r.x - r.w, r.h);
+          // Rule of thirds grid
+          ctx.strokeStyle = "rgba(255,255,255,.38)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(r.x + r.w / 3, r.y); ctx.lineTo(r.x + r.w / 3, r.y + r.h);
+          ctx.moveTo(r.x + (r.w * 2) / 3, r.y); ctx.lineTo(r.x + (r.w * 2) / 3, r.y + r.h);
+          ctx.moveTo(r.x, r.y + r.h / 3); ctx.lineTo(r.x + r.w, r.y + r.h / 3);
+          ctx.moveTo(r.x, r.y + (r.h * 2) / 3); ctx.lineTo(r.x + r.w, r.y + (r.h * 2) / 3);
+          ctx.stroke();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(r.x, r.y, r.w, r.h);
+          for (const [px, py] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+            drawHandle(px, py);
+          }
         }
       };
 
@@ -250,17 +349,26 @@
       const startDrag = (e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         const p = pt(e);
-        const cs = { tl: [r.x, r.y], tr: [r.x + r.w, r.y], bl: [r.x, r.y + r.h], br: [r.x + r.w, r.y + r.h] };
-        let hit = null, bd = HS * 2.2;
-        for (const q in cs) {
-          const dd = Math.hypot(p.x - cs[q][0], p.y - cs[q][1]);
-          if (dd < bd) { bd = dd; hit = q; }
-        }
-        if (hit) {
-          const opp = { tl: "br", tr: "bl", bl: "tr", br: "tl" }[hit];
-          drag = { t: "c", ax: cs[opp][0], ay: cs[opp][1] };
-        } else if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) {
-          drag = { t: "m", dx: p.x - r.x, dy: p.y - r.y };
+        if (mode === "quad") {
+          let hit = -1, bd = HS * 2.6;
+          quad.forEach(([qx, qy], i) => {
+            const dd = Math.hypot(p.x - qx, p.y - qy);
+            if (dd < bd) { bd = dd; hit = i; }
+          });
+          if (hit >= 0) drag = { t: "q", i: hit };
+        } else {
+          const cs = { tl: [r.x, r.y], tr: [r.x + r.w, r.y], bl: [r.x, r.y + r.h], br: [r.x + r.w, r.y + r.h] };
+          let hit = null, bd = HS * 2.4;
+          for (const q in cs) {
+            const dd = Math.hypot(p.x - cs[q][0], p.y - cs[q][1]);
+            if (dd < bd) { bd = dd; hit = q; }
+          }
+          if (hit) {
+            const opp = { tl: "br", tr: "bl", bl: "tr", br: "tl" }[hit];
+            drag = { t: "c", ax: cs[opp][0], ay: cs[opp][1] };
+          } else if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) {
+            drag = { t: "m", dx: p.x - r.x, dy: p.y - r.y };
+          }
         }
         if (drag) {
           activePointer = e.pointerId;
@@ -273,7 +381,9 @@
         if (!drag || e.pointerId !== activePointer) return;
         e.preventDefault();
         const p = pt(e);
-        if (drag.t === "m") {
+        if (drag.t === "q") {
+          quad[drag.i] = [Math.max(0, Math.min(cv.width, p.x)), Math.max(0, Math.min(cv.height, p.y))];
+        } else if (drag.t === "m") {
           r.x = Math.max(0, Math.min(cv.width - r.w, p.x - drag.dx));
           r.y = Math.max(0, Math.min(cv.height - r.h, p.y - drag.dy));
         } else {
@@ -315,27 +425,68 @@
         const a = e.target.dataset?.a;
         if (!a) return;
         if (a === "cancel") close(null);
-        else if (a === "ok") close({ x: Math.max(0, r.x / k), y: Math.max(0, r.y / k), w: Math.min(W, r.w / k), h: Math.min(H, r.h / k) });
-        else if (a === "full") {
+        else if (a === "ok") {
+          if (mode === "quad") {
+            const outQuad = orderQuad(quad.map(([qx, qy]) => [Math.max(0, Math.min(W, qx / k)), Math.max(0, Math.min(H, qy / k))]));
+            close({ quad: outQuad, orientation });
+          } else {
+            close({ x: Math.max(0, r.x / k), y: Math.max(0, r.y / k), w: Math.min(W, r.w / k), h: Math.min(H, r.h / k), orientation: locked ? orientation : (r.h > r.w * 1.05 ? "portrait" : "landscape") });
+          }
+        } else if (a === "full") {
+          mode = "rect"; locked = false;
           r = { x: 0, y: 0, w: cv.width, h: cv.height };
-          locked = false;
-          const lb = ov.querySelector('[data-a="lock"]');
-          if (lb) lb.textContent = "Ratio lock: OFF";
-          draw();
-        } else if (a === "lock") {
-          locked = !locked;
-          e.target.textContent = "Ratio lock: " + (locked ? "ON" : "OFF");
-          if (locked) fitRatio();
-          draw();
-        } else if (a === "flip") {
-          ratio = 1 / ratio; locked = true; fitRatio();
-          const lb = ov.querySelector('[data-a="lock"]');
-          if (lb) lb.textContent = "Ratio lock: ON";
-          draw();
+          syncModeBtns(); draw();
+        } else if (a === "land") {
+          if (mode === "quad") quadToRect();
+          mode = "rect"; orientation = "landscape"; ratio = CARD_RATIO; locked = true;
+          fitRatio(); syncModeBtns(); draw();
+        } else if (a === "port") {
+          if (mode === "quad") quadToRect();
+          mode = "rect"; orientation = "portrait"; ratio = 1 / CARD_RATIO; locked = true;
+          fitRatio(); syncModeBtns(); draw();
+        } else if (a === "free") {
+          if (mode === "quad") quadToRect();
+          mode = "rect"; locked = false;
+          syncModeBtns(); draw();
+        } else if (a === "quad") {
+          if (mode !== "quad") rectToQuad();
+          mode = "quad";
+          syncModeBtns(); draw();
+        } else if (a === "auto") {
+          const dq = detectCardQuad(bmp);
+          if (dq) {
+            mode = "quad";
+            quad = dq.quad.map(([qx, qy]) => [qx * k, qy * k]);
+            orientation = dq.orientation || orientation;
+            syncModeBtns(); draw();
+            return;
+          }
+          const dc = detectCrop(bmp);
+          if (dc) {
+            mode = "rect";
+            const ca = Math.abs(Math.cos(dc.a)), sa = Math.abs(Math.sin(dc.a));
+            const bw = dc.w * ca + dc.h * sa, bh = dc.w * sa + dc.h * ca;
+            r = { x: Math.max(0, (dc.cx - bw / 2) * k), y: Math.max(0, (dc.cy - bh / 2) * k), w: Math.min(cv.width, bw * k), h: Math.min(cv.height, bh * k) };
+            orientation = bh > bw * 1.05 ? "portrait" : "landscape";
+            ratio = orientation === "portrait" ? 1 / CARD_RATIO : CARD_RATIO;
+            locked = true;
+            syncModeBtns(); draw();
+          } else {
+            hint.textContent = "Edges unclear — try ◇ 4-Corner mode and drag corners onto card edges.";
+          }
         }
       };
+      syncModeBtns();
       draw();
     });
+  }
+
+  function orderQuad(pts) {
+    // Orders 4 arbitrary points into [TL, TR, BR, BL] reliably even under tilt
+    const sorted = [...pts].sort((a, b) => a[1] - b[1]);
+    const top = sorted.slice(0, 2).sort((a, b) => a[0] - b[0]);
+    const bot = sorted.slice(2, 4).sort((a, b) => a[0] - b[0]);
+    return [top[0], top[1], bot[1], bot[0]];
   }
 
   /* ---------- document straighten (Otsu + homography perspective warp) ---------- */
@@ -545,22 +696,25 @@
     const hsum = (y, x, n) => hi[y * w + x + n - 1] - (x ? hi[y * w + x - 1] : 0);
     const vsum = (x, y, n) => vi[x * h + y + n - 1] - (y ? vi[x * h + y - 1] : 0);
     let best = null, bestScore = 0;
-    const minW = Math.max(56, Math.round(w * 0.22)), maxW = Math.floor(w * 0.96), step = Math.max(2, Math.round(w / 140));
-    for (let rw = minW; rw <= maxW; rw += step) {
-      const rh = Math.round(rw / 1.586);
-      if (rh < 40 || rh >= h - 4) continue;
-      for (let y = 2; y <= h - rh - 2; y += step) {
-        for (let x = 2; x <= w - rw - 2; x += step) {
-          let top = 0, bottom = 0, left = 0, right = 0;
-          for (let d = -1; d <= 1; d++) {
-            top += hsum(y + d, x, rw) / rw; bottom += hsum(y + rh + d, x, rw) / rw;
-            left += vsum(x + d, y, rh) / rh; right += vsum(x + rw + d, y, rh) / rh;
-          }
-          top /= 3; bottom /= 3; left /= 3; right /= 3;
-          const score = ((top + bottom + left + right) / 4 * 0.65 + Math.min(top, bottom, left, right) * 0.35) / 255;
-          if (score > bestScore) {
-            bestScore = score;
-            best = { cx: (x + rw / 2) / scale, cy: (y + rh / 2) / scale, w: rw / scale, h: rh / scale, a: 0, confidence: score };
+    const step = Math.max(2, Math.round(w / 140));
+    for (const aspect of [1.586, 1 / 1.586]) {
+      const minW = Math.max(52, Math.round(w * (aspect > 1 ? 0.22 : 0.16))), maxW = Math.floor(w * 0.96);
+      for (let rw = minW; rw <= maxW; rw += step) {
+        const rh = Math.round(rw / aspect);
+        if (rh < 44 || rh >= h - 4) continue;
+        for (let y = 2; y <= h - rh - 2; y += step) {
+          for (let x = 2; x <= w - rw - 2; x += step) {
+            let top = 0, bottom = 0, left = 0, right = 0;
+            for (let d = -1; d <= 1; d++) {
+              top += hsum(y + d, x, rw) / rw; bottom += hsum(y + rh + d, x, rw) / rw;
+              left += vsum(x + d, y, rh) / rh; right += vsum(x + rw + d, y, rh) / rh;
+            }
+            top /= 3; bottom /= 3; left /= 3; right /= 3;
+            const score = ((top + bottom + left + right) / 4 * 0.65 + Math.min(top, bottom, left, right) * 0.35) / 255;
+            if (score > bestScore) {
+              bestScore = score;
+              best = { cx: (x + rw / 2) / scale, cy: (y + rh / 2) / scale, w: rw / scale, h: rh / scale, a: 0, confidence: score, orientation: aspect < 1 ? "portrait" : "landscape" };
+            }
           }
         }
       }
@@ -592,7 +746,7 @@
       dist[i] = Math.max(Math.abs(data[j] - bg[0]), Math.abs(data[j + 1] - bg[1]), Math.abs(data[j + 2] - bg[2]));
     }
     let best = null, bestScore = -Infinity;
-    for (const threshold of [18, 26, 34, 44, 56, 72, 90]) {
+    for (const threshold of [16, 22, 30, 38, 48, 60, 76, 92]) {
       const seen = new Uint8Array(w * h), stack = [];
       for (let seed = 0; seed < w * h; seed++) {
         if (seen[seed] || dist[seed] <= threshold) continue;
@@ -628,7 +782,7 @@
         }
         if (!rect || rect.area < w * h * 0.07 || rect.area > w * h * 0.96) continue;
         const ratio = Math.max(rect.rw, rect.rh) / Math.max(1, Math.min(rect.rw, rect.rh));
-        if (ratio < 1.25 || ratio > 2.05) continue;
+        if (ratio < 1.22 || ratio > 2.05) continue;
         const fill = count / rect.area;
         if (fill < 0.38) continue;
         const score = Math.exp(-Math.abs(Math.log(ratio / 1.586)) * 2.4) * 0.58 + Math.min(1, fill) * 0.22 + Math.min(1, rect.area / (w * h * 0.22)) * 0.2;
@@ -642,11 +796,11 @@
         }
       }
     }
-    if (best && bestScore >= 0.93) return best;
+    if (best && bestScore >= 0.91) return best;
     const brightCrop = detectBrightCardCrop(b);
     if (brightCrop && brightCrop.confidence >= 0.6) return brightCrop;
     const edgeCrop = detectAxisAlignedCardCrop(b);
-    return edgeCrop && edgeCrop.confidence >= 0.075 ? edgeCrop : (bestScore >= 0.48 ? best : null);
+    return edgeCrop && edgeCrop.confidence >= 0.075 ? edgeCrop : (bestScore >= 0.45 ? best : null);
   }
 
   function refineCropEdges(b, crop) {
@@ -669,7 +823,7 @@
         const alongU = side < 2, half = (alongU ? cw : ch) / 2, tHalf = (alongU ? ch : cw) / 2, dim = alongU ? cw : ch;
         const sg = side % 2 === 0 ? 1 : -1, nx = (alongU ? ux : vx) * sg, ny = (alongU ? uy : vy) * sg;
         const tx = alongU ? vx : ux, ty = alongU ? vy : uy;
-        const px0 = cx + nx * half, py0 = cy + ny * half, lo = -dim * 0.03, hi = dim * 0.07, step = Math.max(0.5, dim / 400);
+        const px0 = cx + nx * half, py0 = cy + ny * half, lo = -dim * 0.08, hi = dim * 0.12, step = Math.max(0.5, dim / 400);
         let bestE = -1, bestD = 0, e0 = 0;
         for (let d = lo; d <= hi; d += step) {
           const diffs = [];
@@ -690,16 +844,16 @@
         return { d: bestD, e: bestE, e0 };
       };
       let bestA = crop.a, bestSum = -1, bestSides = null;
-      for (let da = -3; da <= 3; da++) {
+      for (let da = -8; da <= 8; da += 1) {
         const a = crop.a + da * Math.PI / 180;
         const sides = [0, 1, 2, 3].map((k) => sideBest(a, k));
         const sum = sides.reduce((p, q) => p + q.e, 0);
         if (sum > bestSum) { bestSum = sum; bestA = a; bestSides = sides; }
       }
       if (!bestSides) return crop;
-      const sh = bestSides.map((x) => (x.e >= 7 && x.e >= x.e0 * 1.15) ? x.d : 0);
+      const sh = bestSides.map((x) => (x.e >= 6.5 && x.e >= x.e0 * 1.12) ? x.d : 0);
       const nw = cw - sh[0] - sh[1], nh = ch - sh[2] - sh[3];
-      if (nw < cw * 0.7 || nh < ch * 0.7 || nw <= 0 || nh <= 0) return crop;
+      if (nw < cw * 0.65 || nh < ch * 0.65 || nw > cw * 1.35 || nh > ch * 1.35 || nw <= 0 || nh <= 0) return crop;
       const ux = Math.cos(bestA), uy = Math.sin(bestA), vx = -Math.sin(bestA), vy = Math.cos(bestA);
       const du = (sh[1] - sh[0]) / 2, dv = (sh[3] - sh[2]) / 2;
       const ins = Math.min(nw, nh) * 0.004;
@@ -707,6 +861,22 @@
     } catch (_) {
       return crop;
     }
+  }
+
+  function detectCardQuad(b) {
+    // Try perspective 4-corner detection first — ideal for tilted/skewed ID cards on a table
+    const q = detectDocQuad(b);
+    if (q && q.length === 4) {
+      const ord = orderQuad(q);
+      const dist = (p, r) => Math.hypot(p[0] - r[0], p[1] - r[1]);
+      const avgW = (dist(ord[0], ord[1]) + dist(ord[3], ord[2])) / 2;
+      const avgH = (dist(ord[0], ord[3]) + dist(ord[1], ord[2])) / 2;
+      const ratio = Math.max(avgW, avgH) / Math.max(1, Math.min(avgW, avgH));
+      if (ratio >= 1.24 && ratio <= 2.02) {
+        return { quad: ord, orientation: avgH > avgW * 1.05 ? "portrait" : "landscape", confidence: 0.85 };
+      }
+    }
+    return null;
   }
 
   function detectCrop(b) {
@@ -779,9 +949,12 @@
     enhanceAuto,
     enhanceDoc,
     cropDialog,
+    orderQuad,
+    warpQuad,
     rotOf,
     baseOf,
     detectDocQuad,
+    detectCardQuad,
     detectCrop,
     prepareImage,
     photosPdf,

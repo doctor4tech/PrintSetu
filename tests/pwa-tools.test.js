@@ -37,6 +37,11 @@ test("PrintSetu apps include reference print-shop UX, image studio, CR80 ID scan
   assert.match(idScan, /id="idcv"/);
   assert.match(idScan, /2480/);
   assert.match(idScan, /id="idSubMake"/);
+  assert.match(idScan, /id="idOrientLand"/);
+  assert.match(idScan, /id="idOrientPort"/);
+  assert.match(idScan, /id="autoF"/);
+  assert.match(studio, /detectCardQuad/);
+  assert.match(studio, /orderQuad/);
 
   // Admin Portal disconnect card + embedded Print Tools
   assert.match(admin, /id="connect-form"/);
