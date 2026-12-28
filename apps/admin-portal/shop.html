@@ -245,6 +245,8 @@
       </form>
 
       <div class="row" style="justify-content:center;margin-top:16px;font-size:12.5px">
+        <a id="back-apps-auth" class="hidden" href="../index.html" style="color:var(--brand);font-weight:600;text-decoration:none">← All Modes</a>
+        <span id="back-apps-sep" class="mut hidden">·</span>
         <a href="./super-admin.html" style="color:var(--brand);font-weight:600;text-decoration:none">Super Admin</a>
         <span class="mut">·</span>
         <a href="../" style="color:var(--brand);font-weight:600;text-decoration:none">Customer Portal</a>
@@ -288,6 +290,7 @@
           </div>
         </div>
         <div class="hdr-acts">
+          <a class="btn ghost-dark sm hidden" id="back-apps-hdr" href="../index.html">← Apps</a>
           <button type="button" class="btn sm ok" id="hdr-toggle-open">Open</button>
           <button type="button" class="btn ghost-dark sm icon" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
           <button type="button" class="btn danger-solid sm" id="logout-btn">Sign Out</button>
@@ -545,6 +548,14 @@
     let printersCache = [];
     let orderFilter = "ALL";
     let refreshTimer = null;
+
+    if (new URLSearchParams(location.search).get("android") === "1") {
+      try { sessionStorage.setItem("ps-android", "1"); } catch {}
+    }
+    const isAndroidApp = (() => { try { return sessionStorage.getItem("ps-android") === "1"; } catch { return false; } })();
+    if (isAndroidApp) {
+      ["back-apps-auth", "back-apps-sep", "back-apps-hdr"].forEach((id) => $(id)?.classList.remove("hidden"));
+    }
 
     $("sb-url").value = sbUrl;
     $("sb-key").value = sbKey;

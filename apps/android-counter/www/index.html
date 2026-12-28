@@ -6,28 +6,53 @@
   <meta name="theme-color" content="#0f172a">
   <title>PrintSetu Counter</title>
   <style>
-    :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--ink:#f8fafc;--muted:#94a3b8;--brand:#087ab7;--brand-hover:#065a8c;--ok:#4ade80;--err:#fca5a5;--warn:#fcd34d}
+    :root{--bg:#0b1220;--card:#131f33;--line:#25344d;--ink:#f8fafc;--muted:#94a3b8;--brand:#087ab7;--brand-hover:#065a8c;--ok:#22c55e;--ok-ink:#86efac;--err:#fca5a5;--warn:#fcd34d}
     *{box-sizing:border-box}
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(160deg,#0f172a 0%,#06436a 100%);color:var(--ink);display:grid;place-items:center;min-height:100vh;padding:20px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
-    .brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-    .brand img{width:52px;height:52px;border-radius:12px;background:#fff;padding:4px}
-    h1{margin:0;font-size:21px}
-    .sub{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-    label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px;color:#e2e8f0}
-    input{width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font:inherit}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 20% 0%,#0f3d63 0%,var(--bg) 55%,#070d18 100%);color:var(--ink);display:grid;place-items:center;min-height:100vh;padding:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;width:100%;max-width:440px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .brand img{width:52px;height:52px;border-radius:14px;background:#fff;padding:4px;flex-shrink:0}
+    h1{margin:0;font-size:21px;letter-spacing:-.02em}
+    .sub{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+    .cloud-pill{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line);background:#0d1626;color:var(--muted);white-space:nowrap}
+    .cloud-pill .dot{width:7px;height:7px;border-radius:50%;background:#64748b}
+    .cloud-pill.ready{border-color:#166534;color:var(--ok-ink);background:rgba(22,101,52,.22)}
+    .cloud-pill.ready .dot{background:var(--ok)}
+    .section-lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 0 10px}
+    .mode-list{display:grid;gap:10px;margin-bottom:16px}
+    .mode-card{display:flex;align-items:center;gap:13px;padding:14px 15px;border-radius:14px;border:1px solid #2b3e5d;background:#0e1829;color:var(--ink);text-decoration:none;transition:transform .12s,border-color .15s,background .15s}
+    .mode-card:hover,.mode-card:active{border-color:var(--brand);background:#12233b;transform:translateY(-1px)}
+    .mode-card.primary{background:linear-gradient(135deg,#087ab7 0%,#065a8c 100%);border-color:#0ea5e9}
+    .mode-card.primary:hover,.mode-card.primary:active{background:linear-gradient(135deg,#0a8fd6 0%,#087ab7 100%)}
+    .mode-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:rgba(255,255,255,.12);flex-shrink:0}
+    .mode-txt{min-width:0;flex:1}
+    .mode-title{font-weight:700;font-size:15px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .mode-desc{font-size:12px;color:rgba(248,250,252,.78);margin-top:2px;line-height:1.35}
+    .mode-card:not(.primary) .mode-desc{color:var(--muted)}
+    .badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,.2);color:var(--ok-ink);border:1px solid rgba(34,197,94,.45)}
+    .chev{font-size:18px;opacity:.7;flex-shrink:0}
+    .hint-small{font-size:11.8px;color:var(--muted);margin:-6px 0 14px;line-height:1.45}
+    details.local-box{border:1px solid var(--line);border-radius:14px;background:#0d1626;padding:12px 14px}
+    details.local-box summary{cursor:pointer;font-size:13px;font-weight:700;color:#e2e8f0;list-style:none;display:flex;align-items:center;justify-content:space-between}
+    details.local-box summary::-webkit-details-marker{display:none}
+    details.local-box summary::after{content:"▾";color:var(--muted);transition:transform .15s}
+    details.local-box[open] summary::after{transform:rotate(180deg)}
+    label{display:block;font-size:12.5px;font-weight:600;margin:12px 0 6px;color:#cbd5e1}
+    input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #334155;background:#08101c;color:#fff;font:inherit}
     input:focus{outline:2px solid var(--brand);border-color:transparent}
-    button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+    button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}
     button:hover{background:var(--brand-hover)}
     button:disabled{opacity:.6;cursor:not-allowed}
-    button.sec{background:transparent;border:1px solid #475569;color:#cbd5e1;margin-top:10px;padding:10px;font-size:13.5px}
-    .status{margin-top:14px;padding:11px 12px;border-radius:10px;font-size:13px;line-height:1.45;background:#0f172a;border:1px solid var(--line);color:#cbd5e1}
-    .status.ok{border-color:#15803d;color:var(--ok)}
+    button.sec{background:transparent;border:1px solid #334155;color:#cbd5e1;margin-top:8px;padding:10px;font-size:13px}
+    .status{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.45;background:#08101c;border:1px solid var(--line);color:#cbd5e1}
+    .status.ok{border-color:#15803d;color:var(--ok-ink)}
     .status.err{border-color:#b91c1c;color:var(--err)}
     .status.warn{border-color:#b45309;color:var(--warn)}
     .hidden{display:none!important}
-    .meta{margin-top:16px;font-size:11.5px;color:var(--muted);text-align:center}
-    .hint{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.45}
+    .meta{margin-top:16px;font-size:11px;color:var(--muted);text-align:center;line-height:1.4}
+    .hint{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
+    .quick-row{display:flex;gap:8px;margin-top:10px;justify-content:center;font-size:12px}
+    .quick-row a{color:#38bdf8;text-decoration:none;font-weight:600}
   </style>
 </head>
 <body>
@@ -35,25 +60,56 @@
     <div class="brand">
       <img src="icon.png" alt="PrintSetu">
       <div>
-        <h1>PrintSetu Counter</h1>
-        <p class="sub">Operator &amp; Counter Portal</p>
+        <h1>PrintSetu</h1>
+        <p class="sub">Shop &amp; Admin Mobile App</p>
       </div>
+      <span id="cloud-pill" class="cloud-pill"><span class="dot"></span><span id="cloud-pill-txt">Checking…</span></span>
     </div>
 
-    <p class="hint">Connect to your Windows <b>PrintSetu Agent</b> over local Wi-Fi (e.g. <code>http://192.168.1.50:4780</code>) or your optional PrintSetu Cloud URL.</p>
+    <div class="section-lbl">Sign in with your PWA account</div>
+    <div class="mode-list">
+      <a class="mode-card primary" href="./admin/shop.html?android=1" id="open-shop">
+        <div class="mode-ic">🏪</div>
+        <div class="mode-txt">
+          <div class="mode-title">Shop Owner Portal <span class="badge hidden" id="shop-badge">Signed in</span></div>
+          <div class="mode-desc">Queue, Print Tools, QR Poster, PC Agent &amp; Billing</div>
+        </div>
+        <span class="chev">›</span>
+      </a>
 
-    <label for="server">PrintSetu Agent / Cloud API URL</label>
-    <input id="server" type="url" inputmode="url" autocapitalize="none" autocorrect="off" placeholder="http://192.168.1.50:4780">
+      <a class="mode-card" href="./admin/super-admin.html?android=1" id="open-admin">
+        <div class="mode-ic">🛡️</div>
+        <div class="mode-txt">
+          <div class="mode-title">Super Admin Dashboard <span class="badge hidden" id="admin-badge">Signed in</span></div>
+          <div class="mode-desc">All shops, Renew subscriptions, Plans &amp; Invoices</div>
+        </div>
+        <span class="chev">›</span>
+      </a>
+    </div>
+    <p class="hint-small">Use the same email and password you use on the PrintSetu web app. Your session stays saved on this phone.</p>
 
-    <button id="connect" type="button">Connect &amp; Open Portal</button>
-    <button id="open-cached" type="button" class="sec hidden">Open Last Saved Portal</button>
-    <button id="forget" type="button" class="sec hidden">Forget Saved Server</button>
+    <details class="local-box" id="local-details">
+      <summary><span>📶 Local Wi-Fi PC Agent (Offline Mode)</span></summary>
+      <p class="hint">Connect directly to your Windows <b>PrintSetu Agent</b> over shop Wi-Fi (e.g. <code>http://192.168.1.50:4780</code>).</p>
 
-    <div id="status" class="status" role="status" aria-live="polite">Ready. Enter your shop Agent URL to connect.</div>
+      <label for="server">PrintSetu Agent URL</label>
+      <input id="server" type="url" inputmode="url" autocapitalize="none" autocorrect="off" placeholder="http://192.168.1.50:4780">
+
+      <button id="connect" type="button">Connect &amp; Open Local Counter</button>
+      <button id="open-cached" type="button" class="sec hidden">Open Last Saved Portal</button>
+      <button id="forget" type="button" class="sec hidden">Forget Saved Server</button>
+
+      <div id="status" class="status" role="status" aria-live="polite">Ready. Enter your shop Agent URL to connect.</div>
+    </details>
+
+    <div class="quick-row">
+      <a href="./customer/index.html">Open Print Tools ↗</a>
+    </div>
 
     <p class="meta">App ID: com.printsetu.counter · Printing executes via paired Windows Agent</p>
   </div>
 
+  <script src="./admin/cloud-config.js"></script>
   <script>
     const KEY = "printsetu-counter-server";
     const input = document.getElementById("server");
@@ -61,6 +117,25 @@
     const openCached = document.getElementById("open-cached");
     const forget = document.getElementById("forget");
     const status = document.getElementById("status");
+    const localDetails = document.getElementById("local-details");
+    const cloudPill = document.getElementById("cloud-pill");
+    const cloudPillTxt = document.getElementById("cloud-pill-txt");
+
+    // Reflect cloud readiness & saved PWA login sessions
+    const cfg = window.PRINTSETU_CLOUD_CONFIG || {};
+    const hasCloud = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
+    if (hasCloud) {
+      cloudPill.classList.add("ready");
+      cloudPillTxt.textContent = "Cloud ready";
+    } else {
+      cloudPillTxt.textContent = "Setup needed";
+    }
+    if (localStorage.getItem("ps-shop-jwt")) {
+      document.getElementById("shop-badge").classList.remove("hidden");
+    }
+    if (localStorage.getItem("ps-sa-jwt")) {
+      document.getElementById("admin-badge").classList.remove("hidden");
+    }
 
     function setStatus(msg, kind = "") {
       status.textContent = msg;
@@ -80,6 +155,7 @@
         input.value = input.value || saved;
         openCached.classList.remove("hidden");
         forget.classList.remove("hidden");
+        localDetails.open = true;
       } else {
         openCached.classList.add("hidden");
         forget.classList.add("hidden");
@@ -127,7 +203,9 @@
     };
 
     if (!navigator.onLine) {
-      setStatus("Device appears offline. Connect to your shop Wi-Fi to reach the PrintSetu Agent.", "warn");
+      cloudPill.classList.remove("ready");
+      cloudPillTxt.textContent = "Offline";
+      setStatus("Device appears offline. Connect to internet for Cloud login or shop Wi-Fi for local Agent.", "warn");
     }
     refreshSavedButtons();
   </script>

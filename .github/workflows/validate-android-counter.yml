@@ -7,6 +7,7 @@ on:
     paths:
       - "apps/android-counter/**"
       - "apps/admin-portal/**"
+      - "apps/customer-portal/**"
       - ".github/workflows/validate-android-counter.yml"
 
 permissions:
@@ -36,29 +37,72 @@ jobs:
           cfg = Path("apps/android-counter/capacitor.config.ts").read_text()
           html = Path("apps/android-counter/www/index.html").read_text()
           portal = Path("apps/admin-portal/index.html").read_text()
+          shop = Path("apps/admin-portal/shop.html").read_text()
+          sa = Path("apps/admin-portal/super-admin.html").read_text()
           assert 'appId: "com.printsetu.counter"' in cfg, "Missing dedicated package id"
           assert 'appName: "PrintSetu Counter"' in cfg, "Missing app name"
           assert "com.printsetu.counter" in html, "Missing app id in entrypoint"
+          assert "./admin/shop.html?android=1" in html, "Missing Shop Owner Portal link"
+          assert "./admin/super-admin.html?android=1" in html, "Missing Super Admin link"
           assert "API_BASE" in portal, "Admin portal missing Android API_BASE support"
+          assert "back-apps-hdr" in shop, "Shop portal missing Android back switcher"
+          assert "back-apps-hdr" in sa, "Super Admin missing Android back switcher"
           assert Path("apps/android-counter/www/icon.png").is_file(), "Missing icon.png"
           print("PASS: Standalone Android Counter configuration verified.")
           PY
 
-      - name: Stage bundled Counter Portal assets into Android www
+      - name: Stage bundled Counter, Shop, Admin & Tools portals into Android www
+        env:
+          SUPABASE_PROJECT_REF: aentgtjbgwhjksjcjuio
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           cd apps/android-counter
-          rm -rf www/assets www/portal.html
-          mkdir -p www/assets
+          rm -rf www/assets www/portal.html www/admin www/customer
+          mkdir -p www/assets www/admin www/customer
           cp -R ../admin-portal/assets/. www/assets/
+          cp -R ../admin-portal/. www/admin/
+          cp -R ../customer-portal/. www/customer/
+          if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            PUB_KEY=$(curl -sfS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+              "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys" \
+              | jq -r '(map(select(.name == "anon"))[0].api_key // map(select(.type == "publishable"))[0].api_key // empty)')
+            if [ -n "$PUB_KEY" ]; then
+              jq -n --arg url "https://${SUPABASE_PROJECT_REF}.supabase.co" --arg key "$PUB_KEY" \
+                '"window.PRINTSETU_CLOUD_CONFIG = " + ({supabaseUrl: $url, supabaseAnonKey: $key} | tojson) + ";"' \
+                -r > www/admin/cloud-config.js
+              cp www/admin/cloud-config.js www/customer/cloud-config.js
+              echo "Injected public cloud config into Android APK bundle."
+            else
+              echo "::warning::Public client key lookup returned empty; APK will require manual Connection settings."
+            fi
+          fi
           python3 - <<'PY'
           from pathlib import Path
+
+          # Local Wi-Fi counter portal
           src = Path("../admin-portal/index.html").read_text(encoding="utf-8")
-          # Rewrite agent-served absolute asset paths to relative APK bundle paths
           src = src.replace("/admin/assets/", "./assets/")
           Path("www/portal.html").write_text(src, encoding="utf-8")
+
+          # Bundled admin/index.html relative assets
+          adm_idx = Path("www/admin/index.html")
+          adm_idx.write_text(adm_idx.read_text(encoding="utf-8").replace("/admin/assets/", "./assets/"), encoding="utf-8")
+
+          # Rewrite customer-portal relative links inside APK (preserve ../index.html for ← Apps switcher)
+          for fname in ("shop.html", "super-admin.html"):
+              p = Path("www/admin") / fname
+              text = p.read_text(encoding="utf-8")
+              text = text.replace("../downloads.html", "../customer/downloads.html")
+              text = text.replace('href="../"', 'href="../customer/"')
+              text = text.replace("../?", "../customer/?")
+              p.write_text(text, encoding="utf-8")
           PY
-          ls -la www/ www/assets/
+          test -f www/admin/shop.html
+          test -f www/admin/super-admin.html
+          test -f www/admin/cloud-config.js
+          test -f www/customer/index.html
+          ls -la www/ www/admin/ www/customer/ | head -n 60
 
       - name: Install Capacitor dependencies
         working-directory: apps/android-counter

@@ -14,11 +14,23 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   assert.match(cap, /cleartext:\s*true/);
   assert.match(entry, /\/api\/health/);
   assert.match(entry, /portal\.html\?android=1/);
+  assert.match(entry, /\.\/admin\/shop\.html\?android=1/);
+  assert.match(entry, /\.\/admin\/super-admin\.html\?android=1/);
+  assert.match(entry, /\.\/admin\/cloud-config\.js/);
+  assert.doesNotMatch(entry, /aentgtjbgwhjksjcjuio/i);
+  assert.doesNotMatch(entry, /custom Supabase|Supabase URL|Supabase Cloud|Supabase project/i);
   assert.match(portal, /PRINTSETU_API_BASE/);
   assert.match(portal, /printsetu-counter-server/);
   assert.match(helpers, /capacitor:\/\/localhost/);
+  assert.match(wf, /www\/admin\/cloud-config\.js/);
+  assert.match(wf, /www\/customer/);
   assert.match(wf, /assembleDebug/);
   assert.match(wf, /apksigner/);
   assert.match(wf, /aapt.*dump badging/);
   assert.match(wf, /PrintSetu-Counter\.apk\.sha256/);
+
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  assert.match(shop, /back-apps-hdr/);
+  assert.match(sa, /back-apps-hdr/);
 });

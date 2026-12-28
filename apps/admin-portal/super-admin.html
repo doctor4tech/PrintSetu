@@ -204,12 +204,17 @@
         <details class="adv">
           <summary>Connection settings</summary>
           <label for="sb-url">Cloud API URL</label>
-          <input id="sb-url" type="url" placeholder="https://api.yourprintsetu.com" required>
+          <input id="sb-url" type="url" placeholder="https://api.yourprintsetu.com">
           <label for="sb-key">Public Client Key</label>
-          <input id="sb-key" placeholder="Auto-configured" required>
+          <input id="sb-key" placeholder="Auto-configured">
         </details>
       </form>
-      <p class="mut" style="margin:14px 0 0;text-align:center">Strict privacy: no default access to customer documents.</p>
+      <div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;font-size:12.5px">
+        <a id="back-apps-auth" class="hidden" href="../index.html" style="color:var(--brand);font-weight:600;text-decoration:none">← All Modes</a>
+        <span id="back-apps-sep" class="mut hidden">·</span>
+        <a href="./shop.html" style="color:var(--brand);font-weight:600;text-decoration:none">Shop Portal</a>
+      </div>
+      <p class="mut" style="margin:10px 0 0;text-align:center">Strict privacy: no default access to customer documents.</p>
     </div>
   </div>
 
@@ -225,6 +230,7 @@
           </div>
         </div>
         <div class="hdr-acts">
+          <a class="btn ghost-dark sm hidden" id="back-apps-hdr" href="../index.html">← Apps</a>
           <a class="btn ghost-dark sm" href="./shop.html">Shop Portal ↗</a>
           <button type="button" class="btn ghost-dark sm icon" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
           <button type="button" class="btn danger-solid sm" id="logout-btn">Sign Out</button>
@@ -380,6 +386,14 @@
     let tenantStatusFilter = "ALL";
     let invoiceStatusFilter = "ALL";
 
+    if (new URLSearchParams(location.search).get("android") === "1") {
+      try { sessionStorage.setItem("ps-android", "1"); } catch {}
+    }
+    const isAndroidApp = (() => { try { return sessionStorage.getItem("ps-android") === "1"; } catch { return false; } })();
+    if (isAndroidApp) {
+      ["back-apps-auth", "back-apps-sep", "back-apps-hdr"].forEach((id) => $(id)?.classList.remove("hidden"));
+    }
+
     if (sbUrl) $("sb-url").value = sbUrl;
     if (sbKey) $("sb-key").value = sbKey;
 
@@ -402,8 +416,8 @@
 
     $("cfg-form").onsubmit = async (e) => {
       e.preventDefault();
-      sbUrl = $("sb-url").value.trim().replace(/\/+$/, "");
-      sbKey = $("sb-key").value.trim();
+      sbUrl = ($("sb-url").value.trim() || sbUrl).replace(/\/+$/, "");
+      sbKey = ($("sb-key").value.trim() || sbKey);
       if (!sbUrl || !sbKey) {
         $("auth-msg").textContent = "Cloud connection is not configured yet.";
         $("auth-msg").className = "msg err";
