@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>PrintSetu Counter</title>
+  <style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
+    .card{background:#1e293b;border-radius:16px;padding:24px;width:100%;max-width:400px}
+    img{width:52px;height:52px;border-radius:12px}
+    label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#cbd5e1}
+    input{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font:inherit}
+    button{width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:#0f766e;color:#fff;font:inherit;font-weight:700}
+    .muted{font-size:12.5px;color:#94a3b8}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="icon.png" alt="PrintSetu">
+    <h1 style="margin:8px 0 4px;font-size:20px">PrintSetu Counter</h1>
+    <p class="muted">Connect to your Windows PrintSetu Agent on local Wi-Fi or your optional PrintSetu Cloud Relay URL.</p>
+    <label for="server">Agent / Cloud API URL</label>
+    <input id="server" type="url" placeholder="http://192.168.1.50:4780">
+    <button id="connect">Open Counter Portal</button>
+    <p class="muted" id="msg" style="margin-top:12px">App ID: com.printsetu.counter · v0.1.0</p>
+  </div>
+  <script>
+    const input = document.getElementById("server");
+    const saved = localStorage.getItem("printsetu-counter-server");
+    if (saved) input.value = saved;
+    document.getElementById("connect").onclick = async () => {
+      const base = input.value.trim().replace(/\/$/, "");
+      const msg = document.getElementById("msg");
+      if (!base) { msg.textContent = "Please enter the PrintSetu Agent URL."; return; }
+      msg.textContent = "Checking connection…";
+      try {
+        const r = await fetch(base + "/api/health");
+        const j = await r.json();
+        if (!j.ok || j.product !== "PrintSetu") throw new Error("Not a PrintSetu server.");
+        localStorage.setItem("printsetu-counter-server", base);
+        location.href = base + "/admin";
+      } catch (e) {
+        msg.textContent = "Could not connect: " + (e.message || "network error");
+      }
+    };
+  </script>
+</body>
+</html>

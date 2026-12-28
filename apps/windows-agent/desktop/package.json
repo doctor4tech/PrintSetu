@@ -1,0 +1,8 @@
+{
+  "name": "printsetu-desktop",
+  "productName": "PrintSetu",
+  "version": "0.1.0",
+  "description": "Standalone PrintSetu Windows desktop shell and system tray host",
+  "main": "main.js",
+  "author": "PrintSetu"
+}

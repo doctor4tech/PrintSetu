@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Runtime data & local SQLite databases
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+backups/
+uploads/
+*.log
+
+# Secrets & environment config
+.env
+.env.local
+.env.*.local
+config.json
+!config.example.json
+*.keystore
+*.jks
+*.pem
+*.p12
+
+# Build outputs
+dist/
+build/
+installers/windows/build/
+installers/windows/output/
+apps/android-counter/android/
+apps/android-counter/ios/
+*.apk
+*.aab
+*.exe
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

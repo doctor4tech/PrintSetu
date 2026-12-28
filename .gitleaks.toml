@@ -1,0 +1,10 @@
+title = "PrintSetu Secret Scanning Rules"
+
+[allowlist]
+description = "Ignore example configs and documentation placeholders"
+paths = [
+  '''\.env\.example$''',
+  '''config\.example\.json$''',
+  '''tests/.*\.test\.js$''',
+  '''docs/.*\.md$'''
+]

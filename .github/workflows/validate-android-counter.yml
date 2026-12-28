@@ -1,0 +1,29 @@
+name: Validate Android Counter App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/android-counter/**"
+      - ".github/workflows/validate-android-counter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate dedicated com.printsetu.counter identity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          cfg = Path("apps/android-counter/capacitor.config.ts").read_text()
+          html = Path("apps/android-counter/www/index.html").read_text()
+          assert 'appId: "com.printsetu.counter"' in cfg, "Missing dedicated package id"
+          assert 'appName: "PrintSetu Counter"' in cfg, "Missing app name"
+          assert "com.printsetu.counter" in html, "Missing app id in entrypoint"
+          print("PASS: Standalone Android Counter configuration verified.")
+          PY

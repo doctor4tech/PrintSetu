@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PrintSetu · Counter &amp; Admin Portal</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/admin/assets/brand/printsetu-favicon-32.png">
+  <script src="/admin/assets/vendor/qrcode.min.js"></script>
+  <style>
+    :root{--bg:#f1f5f9;--side:#0f172a;--card:#fff;--ink:#0f172a;--muted:#64748b;--brand:#0f766e;--line:#cbd5e1;--ok:#15803d;--ok-bg:#dcfce7;--err:#b91c1c;--err-bg:#fee2e2;--warn:#92400e;--warn-bg:#fef3c7}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+    .hidden{display:none!important}
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#0f172a,#0f766e)}
+    .auth-card{background:#fff;width:100%;max-width:440px;border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+    .auth-card img{width:48px;height:48px;margin-bottom:8px}
+    .layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+    @media(max-width:820px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow-x:auto;padding:10px;gap:6px}.sidebar h2,.sidebar .meta{display:none}.nav-btn{white-space:nowrap}}
+    .sidebar{background:var(--side);color:#e2e8f0;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+    .sidebar h2{margin:0 8px 6px;font-size:18px;display:flex;align-items:center;gap:8px;color:#fff}
+    .sidebar .meta{margin:0 8px 14px;font-size:12px;color:#94a3b8}
+    .nav-btn{background:transparent;border:0;color:#cbd5e1;text-align:left;padding:10px 12px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+    .nav-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+    .nav-btn.active{background:var(--brand);color:#fff}
+    main{padding:20px;overflow-x:auto}
+    .topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+    .card{background:var(--card);border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px}
+    label{display:block;font-weight:600;font-size:12.5px;margin:10px 0 4px}
+    input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit}
+    .btn{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+    .btn.sec{background:#e2e8f0;color:var(--ink)}
+    .btn.danger{background:#dc2626;color:#fff}
+    .btn.sm{padding:6px 10px;font-size:12.5px}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+    .kpi{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+    .kpi .v{font-size:22px;font-weight:800;margin-top:4px}
+    table{width:100%;border-collapse:collapse;font-size:13.5px}
+    th,td{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+    th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e0f2fe;color:#075985}
+    .pill.READY,.pill.COMPLETED,.pill.PAID{background:var(--ok-bg);color:var(--ok)}
+    .pill.WARNING,.pill.RECONCILE_REQUIRED,.pill.PENDING_APPROVAL{background:var(--warn-bg);color:var(--warn)}
+    .pill.ERROR,.pill.OFFLINE,.pill.FAILED{background:var(--err-bg);color:var(--err)}
+    .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:13.5px}
+    .msg.ok{background:var(--ok-bg);color:var(--ok)}
+    .msg.err{background:var(--err-bg);color:var(--err)}
+    .muted{color:var(--muted);font-size:12.5px}
+  </style>
+</head>
+<body>
+  <!-- SETUP / LOGIN -->
+  <div id="auth-screen" class="auth-wrap">
+    <div class="auth-card">
+      <img src="/admin/assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+      <h1 id="auth-title" style="margin:0 0 4px">PrintSetu</h1>
+      <p id="auth-sub" class="muted" style="margin:0 0 14px">Checking agent status…</p>
+      <div id="auth-msg" class="msg hidden"></div>
+
+      <form id="setup-form" class="hidden">
+        <label>Business / Shop Name</label><input id="s-biz" required placeholder="e.g. Sharma Digital Print">
+        <label>Main Branch Code</label><input id="s-code" value="MAIN" maxlength="10">
+        <label>Owner Full Name</label><input id="s-name" required placeholder="Owner Name">
+        <label>Owner Email</label><input id="s-email" type="email" required placeholder="owner@shop.local">
+        <label>Owner Password (min 8 chars)</label><input id="s-pass" type="password" required minlength="8">
+        <button class="btn" type="submit" style="width:100%;margin-top:14px">Initialize Shop (Small-Shop Mode)</button>
+      </form>
+
+      <form id="login-form" class="hidden">
+        <label>Email</label><input id="l-email" type="email" required>
+        <label>Password</label><input id="l-pass" type="password" required>
+        <button class="btn" type="submit" style="width:100%;margin-top:14px">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN SHELL -->
+  <div id="app-shell" class="layout hidden">
+    <aside class="sidebar">
+      <h2><img src="/admin/assets/brand/printsetu-favicon-32.png" alt="" style="width:24px;height:24px;border-radius:6px"> PrintSetu</h2>
+      <div class="meta" id="side-meta">—</div>
+      <button class="nav-btn active" data-view="queue">Live Queue</button>
+      <button class="nav-btn" data-view="photocopy">Photocopy</button>
+      <button class="nav-btn" data-view="orders">Orders &amp; Billing</button>
+      <button class="nav-btn" data-view="printers">Printers</button>
+      <button class="nav-btn" data-view="pricing">Pricing &amp; Services</button>
+      <button class="nav-btn" data-view="staff">Staff &amp; Branches</button>
+      <button class="nav-btn" data-view="approvals">Approvals</button>
+      <button class="nav-btn" data-view="inventory">Inventory</button>
+      <button class="nav-btn" data-view="reports">Reports</button>
+      <button class="nav-btn" data-view="audit">Audit &amp; Backups</button>
+      <button class="nav-btn" data-view="qr">Customer QR &amp; Updates</button>
+      <button class="nav-btn" id="logout-btn" style="margin-top:auto;color:#fca5a5">Sign Out</button>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h1 id="view-title" style="margin:0;font-size:22px">Live Queue</h1>
+          <span class="muted" id="agent-status">Local-first mode</span>
+        </div>
+        <div class="row">
+          <button class="btn sec sm" id="refresh-btn">↻ Refresh</button>
+          <a class="btn sec sm" href="/" target="_blank" style="text-decoration:none">Customer Portal ↗</a>
+        </div>
+      </div>
+
+      <div id="toast" class="msg hidden"></div>
+
+      <!-- QUEUE -->
+      <section id="view-queue" class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <div class="row">
+            <span class="pill" id="q-state">Loading…</span>
+            <button class="btn sm" id="q-process">Print Next Job</button>
+            <button class="btn sec sm" id="q-toggle">Pause Queue</button>
+          </div>
+          <span class="muted">Jobs interrupted across restarts require reconciliation before retrying.</span>
+        </div>
+        <table>
+          <thead><tr><th>Token</th><th>File</th><th>Settings</th><th>Status</th><th>Total</th><th>Actions</th></tr></thead>
+          <tbody id="q-body"></tbody>
+        </table>
+      </section>
+
+      <!-- PHOTOCOPY -->
+      <section id="view-photocopy" class="card hidden">
+        <h3 style="margin-top:0">Counter Photocopy Job</h3>
+        <div class="grid2">
+          <div><label>Pages</label><input id="pc-pages" type="number" min="1" value="1"></div>
+          <div><label>Copies</label><input id="pc-copies" type="number" min="1" value="1"></div>
+          <div><label>Colour</label><select id="pc-color"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
+          <div><label>Sides</label><select id="pc-duplex"><option value="0">Single-sided</option><option value="1">Duplex</option></select></div>
+          <div><label>Paper Size</label><select id="pc-paper"><option value="A4">A4</option><option value="A3">A3</option><option value="LEGAL">Legal</option></select></div>
+          <div><label>Scaling</label><select id="pc-scale"><option value="fit">Fit to page</option><option value="actual">Actual size</option><option value="shrink">Shrink oversized</option></select></div>
+        </div>
+        <button class="btn" id="pc-submit" style="margin-top:12px">Create Photocopy Order</button>
+      </section>
+
+      <!-- ORDERS & BILLING -->
+      <section id="view-orders" class="card hidden">
+        <table>
+          <thead><tr><th>Token</th><th>Source</th><th>Status</th><th>Payment</th><th>Total / Paid</th><th>Actions</th></tr></thead>
+          <tbody id="o-body"></tbody>
+        </table>
+      </section>
+
+      <!-- PRINTERS -->
+      <section id="view-printers" class="card hidden">
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn sm" id="pr-discover">Discover Printers</button>
+          <button class="btn sec sm" id="pr-telemetry">Refresh Status</button>
+        </div>
+        <table>
+          <thead><tr><th>Printer</th><th>Capabilities</th><th>State</th><th>Queue</th><th>Supply Levels</th><th>Alerts</th></tr></thead>
+          <tbody id="pr-body"></tbody>
+        </table>
+      </section>
+
+      <!-- PRICING -->
+      <section id="view-pricing" class="card hidden">
+        <h3 style="margin-top:0">Trusted Server Pricing Snapshot</h3>
+        <div id="pricing-view" class="muted">Loading…</div>
+      </section>
+
+      <!-- STAFF & BRANCHES -->
+      <section id="view-staff" class="card hidden">
+        <h3 style="margin-top:0">Add Staff Account</h3>
+        <div class="grid2">
+          <div><label>Full Name</label><input id="st-name"></div>
+          <div><label>Email</label><input id="st-email" type="email"></div>
+          <div><label>Password</label><input id="st-pass" type="password"></div>
+          <div><label>Role</label>
+            <select id="st-role">
+              <option value="COUNTER_OPERATOR">Counter Operator / Cashier</option>
+              <option value="PRINT_TECHNICIAN">Print Technician</option>
+              <option value="BUSINESS_MANAGER">Business Manager</option>
+              <option value="ACCOUNTANT">Accountant</option>
+              <option value="BRANCH_MANAGER">Branch Manager</option>
+              <option value="INVENTORY_MANAGER">Inventory Manager</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn sm" id="st-add" style="margin-top:10px">Create Staff</button>
+        <hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="st-body"></tbody>
+        </table>
+      </section>
+
+      <!-- APPROVALS -->
+      <section id="view-approvals" class="card hidden">
+        <table>
+          <thead><tr><th>Operation</th><th>Reason</th><th>Status</th><th>Requested</th><th>Decision</th></tr></thead>
+          <tbody id="ap-body"></tbody>
+        </table>
+      </section>
+
+      <!-- INVENTORY -->
+      <section id="view-inventory" class="card hidden">
+        <div class="grid2">
+          <div><label>SKU</label><input id="inv-sku" placeholder="PAPER-A4-75GSM"></div>
+          <div><label>Name</label><input id="inv-name" placeholder="A4 75gsm Ream"></div>
+          <div><label>Category</label><select id="inv-cat"><option>PAPER</option><option>INK</option><option>TONER</option><option>BINDING</option><option>LAMINATION</option></select></div>
+          <div><label>Quantity</label><input id="inv-qty" type="number" value="10"></div>
+        </div>
+        <button class="btn sm" id="inv-add" style="margin-top:10px">Add Item</button>
+        <table style="margin-top:14px">
+          <thead><tr><th>SKU</th><th>Item</th><th>Category</th><th>Qty</th><th>Stock Status</th></tr></thead>
+          <tbody id="inv-body"></tbody>
+        </table>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="view-reports" class="card hidden">
+        <div class="row" style="margin-bottom:14px">
+          <button class="btn sm" id="rep-load">Load Summary</button>
+          <a class="btn sec sm" id="rep-csv" href="/api/reports/export.csv" style="text-decoration:none">Export CSV</a>
+        </div>
+        <div class="grid4" id="rep-kpis"></div>
+      </section>
+
+      <!-- AUDIT & BACKUPS -->
+      <section id="view-audit" class="card hidden">
+        <div class="row" style="margin-bottom:12px">
+          <button class="btn sm" id="au-verify">Verify Hash Chain</button>
+          <button class="btn sec sm" id="bk-create">Create Verified Backup</button>
+        </div>
+        <div id="au-status" class="msg hidden"></div>
+        <table>
+          <thead><tr><th>Seq</th><th>Action</th><th>Target</th><th>Time</th><th>Hash</th></tr></thead>
+          <tbody id="au-body"></tbody>
+        </table>
+      </section>
+
+      <!-- QR & UPDATES -->
+      <section id="view-qr" class="card hidden">
+        <div class="grid2">
+          <div>
+            <h3 style="margin-top:0">Customer Upload QR Code</h3>
+            <p class="muted">Customers on your local Wi-Fi scan this QR code to submit jobs directly to this PC.</p>
+            <div id="qr-box" style="margin:12px 0"></div>
+            <p><code id="qr-url"></code></p>
+          </div>
+          <div>
+            <h3 style="margin-top:0">Version &amp; Updates</h3>
+            <div id="upd-box" class="muted">Loading…</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
+    let token = localStorage.getItem("printsetu-session") || "";
+    let me = null;
+    let queuePaused = false;
+    let currentView = "queue";
+
+    function toast(text, kind = "ok") {
+      const el = $("toast");
+      el.textContent = text;
+      el.className = "msg " + kind;
+      setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { "content-type": "application/json", ...(opts.headers || {}) };
+      if (token) headers.authorization = "Bearer " + token;
+      const r = await fetch(url, { ...opts, headers });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || "HTTP " + r.status);
+      return data;
+    }
+
+    async function init() {
+      const health = await api("/api/health").catch(() => ({ setup_required: false }));
+      $("agent-status").textContent = `v${health.version || "0.1.0"} · Mode: ${health.mode || "local"}${health.dry_run ? " (mock printer)" : ""}`;
+      if (health.setup_required) {
+        $("auth-title").textContent = "Welcome to PrintSetu";
+        $("auth-sub").textContent = "Set up your shop owner account to start printing locally.";
+        $("setup-form").classList.remove("hidden");
+        return;
+      }
+      if (token) {
+        try {
+          me = await api("/api/auth/me");
+          enterApp();
+          return;
+        } catch {
+          localStorage.removeItem("printsetu-session");
+          token = "";
+        }
+      }
+      $("auth-sub").textContent = "Sign in to manage print operations.";
+      $("login-form").classList.remove("hidden");
+    }
+
+    $("setup-form").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/setup", {
+          method: "POST",
+          body: JSON.stringify({
+            business_name: $("s-biz").value,
+            branch_code: $("s-code").value,
+            owner_name: $("s-name").value,
+            owner_email: $("s-email").value,
+            owner_password: $("s-pass").value,
+          }),
+        });
+        token = res.token;
+        localStorage.setItem("printsetu-session", token);
+        me = await api("/api/auth/me");
+        enterApp();
+      } catch (err) {
+        $("auth-msg").textContent = err.message;
+        $("auth-msg").className = "msg err";
+      }
+    };
+
+    $("login-form").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: $("l-email").value, password: $("l-pass").value }) });
+        token = res.token;
+        localStorage.setItem("printsetu-session", token);
+        me = await api("/api/auth/me");
+        enterApp();
+      } catch (err) {
+        $("auth-msg").textContent = err.message;
+        $("auth-msg").className = "msg err";
+      }
+    };
+
+    $("logout-btn").onclick = async () => {
+      try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+      localStorage.removeItem("printsetu-session");
+      location.reload();
+    };
+
+    function enterApp() {
+      $("auth-screen").classList.add("hidden");
+      $("app-shell").classList.remove("hidden");
+      $("side-meta").textContent = `${me.business?.name || "Shop"} · ${me.user.full_name}`;
+      loadView("queue");
+    }
+
+    document.querySelectorAll(".nav-btn[data-view]").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadView(btn.dataset.view);
+      };
+    });
+    $("refresh-btn").onclick = () => loadView(currentView);
+
+    async function loadView(view) {
+      currentView = view;
+      document.querySelectorAll("main > section").forEach((s) => s.classList.add("hidden"));
+      $("view-" + view).classList.remove("hidden");
+      $("view-title").textContent = document.querySelector(`.nav-btn[data-view="${view}"]`)?.textContent || view;
+      try {
+        if (view === "queue") await loadQueue();
+        else if (view === "orders") await loadOrders();
+        else if (view === "printers") await loadPrinters();
+        else if (view === "pricing") await loadPricing();
+        else if (view === "staff") await loadStaff();
+        else if (view === "approvals") await loadApprovals();
+        else if (view === "inventory") await loadInventory();
+        else if (view === "reports") await loadReports();
+        else if (view === "audit") await loadAudit();
+        else if (view === "qr") await loadQrAndUpdates();
+      } catch (e) { toast(e.message, "err"); }
+    }
+
+    async function loadQueue() {
+      const q = await api("/api/queue");
+      queuePaused = q.queue_paused;
+      $("q-state").textContent = queuePaused ? "PAUSED" : "RUNNING";
+      $("q-toggle").textContent = queuePaused ? "Resume Queue" : "Pause Queue";
+      $("q-body").innerHTML = q.jobs.map((j) => `
+        <tr>
+          <td><b>${j.token_number}</b></td>
+          <td>${j.original_name || "(photocopy)"}</td>
+          <td>${j.copies}x · ${j.paper_size} · ${j.is_color ? "Color" : "B&W"} · ${j.is_duplex ? "Duplex" : "1-side"} · ${j.page_scaling}</td>
+          <td><span class="pill ${j.status}">${j.status}</span>${j.last_error ? `<div class="muted">${j.last_error}</div>` : ""}</td>
+          <td>${fmt(j.total_paise)}</td>
+          <td class="row">
+            ${["UPLOADED", "AWAITING_PAYMENT", "PAYMENT_CONFIRMED"].includes(j.status) ? `<button class="btn sm" onclick="jobAction('${j.id}','approve')">Queue</button>` : ""}
+            ${j.status === "FAILED" ? `<button class="btn sm" onclick="jobAction('${j.id}','retry')">Retry</button>` : ""}
+            ${j.status === "RECONCILE_REQUIRED" ? `<button class="btn sm" onclick="reconcile('${j.id}','PRINTED')">Printed</button><button class="btn sec sm" onclick="reconcile('${j.id}','NOT_PRINTED')">Re-queue</button>` : ""}
+          </td>
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">Queue is empty.</td></tr>';
+    }
+    window.jobAction = async (id, act) => {
+      try { await api(`/api/jobs/${id}/${act}`, { method: "POST" }); toast("Job updated."); loadQueue(); } catch (e) { toast(e.message, "err"); }
+    };
+    window.reconcile = async (id, resolution) => {
+      try { await api(`/api/jobs/${id}/reconcile`, { method: "POST", body: JSON.stringify({ resolution }) }); toast("Reconciled."); loadQueue(); } catch (e) { toast(e.message, "err"); }
+    };
+    $("q-process").onclick = async () => {
+      try {
+        const res = await api("/api/queue/process-next", { method: "POST", body: "{}" });
+        toast(res.processed ? (res.ok ? `Printed on ${res.printer}` : `Failed: ${res.error}`) : res.reason, res.processed && !res.ok ? "err" : "ok");
+        loadQueue();
+      } catch (e) { toast(e.message, "err"); }
+    };
+    $("q-toggle").onclick = async () => {
+      await api(queuePaused ? "/api/queue/resume" : "/api/queue/pause", { method: "POST", body: "{}" });
+      loadQueue();
+    };
+
+    $("pc-submit").onclick = async () => {
+      try {
+        const res = await api("/api/photocopy", {
+          method: "POST",
+          body: JSON.stringify({
+            page_count: Number($("pc-pages").value) || 1,
+            copies: Number($("pc-copies").value) || 1,
+            is_color: $("pc-color").value === "1",
+            is_duplex: $("pc-duplex").value === "1",
+            paper_size: $("pc-paper").value,
+            page_scaling: $("pc-scale").value,
+          }),
+        });
+        toast(`Created photocopy order ${res.order.token_number} (${fmt(res.order.total_paise)})`);
+      } catch (e) { toast(e.message, "err"); }
+    };
+
+    async function loadOrders() {
+      const res = await api("/api/orders");
+      $("o-body").innerHTML = res.orders.map((o) => `
+        <tr>
+          <td><b>${o.token_number}</b></td>
+          <td>${o.source_type}</td>
+          <td><span class="pill ${o.status}">${o.status}</span></td>
+          <td><span class="pill ${o.payment_status}">${o.payment_status}</span></td>
+          <td>${fmt(o.total_paise)} / ${fmt(o.paid_paise)}</td>
+          <td class="row">
+            ${o.paid_paise < o.total_paise ? `<button class="btn sm" onclick="payCash('${o.id}',${o.total_paise - o.paid_paise})">Cash Paid</button>` : ""}
+            <button class="btn sec sm" onclick="viewInv('${o.id}')">Invoice</button>
+          </td>
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">No orders yet.</td></tr>';
+    }
+    window.payCash = async (id, amount) => {
+      try { await api(`/api/orders/${id}/payments`, { method: "POST", body: JSON.stringify({ method: "CASH", amount_paise: amount, idempotency_key: crypto.randomUUID() }) }); toast("Payment recorded."); loadOrders(); } catch (e) { toast(e.message, "err"); }
+    };
+    window.viewInv = async (id) => {
+      try { const res = await api(`/api/orders/${id}/invoice`); alert(`Invoice ${res.invoice.invoice_number}\nTotal: ${fmt(res.invoice.snapshot.order.total_paise)}`); } catch (e) { toast(e.message, "err"); }
+    };
+
+    async function loadPrinters() {
+      const res = await api("/api/printers");
+      $("pr-body").innerHTML = res.printers.map((p) => `
+        <tr>
+          <td><b>${p.name}</b><div class="muted">${p.model || ""}</div></td>
+          <td>${p.supports_color ? "Color" : "B&W"} · ${p.supports_duplex ? "Duplex" : "Simplex"} · ${p.supported_paper_sizes.join(", ")}</td>
+          <td><span class="pill ${p.state}">${p.state}</span></td>
+          <td>${p.queue_length}</td>
+          <td>${p.supplies_status}${p.toner_level_percent !== null ? ` (Toner ${p.toner_level_percent}%)` : ""}</td>
+          <td>${p.alerts.length ? p.alerts.join(", ") : "None"}</td>
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">No printers discovered yet.</td></tr>';
+    }
+    $("pr-discover").onclick = async () => { await api("/api/printers/discover", { method: "POST", body: "{}" }); toast("Printers refreshed."); loadPrinters(); };
+    $("pr-telemetry").onclick = async () => { await api("/api/printers/refresh-telemetry", { method: "POST", body: "{}" }); toast("Telemetry refreshed."); loadPrinters(); };
+
+    async function loadPricing() {
+      const res = await api("/api/pricing");
+      $("pricing-view").innerHTML = `<pre style="white-space:pre-wrap;background:#f8fafc;padding:12px;border-radius:8px;overflow:auto">${JSON.stringify({ pricing: res.pricing, extra_services: res.extra_services }, null, 2)}</pre>`;
+    }
+
+    async function loadStaff() {
+      const res = await api("/api/staff");
+      $("st-body").innerHTML = res.staff.map((u) => `
+        <tr>
+          <td>${u.full_name}</td><td>${u.email}</td>
+          <td>${u.assignments.map((a) => a.role_code).join(", ")}</td>
+          <td>${u.is_active ? "Active" : "Deactivated"}</td>
+          <td>${u.is_active && u.id !== me.user.id ? `<button class="btn danger sm" onclick="deact('${u.id}')">Deactivate</button>` : ""}</td>
+        </tr>`).join("");
+    }
+    $("st-add").onclick = async () => {
+      try {
+        await api("/api/staff", { method: "POST", body: JSON.stringify({ full_name: $("st-name").value, email: $("st-email").value, password: $("st-pass").value, role_code: $("st-role").value }) });
+        toast("Staff created."); loadStaff();
+      } catch (e) { toast(e.message, "err"); }
+    };
+    window.deact = async (id) => { await api(`/api/staff/${id}/deactivate`, { method: "POST" }); toast("User deactivated."); loadStaff(); };
+
+    async function loadApprovals() {
+      const res = await api("/api/approvals");
+      $("ap-body").innerHTML = res.approvals.map((a) => `
+        <tr>
+          <td>${a.operation}</td><td>${a.reason}</td><td><span class="pill ${a.status}">${a.status}</span></td>
+          <td>${new Date(a.created_at).toLocaleString()}</td>
+          <td class="row">${a.status === "PENDING" ? `<button class="btn sm" onclick="decide('${a.id}','APPROVED')">Approve</button><button class="btn danger sm" onclick="decide('${a.id}','REJECTED')">Reject</button>` : ""}</td>
+        </tr>`).join("") || '<tr><td colspan="5" class="muted">No approval requests.</td></tr>';
+    }
+    window.decide = async (id, decision) => {
+      try { await api(`/api/approvals/${id}/decide`, { method: "POST", body: JSON.stringify({ decision }) }); toast("Decision saved."); loadApprovals(); } catch (e) { toast(e.message, "err"); }
+    };
+
+    async function loadInventory() {
+      const res = await api("/api/inventory");
+      $("inv-body").innerHTML = res.items.map((i) => `
+        <tr><td>${i.sku}</td><td>${i.name}</td><td>${i.category}</td><td>${i.quantity} ${i.unit}</td><td>${i.low_stock ? '<span class="pill WARNING">Low Stock</span>' : '<span class="pill READY">OK</span>'}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No inventory items yet.</td></tr>';
+    }
+    $("inv-add").onclick = async () => {
+      try { await api("/api/inventory", { method: "POST", body: JSON.stringify({ sku: $("inv-sku").value, name: $("inv-name").value, category: $("inv-cat").value, quantity: Number($("inv-qty").value) || 0 }) }); toast("Item added."); loadInventory(); } catch (e) { toast(e.message, "err"); }
+    };
+
+    async function loadReports() {
+      const res = await api("/api/reports/summary");
+      const r = res.revenue;
+      $("rep-kpis").innerHTML = `
+        <div class="kpi"><div class="muted">Orders</div><div class="v">${r.order_count}</div></div>
+        <div class="kpi"><div class="muted">Total Billed</div><div class="v">${fmt(r.total_billed_paise)}</div></div>
+        <div class="kpi"><div class="muted">Collected</div><div class="v">${fmt(r.total_paid_paise)}</div></div>
+        <div class="kpi"><div class="muted">Outstanding</div><div class="v">${fmt(r.outstanding_paise)}</div></div>`;
+    }
+    $("rep-load").onclick = loadReports;
+
+    async function loadAudit() {
+      const res = await api("/api/audit");
+      $("au-body").innerHTML = res.logs.map((l) => `
+        <tr><td>${l.seq}</td><td><b>${l.action}</b></td><td>${l.target_type || ""}</td><td>${new Date(l.created_at).toLocaleString()}</td><td><code>${String(l.entry_hash).slice(0, 12)}…</code></td></tr>`).join("");
+    }
+    $("au-verify").onclick = async () => {
+      const res = await api("/api/audit/verify");
+      const el = $("au-status");
+      el.className = "msg " + (res.valid ? "ok" : "err");
+      el.textContent = res.valid ? `Audit chain valid (${res.totalChecked} entries verified).` : `TAMPER DETECTED at seq ${res.brokenAtSeq}: ${res.reason}`;
+    };
+    $("bk-create").onclick = async () => {
+      try {
+        const res = await api("/api/backups", { method: "POST", body: JSON.stringify({ note: "Manual admin backup" }) });
+        toast(`Verified backup created (${res.sha256.slice(0, 12)}…)`);
+      } catch (e) { toast(e.message, "err"); }
+    };
+
+    async function loadQrAndUpdates() {
+      const portalUrl = location.origin + "/";
+      $("qr-url").textContent = portalUrl;
+      $("qr-box").innerHTML = "";
+      if (window.QRCode) new window.QRCode($("qr-box"), { text: portalUrl, width: 180, height: 180 });
+      const upd = await api("/api/updates");
+      $("upd-box").innerHTML = `<p>Installed Version: <b>${upd.current_version}</b> (${upd.channel})</p><p>Update Feed Configured: <b>${upd.update_feed_configured ? "Yes" : "No (local standalone)"}</b></p>`;
+    }
+
+    init();
+  </script>
+</body>
+</html>

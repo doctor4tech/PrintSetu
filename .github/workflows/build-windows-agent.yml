@@ -1,0 +1,34 @@
+name: Build Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/windows-agent/**"
+      - "apps/customer-portal/**"
+      - "apps/admin-portal/**"
+      - "packages/**"
+      - "installers/windows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          New-Item -ItemType Directory -Force installers/windows/build, installers/windows/output | Out-Null
+          & $iscc "installers/windows/PrintSetu-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-FileHash installers/windows/output/PrintSetu-Setup.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintSetu-Setup-Windows
+          path: installers/windows/output/PrintSetu-Setup.exe

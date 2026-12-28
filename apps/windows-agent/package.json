@@ -1,0 +1,16 @@
+{
+  "name": "@printsetu/windows-agent",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": { ".": "./src/server.js" },
+  "bin": { "printsetu-agent": "./src/cli.js" },
+  "dependencies": {
+    "@printsetu/shared-types": "*",
+    "@printsetu/pricing-engine": "*",
+    "@printsetu/print-engine": "*",
+    "@printsetu/authentication": "*",
+    "@printsetu/database": "*",
+    "@printsetu/document-processing": "*",
+    "@printsetu/synchronization": "*"
+  }
+}

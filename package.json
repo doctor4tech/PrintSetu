@@ -1,0 +1,29 @@
+{
+  "name": "printsetu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone smart printing, photocopy and document-services platform (local-first Windows Agent, Android Counter Portal, Customer PWA, Admin Portal, optional Cloud API).",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/windows-agent",
+    "services/cloud-api"
+  ],
+  "scripts": {
+    "start": "node apps/windows-agent/src/cli.js",
+    "start:dev": "PRINTSETU_DRY_RUN=true node apps/windows-agent/src/cli.js",
+    "test": "node --test tests/*.test.js",
+    "test:watch": "node --test --watch tests/*.test.js",
+    "check:decoupling": "node scripts/check-decoupling.js",
+    "check": "npm run check:decoupling && npm test",
+    "migrate": "node scripts/run-migrations.js",
+    "backup": "node scripts/backup-db.js"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  },
+  "license": "Proprietary"
+}
