@@ -68,6 +68,20 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   assert.match(shop, /window\.print/);
   assert.match(shop, /toDataURL\("image\/png"\)/);
   assert.match(shop, /config\.json/);
+  assert.match(shop, /id="tab-tools"/);
+  assert.match(shop, /openShopTool/);
+  assert.match(shop, /s-logo-file/);
+  assert.match(shop, /shopInitials/);
+
+  // Customer portal live Token/Printing/Queue/Completed animations, logo/initials & clean footer
+  assert.match(cust, /printer-anim/);
+  assert.match(cust, /queue-anim/);
+  assert.match(cust, /done-anim/);
+  assert.match(cust, /applyShopBranding/);
+  assert.doesNotMatch(cust, /footerLinks/);
+  assert.match(fn, /logo_url/);
+  const pp = readFileSync("apps/customer-portal/tools-passport.js", "utf8");
+  assert.match(pp, /max="6"/);
 });
 
 test("Windows cloud-polling agent claims a job over HTTPS, downloads signed file, prints, and reports COMPLETED", async () => {

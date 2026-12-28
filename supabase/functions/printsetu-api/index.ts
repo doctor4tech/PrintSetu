@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
       if (!code) return json({ error: "Shop QR short_code is required." }, 400);
       const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
       if (!branch) return json({ error: "Print shop counter not found." }, 404);
-      const { data: tenant } = await admin.from("ps_tenants").select("id,name,slug,status,trial_ends_at,subscription_ends_at,brand_color,address,contact_phone,loyalty_enabled,currency").eq("id", branch.tenant_id).single();
+      const { data: tenant } = await admin.from("ps_tenants").select("id,name,slug,status,trial_ends_at,subscription_ends_at,brand_color,logo_path,address,contact_phone,loyalty_enabled,currency").eq("id", branch.tenant_id).single();
       if (!tenant) return json({ error: "Shop not found." }, 404);
       const sub = isSubscriptionActive(tenant);
       const { data: services } = await admin.from("ps_extra_services").select("service_key,label,price_paise,price_unit").eq("branch_id", branch.id).eq("enabled", true).order("sort_order");
@@ -192,6 +192,7 @@ Deno.serve(async (req) => {
         shop: {
           name: tenant.name,
           brand_color: tenant.brand_color,
+          logo_url: tenant.logo_path || null,
           address: tenant.address,
           contact_phone: tenant.contact_phone,
           loyalty_enabled: tenant.loyalty_enabled,
@@ -559,6 +560,15 @@ Deno.serve(async (req) => {
         if (input.brand_color && /^#[0-9a-f]{6}$/i.test(String(input.brand_color))) tenantPatch.brand_color = String(input.brand_color);
         if (input.address !== undefined) tenantPatch.address = String(input.address).slice(0, 200);
         if (input.contact_phone !== undefined) tenantPatch.contact_phone = String(input.contact_phone).slice(0, 20);
+        if (input.logo_url === null || input.logo_url === "") {
+          tenantPatch.logo_path = null;
+        } else if (typeof input.logo_url === "string") {
+          if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(input.logo_url) && input.logo_url.length <= 200000) {
+            tenantPatch.logo_path = input.logo_url;
+          } else {
+            return json({ error: "Logo must be a PNG, JPG, or WEBP image under 150 KB." }, 400);
+          }
+        }
         if (Object.keys(tenantPatch).length) {
           tenantPatch.updated_at = new Date().toISOString();
           await admin.from("ps_tenants").update(tenantPatch).eq("id", auth.membership.tenant_id);

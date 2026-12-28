@@ -41,7 +41,7 @@
         <div></div>
       </div>
       <div class="grid3">
-        <div><label for="ppm-zoom">Zoom (<span id="ppm-zoom-v">1.0</span>×)</label><input id="ppm-zoom" type="range" min="1" max="2.5" step="0.05" value="1"></div>
+        <div><label for="ppm-zoom">Zoom (<span id="ppm-zoom-v">1.00</span>×)</label><input id="ppm-zoom" type="range" min="1" max="6" step="0.05" value="1"></div>
         <div><label for="ppm-px">Pan Left/Right</label><input id="ppm-px" type="range" min="-100" max="100" value="0"></div>
         <div><label for="ppm-py">Pan Up/Down</label><input id="ppm-py" type="range" min="-100" max="100" value="0"></div>
       </div>
@@ -70,7 +70,7 @@
     const q = (id) => root.querySelector("#" + id);
     let img = null;
     let bgHex = "#ffffff";
-    const PX_PER_MM = 8; // ~203 DPI preview/export crisp & fast on mobile
+    const PX_PER_MM = 12; // ~305 DPI crisp zoom & print output
 
     function getDims() {
       const id = q("ppm-preset").value;

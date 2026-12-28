@@ -86,17 +86,52 @@
     #psCropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
     #psCropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
     body.tool{background:transparent}
-    body.tool header,body.tool #introBanner,body.tool .tabs,body.tool #footerLinks,body.tool #commonSendBox{display:none!important}
+    body.tool header,body.tool #introBanner,body.tool .tabs,body.tool #commonSendBox{display:none!important}
     body.tool main{max-width:960px;padding:4px 2px 16px}
     body.tool .card{border:0;padding:4px;background:transparent}
-    .footer-link{text-align:center;margin-top:14px;font-size:12.5px;color:var(--mut);line-height:1.8}
-    .footer-link a{color:var(--g);font-weight:700;text-decoration:none}
+    .shop-initial{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--g);font-weight:800;font-size:15px;display:grid;place-items:center;flex-shrink:0;letter-spacing:.02em;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+    /* Live Order Token & Printing / Queue / Completed Animation */
+    .live-card{margin-top:12px;background:#f8fbff;border:1.5px solid #bae6fd;border-radius:16px;padding:18px 16px;text-align:center}
+    .live-card.done{background:#f0fdf4;border-color:#86efac}
+    .live-card.err{background:#fff1f2;border-color:#fecdd3}
+    .tok-label{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+    .tok-num{font-size:28px;font-weight:900;letter-spacing:.03em;color:var(--gd);margin:2px 0 8px;font-variant-numeric:tabular-nums}
+    .live-card.done .tok-num{color:#15803d}
+    .anim-stage{height:86px;display:grid;place-items:center;margin:6px 0 10px}
+    /* Printing Animation */
+    .printer-anim{position:relative;width:78px;height:78px}
+    .pr-paper-top{position:absolute;top:2px;left:18px;width:42px;height:20px;background:#e2e8f0;border:2px solid #94a3b8;border-bottom:0;border-radius:4px 4px 0 0}
+    .pr-body{position:absolute;top:20px;left:6px;width:66px;height:30px;background:#1e293b;border-radius:8px;z-index:2;box-shadow:0 4px 10px rgba(15,23,42,.22)}
+    .pr-led{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:#22c55e;animation:ledBlink .9s infinite alternate}
+    .pr-slot{position:absolute;bottom:4px;left:12px;width:42px;height:4px;border-radius:2px;background:#0f172a}
+    .pr-sheet{position:absolute;top:40px;left:18px;width:42px;height:0;background:#fff;border:2px solid #cbd5e1;border-top:0;border-radius:0 0 3px 3px;overflow:hidden;z-index:1;animation:feedOut 2.2s ease-in-out infinite;padding:0 5px}
+    .pr-sheet i{display:block;height:3px;background:#94a3b8;border-radius:2px;margin:4px 0}
+    .pr-sheet i:nth-child(2){width:82%;background:#087ab7}
+    .pr-sheet i:nth-child(3){width:68%}
+    @keyframes feedOut{0%{height:0;opacity:.3}55%{height:36px;opacity:1}85%{height:36px;opacity:1}100%{height:36px;opacity:0;transform:translateY(8px)}}
+    @keyframes ledBlink{from{opacity:.35;box-shadow:none}to{opacity:1;box-shadow:0 0 7px #4ade80}}
+    /* Queue Animation */
+    .queue-anim{display:flex;align-items:center;gap:8px}
+    .queue-anim span{width:14px;height:14px;border-radius:50%;background:var(--g);animation:qPulse 1.2s ease-in-out infinite}
+    .queue-anim span:nth-child(2){animation-delay:.18s}
+    .queue-anim span:nth-child(3){animation-delay:.36s}
+    @keyframes qPulse{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-11px);opacity:1}}
+    /* Completed Check Animation */
+    .done-anim{width:62px;height:62px;border-radius:50%;background:#16a34a;color:#fff;font-size:32px;display:grid;place-items:center;animation:popIn .45s cubic-bezier(.2,1.4,.4,1);box-shadow:0 6px 18px rgba(22,163,74,.32)}
+    @keyframes popIn{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+    /* 4-Step Progress Bar */
+    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 8px}
+    .step{font-size:11px;font-weight:600;color:#94a3b8;position:relative;padding-top:16px}
+    .step::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#cbd5e1;border:2px solid #fff;box-shadow:0 0 0 2px #cbd5e1}
+    .step.on{color:var(--gd)}.step.on::before{background:var(--g);box-shadow:0 0 0 2px var(--g)}
+    .step.done{color:#15803d}.step.done::before{background:#16a34a;box-shadow:0 0 0 2px #16a34a}
   </style>
 </head>
 <body>
   <header>
     <div class="hdr-left">
-      <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+      <img id="shop-logo" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu" style="object-fit:cover">
+      <div id="shop-initial" class="shop-initial hide" aria-hidden="true">PS</div>
       <div style="min-width:0">
         <b id="shop-name">PrintSetu</b>
         <span id="shop-sub">Smart Print &amp; Document Service</span>
@@ -261,11 +296,6 @@
 
       <div id="out" role="status"></div>
     </div>
-
-    <p id="footerLinks" class="footer-link">
-      Shop Owner? <a href="./admin/shop.html">Cloud Portal &amp; QR Poster</a> · <a href="./admin/super-admin.html">Super Admin</a> · <a href="./downloads.html">Apps</a><br>
-      Files are stored privately and never exposed through guessable URLs.
-    </p>
   </main>
 
   <script>
@@ -661,6 +691,117 @@
       loadBranch();
     };
 
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    function shopInitials(name) {
+      const parts = String(name || "PS").trim().split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(parts[0] || "PS").slice(0, 2).toUpperCase();
+    }
+    function applyShopBranding(name, logoUrl, color) {
+      if (color && /^#[0-9a-f]{3,8}$/i.test(color)) {
+        document.documentElement.style.setProperty("--g", color);
+      }
+      const img = $("shop-logo"), ini = $("shop-initial");
+      if (logoUrl && /^data:image\/(png|jpeg|webp);base64,/i.test(logoUrl)) {
+        img.src = logoUrl; img.alt = name || "Shop";
+        img.classList.remove("hide"); ini.classList.add("hide");
+      } else {
+        ini.textContent = shopInitials(name);
+        ini.style.color = (color && /^#[0-9a-f]{3,8}$/i.test(color)) ? color : "var(--g)";
+        ini.classList.remove("hide"); img.classList.add("hide");
+      }
+    }
+
+    let trackPollTimer = null;
+    function stopTrackPoll() {
+      if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+    }
+
+    function renderLiveOrderCard(container, o, trackingToken, events = []) {
+      const st = String(o.status || "UPLOADED").toUpperCase();
+      const isDone = st === "COMPLETED" || st === "COLLECTED";
+      const isErr = st === "FAILED" || st === "CANCELLED";
+      const isPrinting = st === "PRINTING";
+      const stepIdx = st === "UPLOADED" || st === "PROCESSING" || st === "AWAITING_PAYMENT" ? 0
+        : st === "PAYMENT_CONFIRMED" || st === "QUEUED" ? 1
+        : isPrinting ? 2
+        : isDone ? 3 : 0;
+
+      const animHtml = isDone
+        ? `<div class="done-anim" aria-label="Completed">✓</div>`
+        : isPrinting
+        ? `<div class="printer-anim" aria-label="Printing"><div class="pr-paper-top"></div><div class="pr-body"><div class="pr-led"></div><div class="pr-slot"></div></div><div class="pr-sheet"><i></i><i></i><i></i></div></div>`
+        : isErr
+        ? `<div class="done-anim" style="background:#dc2626" aria-label="Failed">✕</div>`
+        : `<div class="queue-anim" aria-label="In Queue"><span></span><span></span><span></span></div>`;
+
+      const title = isDone ? "Completed — Ready to Collect!"
+        : isPrinting ? "Printing Your Document…"
+        : st === "QUEUED" ? "In Queue — Waiting for Printer"
+        : st === "AWAITING_PAYMENT" ? "Received — Pay at Counter to Print"
+        : st === "FAILED" ? "Print Failed — Contact Counter"
+        : st === "CANCELLED" ? "Order Cancelled"
+        : "Order Received";
+
+      const cls = isDone ? "live-card done" : isErr ? "live-card err" : "live-card";
+      const sCls = (i) => isDone || i < stepIdx ? "step done" : i === stepIdx && !isErr ? "step on" : "step";
+
+      container.innerHTML = `
+        <div class="${cls}">
+          <div class="tok-label">Your Print Token</div>
+          <div class="tok-num">${esc(o.token_number || "—")}</div>
+          <div class="anim-stage">${animHtml}</div>
+          <div style="font-weight:800;font-size:15.5px;margin-bottom:4px">${esc(title)}</div>
+          <div class="mut">Status: <b>${esc(st)}</b>${o.payment_status ? " · Payment: <b>" + esc(o.payment_status) + "</b>" : ""}${o.total_paise != null ? " · Total: <b>" + fmt(o.total_paise) + "</b>" : ""}</div>
+          <div class="steps">
+            <div class="${sCls(0)}">Received</div>
+            <div class="${sCls(1)}">Queued</div>
+            <div class="${sCls(2)}">Printing</div>
+            <div class="${sCls(3)}">Completed</div>
+          </div>
+          ${trackingToken ? `<div class="mut" style="margin-top:8px">Tracking: <code style="font-size:11px;word-break:break-all">${esc(trackingToken)}</code></div>` : ""}
+          ${isDone && !o.rating && trackingToken ? `<div style="margin-top:12px" id="rateBox"><span class="mut">Rate your print:</span><div id="stars" style="font-size:28px;letter-spacing:5px;cursor:pointer">${[1,2,3,4,5].map((n) => `<span data-n="${n}" style="opacity:.35">★</span>`).join("")}</div></div>` : ""}
+          ${events?.length ? `<ul class="timeline" style="text-align:left">${events.map((ev) => `<li><b>${esc(ev.to_status || ev.event_type)}</b> — <span class="mut">${new Date(ev.created_at).toLocaleString()}</span></li>`).join("")}</ul>` : ""}
+        </div>`;
+
+      const stars = container.querySelectorAll("#stars span");
+      stars.forEach((star) => {
+        star.onclick = async () => {
+          const n = Number(star.dataset.n);
+          stars.forEach((x) => { x.style.opacity = Number(x.dataset.n) <= n ? "1" : ".35"; });
+          try {
+            if (cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)) {
+              await cloudCall("submit-rating", { tracking_token: trackingToken, rating: n });
+            } else {
+              await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: trackingToken, rating: n }) });
+            }
+            const rb = container.querySelector("#rateBox");
+            if (rb) rb.innerHTML = `<div class="msg ok" style="margin:6px 0 0">Thanks for rating ${n}/5 ★!</div>`;
+          } catch (e) { say(e.message, "err"); }
+        };
+      });
+    }
+
+    async function fetchTrackData(tok) {
+      return cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)
+        ? cloudCall("track-status", { tracking_token: tok })
+        : api("/api/track/" + encodeURIComponent(tok));
+    }
+
+    function startLiveTracking(tok, container) {
+      stopTrackPoll();
+      if (!tok) return;
+      const poll = async () => {
+        try {
+          const res = await fetchTrackData(tok);
+          renderLiveOrderCard(container, res.order, tok, res.events || []);
+          const st = String(res.order?.status || "").toUpperCase();
+          if (["COMPLETED", "COLLECTED", "FAILED", "CANCELLED"].includes(st)) stopTrackPoll();
+        } catch { /* keep last known card */ }
+      };
+      trackPollTimer = setInterval(poll, 4000);
+    }
+
     async function loadBranch() {
       if (TOOL) return;
       if (shortCode && cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey) {
@@ -669,9 +810,7 @@
           cloudMode = true;
           previewMode = !info.shop.accepting_orders;
           branchInfo = { business: info.shop, branch: info.branch, extra_services: info.services || [], pricing: info.pricing };
-          if (info.shop.brand_color && /^#[0-9a-f]{3,8}$/i.test(info.shop.brand_color)) {
-            document.documentElement.style.setProperty("--g", info.shop.brand_color);
-          }
+          applyShopBranding(info.shop.name, info.shop.logo_url, info.shop.brand_color);
           $("shop-name").textContent = info.shop.name;
           $("shop-sub").textContent = `${info.branch.name} (${info.branch.short_code}) · ${info.shop.accepting_orders ? "Open" : "Closed"}`;
           $("net-badge").textContent = info.shop.accepting_orders ? "QR Cloud" : "Closed";
@@ -716,6 +855,7 @@
         cloudMode = false;
         previewMode = false;
         $("introBanner").classList.add("hide");
+        applyShopBranding(branchInfo.business.name, branchInfo.business.logo_url || branchInfo.business.logo_path || null, branchInfo.business.brand_color);
         $("shop-name").textContent = branchInfo.business.name;
         $("shop-sub").textContent = branchInfo.branch.name + (branchInfo.branch.is_open ? " · Open" : " · Closed");
         $("net-badge").textContent = "Online";
@@ -799,7 +939,7 @@
         tracking_token: createRes.tracking_token,
       });
       return {
-        order: { token_number: fin.token_number || createRes.token_number, total_paise: fin.pricing?.total_paise ?? 0, status: fin.status },
+        order: { token_number: fin.token_number || createRes.token_number, total_paise: fin.pricing?.total_paise ?? 0, status: fin.status, payment_status: "UNPAID" },
         tracking_token: createRes.tracking_token,
       };
     }
@@ -844,45 +984,38 @@
         }
         files = []; draw();
         const last = submitted[submitted.length - 1];
-        if (last?.tracking_token) { localStorage.setItem("printsetu-last-track", last.tracking_token); $("trackInput").value = last.tracking_token; }
-        say(submitted.map((r) => `Token ${r.order.token_number} (${fmt(r.order.total_paise)})${r.tracking_token ? " · Tracking: " + r.tracking_token : ""}`).join(" | "), "ok");
+        if (last?.tracking_token) {
+          localStorage.setItem("printsetu-last-track", last.tracking_token);
+          $("trackInput").value = last.tracking_token;
+        }
+        if (last?.order) {
+          renderLiveOrderCard($("out"), last.order, last.tracking_token || "", []);
+          if (submitted.length > 1) {
+            const extra = document.createElement("div");
+            extra.className = "mut";
+            extra.style.marginTop = "8px";
+            extra.textContent = "All tokens: " + submitted.map((r) => `${r.order.token_number} (${fmt(r.order.total_paise)})`).join(" · ");
+            $("out").append(extra);
+          }
+          startLiveTracking(last.tracking_token, $("out"));
+        }
       } catch (e) { say(e.message, "err"); }
       finally { btn.disabled = false; }
     };
 
-    // Tracking + Star Rating
+    // Tracking + Live Printing Animation + Star Rating
     async function checkTrack() {
       const tok = $("trackInput").value.trim(); if (!tok) return;
+      stopTrackPoll();
       $("trackOut").innerHTML = '<p class="mut">Loading…</p>';
       try {
-        const res = cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)
-          ? await cloudCall("track-status", { tracking_token: tok })
-          : await api("/api/track/" + encodeURIComponent(tok));
-        const o = res.order;
-        $("trackOut").innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong>Token ${o.token_number}</strong><span class="state-pill">${o.status}</span>
-          </div>
-          <p class="mut">Payment: <b>${o.payment_status}</b> · Total: <b>${fmt(o.total_paise)}</b></p>
-          <ul class="timeline">${(res.events || []).map((ev) => `<li><b>${ev.to_status || ev.event_type}</b> — <span class="mut">${new Date(ev.created_at).toLocaleString()}</span></li>`).join("")}</ul>
-          ${o.status === "COMPLETED" && !o.rating ? '<div style="margin-top:10px" id="rateBox"><span class="mut">Rate your print:</span><div id="stars" style="font-size:26px;letter-spacing:4px;cursor:pointer">' + [1,2,3,4,5].map((n) => `<span data-n="${n}" style="opacity:.35">★</span>`).join("") + '</div></div>' : ""}`;
-        const stars = $("trackOut").querySelectorAll("#stars span");
-        stars.forEach((st) => {
-          st.onclick = async () => {
-            const n = Number(st.dataset.n);
-            stars.forEach((x) => { x.style.opacity = Number(x.dataset.n) <= n ? "1" : ".35"; });
-            try {
-              if (cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)) {
-                await cloudCall("submit-rating", { tracking_token: tok, rating: n });
-              } else {
-                await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: tok, rating: n }) });
-              }
-              say("Thanks for rating!", "ok");
-            }
-            catch (e) { say(e.message, "err"); }
-          };
-        });
-      } catch (e) { $("trackOut").innerHTML = `<div class="msg err">${e.message}</div>`; }
+        const res = await fetchTrackData(tok);
+        renderLiveOrderCard($("trackOut"), res.order, tok, res.events || []);
+        const st = String(res.order?.status || "").toUpperCase();
+        if (!["COMPLETED", "COLLECTED", "FAILED", "CANCELLED"].includes(st)) {
+          startLiveTracking(tok, $("trackOut"));
+        }
+      } catch (e) { $("trackOut").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
     }
     $("trackBtn").onclick = checkTrack;
     const savedTrack = localStorage.getItem("printsetu-last-track");

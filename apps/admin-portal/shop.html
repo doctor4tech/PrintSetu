@@ -189,10 +189,16 @@
     .poster-steps b{display:block;font-size:12px;color:var(--ink)}
     .poster-steps span{display:block;font-size:11px;color:var(--mut)}
     .poster-foot{background:var(--surface-2);padding:10px 14px;font-size:11.5px;color:var(--mut);border-top:1px solid var(--line);word-break:break-all}
+    .hdr-initial{width:34px;height:34px;border-radius:9px;background:#fff;color:var(--brand);font-weight:800;font-size:14px;display:grid;place-items:center;flex-shrink:0;letter-spacing:.02em}
+    .poster-avatar{width:64px;height:64px;border-radius:14px;object-fit:cover;background:#fff;padding:3px;margin:0 auto 10px;display:block;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+    .poster-initial{width:64px;height:64px;border-radius:14px;background:#fff;color:var(--brand);font-weight:900;font-size:26px;display:grid;place-items:center;margin:0 auto 10px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+    .logo-row{display:flex;align-items:center;gap:12px;margin:8px 0 4px;flex-wrap:wrap}
+    .logo-prev-img{width:54px;height:54px;border-radius:12px;object-fit:cover;border:1px solid var(--line-2);background:#fff;flex-shrink:0}
+    .logo-prev-ini{width:54px;height:54px;border-radius:12px;background:var(--brand-s);color:var(--brand);font-weight:800;font-size:20px;display:grid;place-items:center;border:1px solid #cce6f6;flex-shrink:0}
 
     @media print{
       body{background:#fff}
-      header,.tabs-bar,.kpis,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing{display:none!important}
+      header,.tabs-bar,.kpis,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
       main{max-width:none;margin:0;padding:0}
@@ -274,7 +280,8 @@
     <header>
       <div class="hdr-in">
         <div class="brand">
-          <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+          <img id="hdr-logo" src="./assets/brand/printsetu-favicon-192.png" alt="Shop" style="object-fit:cover">
+          <div id="hdr-initial" class="hdr-initial hidden" aria-hidden="true">PS</div>
           <div class="brand-txt">
             <div class="brand-title"><span id="hdr-shop">PrintSetu Shop</span> <span class="pill" id="hdr-plan">—</span></div>
             <div class="brand-sub" id="hdr-sub">—</div>
@@ -294,6 +301,7 @@
 
       <nav class="tabs-bar no-print" role="tablist">
         <button type="button" class="tab-btn active" data-tab="queue">📋 Queue</button>
+        <button type="button" class="tab-btn" data-tab="tools">🛠 Tools</button>
         <button type="button" class="tab-btn" data-tab="qr">📱 QR Poster</button>
         <button type="button" class="tab-btn" data-tab="agent">🖥 PC Agent</button>
         <button type="button" class="tab-btn" data-tab="settings">⚙ Rates</button>
@@ -333,6 +341,23 @@
         <div class="printers-grid" id="pr-grid"></div>
       </section>
 
+      <!-- TAB: EMBEDDED PRINT TOOLS -->
+      <section id="tab-tools" class="panel hidden">
+        <div class="toolbar">
+          <div class="chips" id="tool-switcher">
+            <button type="button" class="chip active" data-tool="doc">📄 Document / Photo</button>
+            <button type="button" class="chip" data-tool="id">🪪 ID Card</button>
+            <button type="button" class="chip" data-tool="pp">🧑 Passport Photo</button>
+            <button type="button" class="chip" data-tool="tpl">📝 Templates</button>
+            <button type="button" class="chip" data-tool="pdf">🛠 PDF Tools</button>
+          </div>
+          <span class="mut">Runs right in your browser</span>
+        </div>
+        <div style="padding:10px">
+          <iframe id="shop-tools-frame" title="PrintSetu Print Tools" style="width:100%;min-height:780px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+        </div>
+      </section>
+
       <!-- TAB 2: PRINTABLE QR STANDEE POSTER -->
       <section id="tab-qr" class="panel hidden">
         <div class="panel-pad">
@@ -370,6 +395,8 @@
             <div class="poster-wrap">
               <div class="poster" id="poster-el">
                 <div class="poster-head" id="poster-head">
+                  <img id="poster-logo" class="poster-avatar hidden" alt="Shop Logo">
+                  <div id="poster-initial" class="poster-initial hidden" aria-hidden="true">PS</div>
                   <div class="tag">QR-SE-PRINT · NO APP NEEDED</div>
                   <h2 id="poster-shop-name">Your Print Shop</h2>
                   <p id="poster-headline">Scan &amp; Print Instantly</p>
@@ -430,6 +457,17 @@
             <div class="grid2">
               <div class="sub-card">
                 <h4>Counter Controls &amp; Branding</h4>
+                <label>Shop Logo (falls back to name initials if empty)</label>
+                <div class="logo-row">
+                  <img id="s-logo-prev-img" class="logo-prev-img hidden" alt="Shop logo preview">
+                  <div id="s-logo-prev-ini" class="logo-prev-ini">PS</div>
+                  <div class="row" style="gap:6px">
+                    <label class="btn sec sm" for="s-logo-file" style="margin:0">Upload Logo</label>
+                    <input type="file" id="s-logo-file" accept="image/png,image/jpeg,image/webp" class="hidden">
+                    <button type="button" class="btn danger sm" id="s-logo-remove">Remove</button>
+                  </div>
+                </div>
+                <div class="mut">Auto-resized to crisp 192×192 square. Shown on Customer Portal, header, and QR poster.</div>
                 <label class="chk"><input type="checkbox" id="s-open"> Counter Open (accept QR uploads)</label>
                 <label class="chk"><input type="checkbox" id="s-autoprint"> Auto-queue uploads (skip payment gate)</label>
                 <label class="chk"><input type="checkbox" id="s-paused"> Pause Windows print queue</label>
@@ -621,6 +659,48 @@
       return { state: online ? "ONLINE" : "OFFLINE", pill: online ? "ONLINE" : "OFFLINE", ag };
     }
 
+    function shopInitials(name) {
+      const parts = String(name || "PS").trim().split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(parts[0] || "PS").slice(0, 2).toUpperCase();
+    }
+    let pendingLogoUrl = undefined; // undefined = unchanged, null = remove, string = new data URL
+    function activeLogoUrl() {
+      if (pendingLogoUrl !== undefined) return pendingLogoUrl;
+      return activeTenant?.logo_path || null;
+    }
+    function applyShopAvatars() {
+      if (!activeTenant) return;
+      const name = activeTenant.name || "Shop";
+      const ini = shopInitials(name);
+      const color = activeTenant.brand_color && /^#[0-9a-f]{6}$/i.test(activeTenant.brand_color) ? activeTenant.brand_color : "#087ab7";
+      const savedLogo = activeTenant.logo_path || null;
+      const hasSaved = savedLogo && /^data:image\/(png|jpeg|webp);base64,/i.test(savedLogo);
+
+      // Header avatar
+      if (hasSaved) {
+        $("hdr-logo").src = savedLogo; $("hdr-logo").classList.remove("hidden"); $("hdr-initial").classList.add("hidden");
+      } else {
+        $("hdr-initial").textContent = ini; $("hdr-initial").style.color = color;
+        $("hdr-initial").classList.remove("hidden"); $("hdr-logo").classList.add("hidden");
+      }
+      // Poster avatar
+      if (hasSaved) {
+        $("poster-logo").src = savedLogo; $("poster-logo").classList.remove("hidden"); $("poster-initial").classList.add("hidden");
+      } else {
+        $("poster-initial").textContent = ini; $("poster-initial").style.color = color;
+        $("poster-initial").classList.remove("hidden"); $("poster-logo").classList.add("hidden");
+      }
+      // Settings preview (reflects unsaved logo pick immediately)
+      const prev = activeLogoUrl();
+      if (prev && /^data:image\/(png|jpeg|webp);base64,/i.test(prev)) {
+        $("s-logo-prev-img").src = prev; $("s-logo-prev-img").classList.remove("hidden"); $("s-logo-prev-ini").classList.add("hidden");
+      } else {
+        $("s-logo-prev-ini").textContent = ini; $("s-logo-prev-ini").style.color = color;
+        $("s-logo-prev-ini").classList.remove("hidden"); $("s-logo-prev-img").classList.add("hidden");
+      }
+    }
+
     function hydrateHeaderAndForms() {
       const t = activeTenant, b = activeBranch;
       if (t.brand_color && /^#[0-9a-f]{6}$/i.test(t.brand_color)) {
@@ -632,6 +712,7 @@
       $("hdr-plan").className = "pill " + t.status;
       $("hdr-toggle-open").textContent = b.is_open ? "● Open" : "○ Closed";
       $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger-solid");
+      applyShopAvatars();
 
       const used = Number(t.monthly_jobs_used || 0);
       const limit = Number(t.custom_job_quota || t.ps_plans?.max_jobs_per_month || 150);
@@ -838,11 +919,28 @@
       const color = $("p-color").value || "#087ab7";
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = color; ctx.lineWidth = 18; ctx.strokeRect(36, 36, W - 72, H - 72);
-      ctx.fillStyle = color; ctx.fillRect(45, 45, W - 90, 340);
+      ctx.fillStyle = color; ctx.fillRect(45, 45, W - 90, 360);
+      // Shop logo or initials badge
+      const logoImgEl = !$("poster-logo").classList.contains("hidden") && $("poster-logo").complete && $("poster-logo").naturalWidth ? $("poster-logo") : null;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(W / 2 - 52, 72, 104, 104, 22); else ctx.rect(W / 2 - 52, 72, 104, 104);
+      ctx.fill();
+      if (logoImgEl) {
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(W / 2 - 46, 78, 92, 92, 18); else ctx.rect(W / 2 - 46, 78, 92, 92);
+        ctx.clip();
+        ctx.drawImage(logoImgEl, W / 2 - 46, 78, 92, 92);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = color; ctx.textAlign = "center"; ctx.font = "900 44px system-ui,sans-serif";
+        ctx.fillText(shopInitials(activeTenant.name), W / 2, 139);
+      }
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
-      ctx.font = "700 28px system-ui,sans-serif"; ctx.fillText("QR-SE-PRINT  ·  NO APP NEEDED", W / 2, 128);
-      ctx.font = "800 72px system-ui,sans-serif"; ctx.fillText(activeTenant.name.slice(0, 28), W / 2, 232);
-      ctx.font = "600 40px system-ui,sans-serif"; ctx.fillText(($("p-title").value || "Scan & Print Instantly").slice(0, 38), W / 2, 315);
+      ctx.font = "700 24px system-ui,sans-serif"; ctx.fillText("QR-SE-PRINT  ·  NO APP NEEDED", W / 2, 214);
+      ctx.font = "800 66px system-ui,sans-serif"; ctx.fillText(activeTenant.name.slice(0, 28), W / 2, 294);
+      ctx.font = "600 36px system-ui,sans-serif"; ctx.fillText(($("p-title").value || "Scan & Print Instantly").slice(0, 38), W / 2, 358);
       ctx.fillStyle = "#f0f9ff"; ctx.fillRect(W / 2 - 230, 445, 460, 74);
       ctx.strokeStyle = "#bae6fd"; ctx.lineWidth = 3; ctx.strokeRect(W / 2 - 230, 445, 460, 74);
       ctx.fillStyle = "#075985"; ctx.font = "800 36px system-ui,sans-serif";
@@ -893,11 +991,48 @@
       toast("config.json downloaded — place inside %LOCALAPPDATA%\\PrintSetuData\\");
     };
 
+    // Logo upload (auto-resizes to 192x192 PNG/WebP data URL) & remove
+    $("s-logo-file").onchange = () => {
+      const f = $("s-logo-file").files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = () => {
+        const cv = document.createElement("canvas");
+        cv.width = 192; cv.height = 192;
+        const ctx = cv.getContext("2d");
+        const side = Math.min(im.naturalWidth, im.naturalHeight);
+        const sx = (im.naturalWidth - side) / 2;
+        const sy = (im.naturalHeight - side) / 2;
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 192, 192);
+        ctx.drawImage(im, sx, sy, side, side, 0, 0, 192, 192);
+        URL.revokeObjectURL(url);
+        let dataUrl = cv.toDataURL("image/webp", 0.86);
+        if (!dataUrl.startsWith("data:image/webp") || dataUrl.length > 180000) {
+          dataUrl = cv.toDataURL("image/png");
+        }
+        if (dataUrl.length > 195000) {
+          dataUrl = cv.toDataURL("image/jpeg", 0.82);
+        }
+        pendingLogoUrl = dataUrl;
+        applyShopAvatars();
+        toast("Logo ready — click Save Rates & Settings to apply.");
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); toast("Could not read logo image.", "err"); };
+      im.src = url;
+    };
+    $("s-logo-remove").onclick = () => {
+      pendingLogoUrl = null;
+      $("s-logo-file").value = "";
+      applyShopAvatars();
+      toast("Logo cleared — click Save Rates & Settings to use initials.");
+    };
+
     // Rates & Settings save
     $("set-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
-        const res = await callFn("branch-update-settings", {
+        const payload = {
           tenant_id: activeTenant.id, branch_id: activeBranch.id,
           is_open: $("s-open").checked, auto_print: $("s-autoprint").checked,
           queue_paused: $("s-paused").checked, default_expire_minutes: Number($("s-exp").value),
@@ -915,14 +1050,20 @@
             minimum_order_paise: Math.round(Number($("r-min").value) * 100),
             tax_rate_bps: Math.round(Number($("r-tax").value) * 100),
           },
-        });
+        };
+        if (pendingLogoUrl !== undefined) payload.logo_url = pendingLogoUrl;
+        const res = await callFn("branch-update-settings", payload);
         activeBranch = res.branch;
         activeTenant.brand_color = $("s-color").value;
         activeTenant.contact_phone = $("s-phone").value.trim();
         activeTenant.address = $("s-addr").value.trim();
+        if (pendingLogoUrl !== undefined) {
+          activeTenant.logo_path = pendingLogoUrl;
+          pendingLogoUrl = undefined;
+        }
         hydrateHeaderAndForms();
         renderPoster();
-        toast("Rates & shop settings saved!");
+        toast("Rates, branding & logo saved!");
       } catch (err) { toast(err.message, "err"); }
     };
 
@@ -982,6 +1123,22 @@
       } catch (e) { toast(e.message, "err"); }
     };
 
+    // Embedded Print Tools switcher (reuses Customer Portal tools on same origin!)
+    function openShopTool(tool) {
+      const frame = $("shop-tools-frame");
+      const target = `../?tool=${encodeURIComponent(tool)}`;
+      if (frame.dataset.tool !== tool) {
+        frame.src = target;
+        frame.dataset.tool = tool;
+      }
+      document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.tool === tool);
+      });
+    }
+    document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
+      c.onclick = () => openShopTool(c.dataset.tool);
+    });
+
     // Filters & Tabs
     $("q-search").addEventListener("input", renderQueue);
     document.querySelectorAll("#q-filters .chip").forEach((c) => {
@@ -994,7 +1151,8 @@
       b.onclick = () => {
         document.querySelectorAll(".tabs-bar .tab-btn").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
-        ["queue", "qr", "agent", "settings", "billing"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+        ["queue", "tools", "qr", "agent", "settings", "billing"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+        if (b.dataset.tab === "tools" && !$("shop-tools-frame").dataset.tool) openShopTool("doc");
         if (b.dataset.tab === "qr") renderPoster();
         if (b.dataset.tab === "billing") loadBilling();
       };
