@@ -72,6 +72,17 @@
         <label>Password</label><input id="l-pass" type="password" required>
         <button class="btn" type="submit" style="width:100%;margin-top:14px">Sign In</button>
       </form>
+
+      <form id="connect-form" class="hidden">
+        <p class="muted" style="margin:0 0 10px">No PrintSetu Agent backend is connected here. To sign in and manage orders, printers, and billing, connect to your running Windows Agent or optional Cloud Relay URL.</p>
+        <label for="c-url">PrintSetu Agent / Cloud API URL</label>
+        <input id="c-url" type="url" placeholder="http://192.168.1.50:4780" required>
+        <button class="btn" type="submit" style="width:100%;margin-top:12px">Connect &amp; Check Health</button>
+        <div class="row" style="margin-top:12px;justify-content:center">
+          <a class="btn sec sm" href="../" style="text-decoration:none">Customer PWA Tools</a>
+          <a class="btn sec sm" href="../downloads.html" style="text-decoration:none">Download Apps</a>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -256,8 +267,11 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const fmt = (p) => "₹" + ((Number(p) || 0) / 100).toFixed(2);
+    const urlApiParam = new URLSearchParams(location.search).get("api");
+    if (urlApiParam) localStorage.setItem("printsetu-counter-server", urlApiParam.replace(/\/+$/, ""));
     const IS_ANDROID_BUNDLE = new URLSearchParams(location.search).get("android") === "1" || location.protocol === "capacitor:" || (location.hostname === "localhost" && location.port === "");
-    const API_BASE = (window.PRINTSETU_API_BASE || (IS_ANDROID_BUNDLE ? (localStorage.getItem("printsetu-counter-server") || "") : "")).replace(/\/+$/, "");
+    const IS_STATIC_HOST = /\.github\.io$/i.test(location.hostname);
+    let API_BASE = (window.PRINTSETU_API_BASE || ((IS_ANDROID_BUNDLE || IS_STATIC_HOST || urlApiParam) ? (localStorage.getItem("printsetu-counter-server") || "") : "")).replace(/\/+$/, "");
     let token = localStorage.getItem("printsetu-session") || "";
     let me = null;
     let queuePaused = false;
@@ -291,11 +305,58 @@
       return data;
     }
 
+    function showConnectScreen(errMsg = "") {
+      $("setup-form").classList.add("hidden");
+      $("login-form").classList.add("hidden");
+      $("connect-form").classList.remove("hidden");
+      $("auth-title").textContent = "Connect PrintSetu Agent";
+      $("auth-sub").textContent = "Admin & Counter portal requires a running Agent backend.";
+      if (API_BASE) $("c-url").value = API_BASE;
+      if (errMsg) {
+        $("auth-msg").textContent = errMsg;
+        $("auth-msg").className = "msg err";
+      }
+    }
+
+    $("connect-form").onsubmit = async (e) => {
+      e.preventDefault();
+      let candidate = $("c-url").value.trim().replace(/\/+$/, "");
+      if (!candidate) return;
+      if (!/^https?:\/\//i.test(candidate)) candidate = "http://" + candidate;
+      $("auth-msg").textContent = "Checking " + candidate + "/api/health …";
+      $("auth-msg").className = "msg";
+      try {
+        const r = await fetch(candidate + "/api/health");
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok || j.product !== "PrintSetu") {
+          throw new Error("URL responded, but is not a PrintSetu Agent (HTTP " + r.status + ").");
+        }
+        API_BASE = candidate;
+        localStorage.setItem("printsetu-counter-server", candidate);
+        $("connect-form").classList.add("hidden");
+        $("auth-msg").classList.add("hidden");
+        init();
+      } catch (err) {
+        showConnectScreen("Could not reach agent: " + (err.message || "network error"));
+      }
+    };
+
     async function init() {
-      const health = await api("/api/health").catch(() => ({ setup_required: false }));
+      if (IS_STATIC_HOST && !API_BASE) {
+        showConnectScreen("");
+        return;
+      }
+      let health;
+      try {
+        health = await api("/api/health");
+        if (!health || health.product !== "PrintSetu") throw new Error("Not a PrintSetu Agent");
+      } catch (err) {
+        showConnectScreen(API_BASE ? `Could not reach ${API_BASE}: ${err.message}` : "Local PrintSetu Agent API is unreachable.");
+        return;
+      }
+      $("auth-title").textContent = "PrintSetu";
       $("agent-status").textContent = `v${health.version || "0.1.0"} · Mode: ${health.mode || "local"}${health.dry_run ? " (mock printer)" : ""}`;
       if (health.setup_required) {
-        $("auth-title").textContent = "Welcome to PrintSetu";
         $("auth-sub").textContent = "Set up your shop owner account to start printing locally.";
         $("setup-form").classList.remove("hidden");
         return;

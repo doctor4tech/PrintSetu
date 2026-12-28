@@ -1,12 +1,22 @@
-const CACHE = "printsetu-customer-v2";
-const ASSETS = ["./", "./manifest.webmanifest", "./assets/brand/printsetu-favicon-192.png"];
+const CACHE = "printsetu-customer-v3";
+const ASSETS = [
+  "./",
+  "./manifest.webmanifest",
+  "./tools-passport.js",
+  "./tools-pdf.js",
+  "./tools-templates.js",
+  "./assets/brand/printsetu-favicon-192.png",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
+  );
+  self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;

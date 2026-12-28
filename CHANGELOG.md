@@ -11,8 +11,8 @@
 - Local-first Windows PrintSetu Agent HTTP API (`apps/windows-agent/`), background queue worker with mock & Windows print drivers, desktop Electron shell, PowerShell helpers, and self-contained Inno Setup installer (`installers/windows/PrintSetu-Setup.iss`) bundling SHA-256-verified Node.js 22 LTS, portable SumatraPDF 3.6.1, and symlink-free production `node_modules` (`pdf-lib` + `@printsetu/*`).
 - Fixed Windows `start-agent.bat` / `run-hidden.vbs` root resolution and aligned log/data directory to `%LOCALAPPDATA%\PrintSetuData`.
 - Fixed `DEFAULT_MIGRATIONS_DIR` resolution in `packages/database` for bundled `node_modules/@printsetu/database` installations.
-- Responsive Customer Portal PWA (`apps/customer-portal/`) with QR upload, server pricing estimate, offline queue, guest tracking, passport photo maker, ID card designer, document templates, and PDF utilities.
-- RBAC-enforced Counter & Business Admin Portal (`apps/admin-portal/`).
+- Responsive Customer Portal PWA (`apps/customer-portal/`) with mobile-wrapped tabs, auto PDF page-count & thumbnail preview (`pdf-lib` + `pdf.js`), in-app Agent URL connector, interactive Passport Photo Maker (`tools-passport.js`), live ID Card preview with photo embed, PDF Utilities (`tools-pdf.js`), generic Document Templates (`tools-templates.js`), server pricing estimate, tracking, and OTP-gated loyalty.
+- RBAC-enforced Counter & Business Admin Portal (`apps/admin-portal/`) with disconnected-agent Connect screen when no backend API is reachable.
 - Standalone Android Counter App (`apps/android-counter/`, `com.printsetu.counter`) with health-checked LAN/cloud connection screen, bundled offline Counter Portal (`API_BASE` + Capacitor CORS/preflight support), launcher icon generation, and CI debug-signed APK build/verification (`apksigner`, `aapt`, SHA-256).
 - CI/CD workflows (`.github/workflows/`) and automated decoupling check (`scripts/check-decoupling.js`).
 - Comprehensive automated unit and HTTP integration test suite (`tests/`).
