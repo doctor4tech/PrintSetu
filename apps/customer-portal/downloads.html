@@ -34,33 +34,47 @@
     <div class="card">
       <img class="ic" src="./admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop">
       <div class="body">
-        <h2 style="margin:0 0 4px">PrintSetu Shop App (<code>com.printsetu.shop</code>)</h2>
-        <p class="muted" style="margin:0 0 6px">Dedicated app for <b>Shop Owners</b> — Live Print Queue, Print Tools (ID/Passport/PDF), QR Poster, PC Agent key pairing, Shop Logo &amp; Rates, Forgot/Reset Password, and Billing.</p>
-        <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Shop.apk</a>
-        <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
-        <p class="muted" id="dl-shop-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
+        <h2 style="margin:0 0 4px">PrintSetu Shop — Owner &amp; Counter PC</h2>
+        <p class="muted" style="margin:0 0 6px">Dedicated apps for <b>Shop Owners</b> — Live Print Queue, Print Tools (ID/Passport/PDF), QR Poster, PC Agent pairing, Shop Logo &amp; Rates, and Billing.</p>
+        <div style="margin-top:6px">
+          <a class="btn ok" id="dl-win-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Shop-Setup.exe (Windows)</a>
+          <a class="btn sec" id="dl-win-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+        </div>
+        <div>
+          <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Shop.apk (Android)</a>
+          <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+          <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
+        </div>
+        <p class="muted" id="dl-win-shop-meta" style="margin:8px 0 0">Windows Shop Installer bundles Node.js 22 LTS + SumatraPDF 3.6.1. Preserves <code>%LOCALAPPDATA%\PrintSetuData</code>.</p>
+        <p class="muted" id="dl-shop-meta" style="margin:4px 0 0">Android APK (<code>com.printsetu.shop</code>) · Persistently signed (v2/v3).</p>
       </div>
     </div>
 
     <div class="card">
       <img class="ic" src="./admin/assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
       <div class="body">
-        <h2 style="margin:0 0 4px">PrintSetu Admin App (<code>com.printsetu.admin</code>)</h2>
-        <p class="muted" style="margin:0 0 6px">Dedicated app for <b>Super Admin</b> — All Print Shops, KPIs, <b>Renew Subscription</b> modal, Plan Editor, and Invoices.</p>
-        <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Admin.apk</a>
-        <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
-        <p class="muted" id="dl-admin-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
+        <h2 style="margin:0 0 4px">PrintSetu Super Admin — Platform Console</h2>
+        <p class="muted" style="margin:0 0 6px">Dedicated lightweight apps for <b>Super Admin</b> — All Print Shops, KPIs, <b>Renew Subscription</b> modal, Feature Controls, Plan Editor, and Invoices. <b>No local PC agent or port 4780 required.</b></p>
+        <div style="margin-top:6px">
+          <a class="btn dark" id="dl-win-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Admin-Setup.exe (Windows)</a>
+          <a class="btn sec" id="dl-win-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+        </div>
+        <div>
+          <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Admin.apk (Android)</a>
+          <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+          <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
+        </div>
+        <p class="muted" id="dl-win-admin-meta" style="margin:8px 0 0">Lightweight desktop launcher — coexists cleanly alongside PrintSetu Shop.</p>
+        <p class="muted" id="dl-admin-meta" style="margin:4px 0 0">Android APK (<code>com.printsetu.admin</code>) · Persistently signed (v2/v3).</p>
       </div>
     </div>
 
     <div class="card">
-      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Windows">
+      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Legacy">
       <div class="body">
-        <h2 style="margin:0 0 4px">Windows PrintSetu Agent Installer</h2>
-        <p class="muted" style="margin:0 0 6px">Self-contained per-user installer bundling Node.js 22 LTS (<code>node:sqlite</code>), SumatraPDF 3.6.1, and in-app updater. Data in <code>%LOCALAPPDATA%\PrintSetuData</code> is preserved across upgrades.</p>
-        <a class="btn" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Setup.exe</a>
+        <h2 style="margin:0 0 4px">Legacy Combined Windows Agent</h2>
+        <p class="muted" style="margin:0 0 6px">Combined agent installer kept for compatibility with older in-app updaters. New installs should use <b>PrintSetu Shop Windows Installer</b> above.</p>
+        <a class="btn sec" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Setup.exe</a>
         <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
         <p class="muted" id="dl-win-meta" style="margin:8px 0 0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
       </div>
@@ -79,10 +93,11 @@
 
     <div class="card" style="background:#eff6ff;border-color:#bfdbfe">
       <div class="body">
-        <h2 style="margin:0 0 4px;font-size:16px">Android Install Tips</h2>
+        <h2 style="margin:0 0 4px;font-size:16px">Install Tips</h2>
         <ul class="muted" style="margin:6px 0 0;padding-left:18px;font-size:13px">
+          <li><b>Windows SmartScreen:</b> Because installers are unsigned pre-releases, click <i>More info → Run anyway</i> if SmartScreen prompts.</li>
           <li><b>Google Play Protect warning:</b> Because sideloaded APKs with an in-app updater are not yet on Google Play, Play Protect may show <i>"Harmful app blocked"</i> — tap <b>Install anyway</b> to install, or use <b>Open Web / PWA</b> above for zero warnings.</li>
-          <li><b>Upgrading from older test builds:</b> If coming from a pre-<code>alpha.7</code> debug-signed build, uninstall it once first. All future updates install directly inside the app with zero conflicts.</li>
+          <li><b>Upgrading from older test builds:</b> If coming from a pre-<code>alpha.7</code> debug-signed Android build, uninstall it once first. All future updates install directly inside the app with zero conflicts.</li>
         </ul>
       </div>
     </div>
@@ -105,10 +120,12 @@
         const mb = obj.size_bytes ? " · " + (obj.size_bytes / 1048576).toFixed(1) + " MB" : "";
         document.getElementById(metaId).textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
       };
-      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Persistently signed APK (v2/v3).");
-      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Persistently signed APK (v2/v3).");
-      setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Pre-release (unsigned).");
-      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Persistently signed APK (v2/v3).");
+      setItem(m.windows_shop || m.windows, "dl-win-shop", "dl-win-shop-sha", "dl-win-shop-meta", "Windows Shop Installer (unsigned, preserves PrintSetuData).");
+      setItem(m.windows_admin, "dl-win-admin", "dl-win-admin-sha", "dl-win-admin-meta", "Windows Super Admin Installer (unsigned, lightweight launcher).");
+      setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Shop APK (com.printsetu.shop, v2/v3 signed).");
+      setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Admin APK (com.printsetu.admin, v2/v3 signed).");
+      setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Legacy combined installer (unsigned).");
+      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Counter APK (com.printsetu.counter, v2/v3 signed).");
       if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
     }).catch(() => {});
   </script>

@@ -526,7 +526,7 @@
           <div class="sub-card" style="margin-top:16px">
             <h4>3-Step Setup (1-Click Pairing)</h4>
             <ol class="mut" style="font-size:13px;line-height:1.85;margin:0;padding-left:20px">
-              <li>Install <b>PrintSetu-Setup.exe</b> on your Windows shop PC (<a href="../downloads.html" target="_blank" style="color:var(--brand);font-weight:600">Downloads</a>).</li>
+              <li>Install <b>PrintSetu-Shop-Setup.exe</b> on your Windows shop PC (<a href="../downloads.html" target="_blank" style="color:var(--brand);font-weight:600">Downloads</a>).</li>
               <li>Click <b>Generate / Rotate Key</b> above and copy the <code>pst_…</code> key (or download <code>config.json</code>).</li>
               <li>Open the PrintSetu PC Agent window (<code>http://127.0.0.1:4780/admin</code>), paste the key, and click <b>⚡ Connect Now</b> — it goes ONLINE immediately!</li>
             </ol>
@@ -1699,10 +1699,11 @@
         if (!r.ok) throw new Error("Feed returned HTTP " + r.status);
         const m = await r.json();
         latestShopApk = (appKind === "shop" && m.shop?.url) ? m.shop : (m.shop || m.android);
-        if (m.windows?.url) $("shop-upd-win").href = m.windows.url;
+        const winObj = m.windows_shop || m.windows;
+        if (winObj?.url) $("shop-upd-win").href = winObj.url;
         if (latEl) latEl.textContent = latestShopApk?.version ? `v${latestShopApk.version}` : (m.release_tag || "—");
         if (latestShopApk?.url) dl.classList.remove("hidden");
-        const winMb = m.windows?.size_bytes ? ` (${(m.windows.size_bytes / 1048576).toFixed(1)} MB)` : "";
+        const winMb = winObj?.size_bytes ? ` (${(winObj.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const apkMb = latestShopApk?.size_bytes ? ` (${(latestShopApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const apkLabel = latestShopApk === m.shop ? "Shop APK" : "Android APK";
         const cmp = window.PrintSetuUpdaterClient?.cmpVer;
@@ -1711,15 +1712,15 @@
         if (newer) {
           dl.textContent = `⬇ Update to v${latestShopApk.version}`;
           msg.className = "msg warn";
-          msg.innerHTML = `Update available: <b>${apkLabel} v${esc(latestShopApk.version)}</b>${apkMb} (installed <b>v${esc(shopInstalledVer)}</b>). Tap <b>Update to v${esc(latestShopApk.version)}</b> to download &amp; install inside this app. Windows: <b>v${esc(m.windows?.version || "—")}</b>${winMb}.${notesLink}`;
+          msg.innerHTML = `Update available: <b>${apkLabel} v${esc(latestShopApk.version)}</b>${apkMb} (installed <b>v${esc(shopInstalledVer)}</b>). Tap <b>Update to v${esc(latestShopApk.version)}</b> to download &amp; install inside this app. Shop Windows: <b>v${esc(winObj?.version || "—")}</b>${winMb}.${notesLink}`;
         } else if (shopInstalledVer !== "web" && latestShopApk?.version) {
           dl.textContent = `↻ Reinstall v${latestShopApk.version}`;
           msg.className = "msg ok";
-          msg.innerHTML = `✓ You are up to date on <b>v${esc(shopInstalledVer)}</b>. Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb}.${notesLink}`;
+          msg.innerHTML = `✓ You are up to date on <b>v${esc(shopInstalledVer)}</b>. Latest release: <b>${esc(m.release_tag || "latest")}</b> · Shop Windows <b>v${esc(winObj?.version || "—")}</b>${winMb}.${notesLink}`;
         } else {
           dl.textContent = `⬇ Download ${apkLabel}`;
           msg.className = "msg ok";
-          msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Windows <b>v${esc(m.windows?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(latestShopApk?.version || "—")}</b>${apkMb}.${notesLink}`;
+          msg.innerHTML = `Latest release: <b>${esc(m.release_tag || "latest")}</b> · Shop Windows <b>v${esc(winObj?.version || "—")}</b>${winMb} · ${apkLabel} <b>v${esc(latestShopApk?.version || "—")}</b>${apkMb}.${notesLink}`;
         }
       } catch (err) {
         msg.className = "msg err";

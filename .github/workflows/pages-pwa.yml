@@ -83,6 +83,8 @@ jobs:
                   rel = rels[0]
                   body = rel.get("body") or ""
                   m_win = re.search(r"Windows Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
+                  m_win_shop = re.search(r"Shop Windows Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I) or m_win
+                  m_win_adm = re.search(r"Admin Windows Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I) or m_win
                   m_and = re.search(r"Android Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
                   m_shop = re.search(r"Shop APK Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
                   m_adm = re.search(r"Admin APK Build:\s*`?v?([0-9]+\.[0-9]+\.[0-9]+)`?", body, re.I)
@@ -103,6 +105,8 @@ jobs:
                       "published_at": rel.get("published_at"),
                       "downloads_page": "https://doctor4tech.github.io/PrintSetu/downloads.html",
                       "windows": pack("PrintSetu-Setup.exe", "PrintSetu-Setup.exe.sha256", m_win),
+                      "windows_shop": pack("PrintSetu-Shop-Setup.exe", "PrintSetu-Shop-Setup.exe.sha256", m_win_shop),
+                      "windows_admin": pack("PrintSetu-Admin-Setup.exe", "PrintSetu-Admin-Setup.exe.sha256", m_win_adm),
                       "shop": pack("PrintSetu-Shop.apk", "PrintSetu-Shop.apk.sha256", m_shop),
                       "admin": pack("PrintSetu-Admin.apk", "PrintSetu-Admin.apk.sha256", m_adm),
                       "android": pack("PrintSetu-Counter.apk", "PrintSetu-Counter.apk.sha256", m_and),

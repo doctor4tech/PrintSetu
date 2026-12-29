@@ -193,26 +193,32 @@ jobs:
             if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
           }
 
-      - name: Stamp version and build Inno Setup installer
+      - name: Stamp version and build Inno Setup installers (Shop, Admin & Combined)
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $version = "0.1.$env:GITHUB_RUN_NUMBER"
           @{ app = "windows"; version = $version; build = [int]$env:GITHUB_RUN_NUMBER } | ConvertTo-Json | Set-Content -Path "apps/windows-agent/app-version.json" -Encoding UTF8
-          $issPath = "installers/windows/PrintSetu-Setup.iss"
-          (Get-Content $issPath -Raw) -replace '#define AppVersion "[^"]+"', "#define AppVersion `"$version`"" | Set-Content -Path $issPath -Encoding UTF8 -NoNewline
 
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
-          & $iscc $issPath
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
-          $exePath = "installers/windows/output/PrintSetu-Setup.exe"
-          $sha = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
-          "$sha  PrintSetu-Setup.exe" | Set-Content -Path "$exePath.sha256" -Encoding ASCII
-          Write-Host "Built $exePath (version $version)"
-          Write-Host "SHA-256: $sha"
-          Get-Item $exePath, "$exePath.sha256" | Select-Object Name, Length
+          $targets = @(
+            @{ iss = "installers/windows/PrintSetu-Setup.iss"; exe = "PrintSetu-Setup.exe" },
+            @{ iss = "installers/windows/PrintSetu-Shop-Setup.iss"; exe = "PrintSetu-Shop-Setup.exe" },
+            @{ iss = "installers/windows/PrintSetu-Admin-Setup.iss"; exe = "PrintSetu-Admin-Setup.exe" }
+          )
+          foreach ($t in $targets) {
+            (Get-Content $t.iss -Raw) -replace '#define AppVersion "[^"]+"', "#define AppVersion `"$version`"" | Set-Content -Path $t.iss -Encoding UTF8 -NoNewline
+            & $iscc $t.iss
+            if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $($t.iss)" }
+
+            $exePath = "installers/windows/output/$($t.exe)"
+            $sha = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
+            "$sha  $($t.exe)" | Set-Content -Path "$exePath.sha256" -Encoding ASCII
+            Write-Host "Built $exePath (version $version) SHA-256: $sha"
+          }
+          Get-ChildItem installers/windows/output | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
@@ -220,3 +226,17 @@ jobs:
           path: |
             installers/windows/output/PrintSetu-Setup.exe
             installers/windows/output/PrintSetu-Setup.exe.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintSetu-Shop-Windows
+          path: |
+            installers/windows/output/PrintSetu-Shop-Setup.exe
+            installers/windows/output/PrintSetu-Shop-Setup.exe.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintSetu-Admin-Windows
+          path: |
+            installers/windows/output/PrintSetu-Admin-Setup.exe
+            installers/windows/output/PrintSetu-Admin-Setup.exe.sha256

@@ -455,6 +455,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn" id="sa-upd-check">↻ Check Now</button>
         <button type="button" class="btn ok hidden" id="sa-upd-dl">⬇ Install Admin APK</button>
+        <a class="btn sec hidden" id="sa-upd-win" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">⬇ Admin Windows (.exe)</a>
         <a class="btn sec" id="sa-upd-all" href="https://doctor4tech.github.io/PrintSetu/downloads.html" target="_blank" rel="noopener">All Downloads ↗</a>
       </div>
     </div>
@@ -1128,6 +1129,11 @@
         latestAdminApk = m.admin || m.android || null;
         if (latestAdminApk?.url) {
           dl.classList.remove("hidden");
+        }
+        const winBtn = $("sa-upd-win");
+        if (winBtn && m.windows_admin?.url) {
+          winBtn.href = m.windows_admin.url;
+          winBtn.classList.remove("hidden");
         }
         const mb = latestAdminApk?.size_bytes ? ` (${(latestAdminApk.size_bytes / 1048576).toFixed(1)} MB)` : "";
         const newer = saInstalledVer !== "web" && Boolean(latestAdminApk?.version && cmpVer(latestAdminApk.version, saInstalledVer) > 0);

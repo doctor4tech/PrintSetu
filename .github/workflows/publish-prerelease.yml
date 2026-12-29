@@ -29,10 +29,12 @@ jobs:
           ROLE_RUN=$(gh run list -R "${{ github.repository }}" --workflow "Build Shop & Admin APKs" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           echo "Using Windows=$WIN_RUN Counter=$AND_RUN RoleAPKs=$ROLE_RUN"
           gh run download "$WIN_RUN" -R "${{ github.repository }}" -n PrintSetu-Setup-Windows -D rel/windows
+          gh run download "$WIN_RUN" -R "${{ github.repository }}" -n PrintSetu-Shop-Windows -D rel/windows
+          gh run download "$WIN_RUN" -R "${{ github.repository }}" -n PrintSetu-Admin-Windows -D rel/windows
           gh run download "$AND_RUN" -R "${{ github.repository }}" -n PrintSetu-Counter-APK -D rel/counter
           gh run download "$ROLE_RUN" -R "${{ github.repository }}" -n PrintSetu-Shop-APK -D rel/shop
           gh run download "$ROLE_RUN" -R "${{ github.repository }}" -n PrintSetu-Admin-APK -D rel/admin
-          (cd rel/windows && sha256sum -c PrintSetu-Setup.exe.sha256)
+          (cd rel/windows && sha256sum -c PrintSetu-Setup.exe.sha256 && sha256sum -c PrintSetu-Shop-Setup.exe.sha256 && sha256sum -c PrintSetu-Admin-Setup.exe.sha256)
           (cd rel/counter && sha256sum -c PrintSetu-Counter.apk.sha256)
           (cd rel/shop && sha256sum -c PrintSetu-Shop.apk.sha256)
           (cd rel/admin && sha256sum -c PrintSetu-Admin.apk.sha256)
@@ -45,6 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           WIN_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Setup.exe.sha256)
+          WIN_SHOP_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Shop-Setup.exe.sha256)
+          WIN_ADM_SHA=$(awk '{print $1}' rel/windows/PrintSetu-Admin-Setup.exe.sha256)
           AND_SHA=$(awk '{print $1}' rel/counter/PrintSetu-Counter.apk.sha256)
           SHOP_SHA=$(awk '{print $1}' rel/shop/PrintSetu-Shop.apk.sha256)
           ADM_SHA=$(awk '{print $1}' rel/admin/PrintSetu-Admin.apk.sha256)
@@ -61,6 +65,8 @@ jobs:
           Standalone multi-tenant QR-se-Print & local-first smart printing platform.
 
           - Windows Build: \`v$WIN_VER\`
+          - Shop Windows Build: \`v$WIN_VER\`
+          - Admin Windows Build: \`v$WIN_VER\`
           - Shop APK Build: \`v$SHOP_VER\`
           - Admin APK Build: \`v$ADM_VER\`
           - Android Build: \`v$AND_VER\`
@@ -72,11 +78,15 @@ jobs:
           - Downloads Hub: https://doctor4tech.github.io/PrintSetu/downloads.html
 
           ### Included Apps & Installers
+          - **PrintSetu Shop Windows Installer (\`PrintSetu-Shop-Setup.exe\`, v$WIN_VER)** — Dedicated Shop Counter PC installer with Shop icon, standalone Shop Portal launcher, PC Agent pairing launcher, bundled Node.js 22 LTS + SumatraPDF 3.6.1. Preserves \`%LOCALAPPDATA%\\PrintSetuData\`.
+            - SHA-256: \`$WIN_SHOP_SHA\`
+          - **PrintSetu Super Admin Windows Installer (\`PrintSetu-Admin-Setup.exe\`, v$WIN_VER)** — Lightweight standalone Super Admin desktop installer (Admin icon, zero local print agent/port 4780, coexists cleanly with Shop).
+            - SHA-256: \`$WIN_ADM_SHA\`
           - **PrintSetu Shop APK (\`PrintSetu-Shop.apk\`, v$SHOP_VER, \`com.printsetu.shop\`)** — Dedicated Shop Owner mobile app (Queue, Print Tools, QR Poster, PC Agent, Forgot/Reset Password, Billing & Updates).
             - SHA-256: \`$SHOP_SHA\`
           - **PrintSetu Admin APK (\`PrintSetu-Admin.apk\`, v$ADM_VER, \`com.printsetu.admin\`)** — Dedicated Super Admin mobile app (Shops, Renew Subscriptions, Plans, Invoices & Updates).
             - SHA-256: \`$ADM_SHA\`
-          - **Windows Agent Installer (\`PrintSetu-Setup.exe\`, v$WIN_VER)** — Self-contained per-user Inno Setup installer bundling Node.js 22 LTS, SumatraPDF 3.6.1, and in-app update checker. Preserves \`%LOCALAPPDATA%\\PrintSetuData\`.
+          - **Legacy Combined Windows Agent (\`PrintSetu-Setup.exe\`, v$WIN_VER)** — Kept for backwards compatibility with older in-app updaters.
             - SHA-256: \`$WIN_SHA\`
           - **PrintSetu Counter APK (\`PrintSetu-Counter.apk\`, v$AND_VER, \`com.printsetu.counter\`)** — All-in-one / local Wi-Fi Counter APK.
             - SHA-256: \`$AND_SHA\`
@@ -85,11 +95,13 @@ jobs:
           - Android APKs are signed with a **persistent release keystore** using **APK Signature Schemes v2 + v3** (SHA-256 cert: \`9B:65:26:5A:A1:B7:17:8A:51:68:81:71:73:27:80:FA:C0:0C:FF:4E:18:A3:23:F4:86:2B:B5:87:AF:4B:1D:24\`).
           - Upgrading from an older pre-alpha.7 debug-signed build requires uninstalling it **once**; all future updates install smoothly in-place inside the app with zero conflicts.
           - **Google Play Protect note:** Because this APK is sideloaded (not yet on Play Store) and includes the in-app updater (\`REQUEST_INSTALL_PACKAGES\`), Play Protect may display *"Harmful app blocked"* — tap **Install anyway** to proceed, or use the **Installable PWA** links above for zero warnings.
-          - Unsigned Windows installer (SmartScreen warning expected until code-signing certificate is added).
+          - Unsigned Windows installers (SmartScreen warning expected until code-signing certificate is added).
           - Physical Windows printer printing, live payment gateways, SMS/WhatsApp OTP providers, and physical Android device testing have not yet been run.
           EOF
 
           ASSETS=(
+            rel/windows/PrintSetu-Shop-Setup.exe rel/windows/PrintSetu-Shop-Setup.exe.sha256
+            rel/windows/PrintSetu-Admin-Setup.exe rel/windows/PrintSetu-Admin-Setup.exe.sha256
             rel/windows/PrintSetu-Setup.exe rel/windows/PrintSetu-Setup.exe.sha256
             rel/counter/PrintSetu-Counter.apk rel/counter/PrintSetu-Counter.apk.sha256
             rel/shop/PrintSetu-Shop.apk rel/shop/PrintSetu-Shop.apk.sha256
@@ -100,6 +112,6 @@ jobs:
             gh release upload "$TAG" -R "${{ github.repository }}" --clobber "${ASSETS[@]}"
           else
             gh release create "$TAG" -R "${{ github.repository }}" --prerelease --target "${{ github.sha }}" \
-              --title "PrintSetu $TAG (Shop APK + Admin APK + Windows Installer)" \
+              --title "PrintSetu $TAG (Separate Shop & Admin Apps for Windows + Android)" \
               --notes-file rel/notes.md "${ASSETS[@]}"
           fi
