@@ -325,3 +325,34 @@ test("Staff Management and Multiple Counters enforce plan limits, RBAC branch sc
   assert.match(sa, /window\.openTenantCounters/);
   assert.match(sa, /function countersCellHtml/);
 });
+
+test("Website Purchase / Upgrade Request form saves securely to DB and surfaces in Super Admin inbox with reply tools", () => {
+  const mig = readFileSync("supabase/migrations/20261229000700_printsetu_purchase_requests.sql", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const siteHtml = readFileSync("apps/customer-portal/site/index.html", "utf8");
+  const siteJs = readFileSync("apps/customer-portal/site/site.js", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+
+  assert.match(mig, /create table if not exists public\.ps_purchase_requests/);
+  assert.match(mig, /alter table public\.ps_purchase_requests enable row level security/);
+  assert.match(mig, /revoke all on table public\.ps_purchase_requests from public, anon, authenticated/i);
+
+  assert.match(api, /action === "purchase-request-create"/);
+  assert.match(api, /checkRateLimit\(`purchase_req:ip:/);
+  assert.match(api, /action === "admin-purchase-requests-list"/);
+  assert.match(api, /action === "admin-purchase-request-update"/);
+
+  assert.match(siteHtml, /id="quote-form"/);
+  assert.match(siteHtml, /id="quote-submit"/);
+  assert.match(siteJs, /purchase-request-create/);
+  assert.doesNotMatch(siteHtml + siteJs, /super[\s-]?admin/i);
+
+  assert.match(sa, /data-open="requests"/);
+  assert.match(sa, /id="tab-requests"/);
+  assert.match(sa, /id="req-modal"/);
+  assert.match(sa, /admin-purchase-requests-list/);
+  assert.match(sa, /admin-purchase-request-update/);
+  assert.match(sa, /window\.openPurchaseRequest/);
+  assert.match(sa, /wa\.me/);
+});
+

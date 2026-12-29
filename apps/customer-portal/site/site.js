@@ -224,25 +224,30 @@
     if (rel && m.release_tag) rel.textContent = `Latest release: ${m.release_tag}`;
   }).catch(() => {});
 
-  // Purchase request builder (copies structured message for WhatsApp/support)
+  // Purchase request builder & live backend submission
   function buildQuoteText() {
     const shop = ($("q-shop")?.value || "").trim() || "[Your Shop Name]";
     const city = ($("q-city")?.value || "").trim() || "[City]";
     const phone = ($("q-phone")?.value || "").trim() || "[Phone]";
+    const email = ($("q-email")?.value || "").trim();
+    const notes = ($("q-notes")?.value || "").trim();
     const cyc = $("q-cycle")?.value || "MONTHLY";
     const planId = $("q-plan")?.value || "pro";
     const p = plans.find((x) => x.id === planId) || plans[2] || plans[0];
     const amt = cyc === "YEARLY" ? fmtInr(p.price_yearly_paise) + "/year" : fmtInr(p.price_monthly_paise) + "/month";
     const counters = ($("q-counters")?.value || "1").trim();
-    return [
+    const lines = [
       "PrintSetu Subscription Request",
       `Shop: ${shop}`,
       `City: ${city}`,
       `Phone: ${phone}`,
-      `Plan: ${p.name} (${cyc} — ${amt})`,
-      `Counters needed: ${counters}`,
-      "Please share payment details / activate after invoice confirmation.",
-    ].join("\n");
+    ];
+    if (email) lines.push(`Email: ${email}`);
+    lines.push(`Plan: ${p.name} (${cyc} — ${amt})`);
+    lines.push(`Counters needed: ${counters}`);
+    if (notes) lines.push(`Message: ${notes}`);
+    lines.push("Please share payment details / activate after invoice confirmation.");
+    return lines.join("\n");
   }
   function updateQuotePreview() {
     const out = $("quote-out");
@@ -250,20 +255,71 @@
     out.textContent = buildQuoteText();
     out.classList.remove("hidden");
   }
-  ["q-shop", "q-city", "q-phone", "q-plan", "q-cycle", "q-counters"].forEach((id) => {
+  ["q-shop", "q-city", "q-phone", "q-email", "q-plan", "q-cycle", "q-counters", "q-notes"].forEach((id) => {
     const el = $(id);
     if (el) el.addEventListener("input", updateQuotePreview);
   });
+  const quoteForm = $("quote-form");
+  if (quoteForm) {
+    quoteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("quote-submit");
+      const msg = $("quote-msg");
+      const showMsg = (text, kind) => {
+        if (!msg) return;
+        msg.textContent = text;
+        msg.className = "quote-msg " + kind;
+      };
+      const cfg = window.PRINTSETU_CLOUD_CONFIG || {};
+      const url = (cfg.supabaseUrl || "").replace(/\/+$/, "");
+      const key = (cfg.supabaseAnonKey || "").trim();
+      if (!url || !key) {
+        showMsg("Online submission is temporarily unavailable. Please click Copy Summary to send your request manually.", "err");
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = "Submitting…"; }
+      if (msg) msg.className = "quote-msg hidden";
+      try {
+        const res = await fetch(url + "/functions/v1/printsetu-api", {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: key, authorization: "Bearer " + key },
+          body: JSON.stringify({
+            action: "purchase-request-create",
+            shop_name: ($("q-shop")?.value || "").trim(),
+            city: ($("q-city")?.value || "").trim() || undefined,
+            contact_phone: ($("q-phone")?.value || "").trim(),
+            contact_email: ($("q-email")?.value || "").trim() || undefined,
+            plan_id: $("q-plan")?.value || "pro",
+            billing_cycle: $("q-cycle")?.value || "MONTHLY",
+            counters_needed: Number($("q-counters")?.value) || 1,
+            notes: ($("q-notes")?.value || "").trim() || undefined,
+            source: "website",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+        const code = data.request?.request_code || "";
+        showMsg(`✓ Request submitted! Reference ID: ${code}. Our team will contact you shortly on your phone/WhatsApp.`, "ok");
+        ["q-shop", "q-city", "q-phone", "q-email", "q-notes"].forEach((id) => { if ($(id)) $(id).value = ""; });
+        if ($("q-counters")) $("q-counters").value = "1";
+        updateQuotePreview();
+      } catch (err) {
+        showMsg(err?.message || "Could not submit request. Please try again or use Copy Summary.", "err");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "📨 Submit Request"; }
+      }
+    });
+  }
   const copyBtn = $("quote-copy");
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
       updateQuotePreview();
       try {
         await navigator.clipboard.writeText(buildQuoteText());
-        copyBtn.textContent = "✓ Request Copied!";
-        setTimeout(() => { copyBtn.textContent = "📋 Copy Purchase Request"; }, 2400);
+        copyBtn.textContent = "✓ Summary Copied!";
+        setTimeout(() => { copyBtn.textContent = "📋 Copy Summary"; }, 2400);
       } catch {
-        copyBtn.textContent = "Select text below to copy";
+        copyBtn.textContent = "Select text above to copy";
       }
     });
   }

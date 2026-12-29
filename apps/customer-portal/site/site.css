@@ -626,6 +626,20 @@ label.f-lbl { display: block; font-size: 12px; font-weight: 600; color: var(--in
   line-height: 1.5;
 }
 .quote-out.hidden { display: none; }
+.quote-msg {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.quote-msg.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.quote-msg.err { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.quote-msg.hidden { display: none; }
 .quote-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; }
 
 /* Security Grid */

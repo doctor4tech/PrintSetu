@@ -1527,6 +1527,98 @@ Deno.serve(async (req) => {
       return json({ ok: true, deleted_count: deleted });
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // 5. WEBSITE PURCHASE / UPGRADE REQUESTS (leads inbox for Super Admin)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === "purchase-request-create") {
+      const ipRl = await checkRateLimit(`purchase_req:ip:${clientIp}`, 6, 600);
+      if (!ipRl.allowed) return json({ error: "Too many requests from this network. Please wait a few minutes and try again." }, 429);
+
+      const shopName = String(input.shop_name || "").trim().slice(0, 100);
+      const city = String(input.city || "").trim().slice(0, 80) || null;
+      const phoneRaw = String(input.contact_phone || "").trim();
+      const phoneDigits = phoneRaw.replace(/\D/g, "");
+      const emailRaw = String(input.contact_email || "").trim().toLowerCase().slice(0, 120);
+      const email = emailRaw ? emailRaw : null;
+      const notes = String(input.notes || "").trim().slice(0, 500) || null;
+      const cycle = String(input.billing_cycle || "MONTHLY").toUpperCase() === "YEARLY" ? "YEARLY" : "MONTHLY";
+      const counters = Math.min(100, Math.max(1, Math.floor(Number(input.counters_needed) || 1)));
+      const planId = String(input.plan_id || "pro").trim().slice(0, 60);
+
+      if (shopName.length < 2) return json({ error: "Please enter your shop name." }, 400);
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) return json({ error: "Please enter a valid phone / WhatsApp number." }, 400);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Please enter a valid email address." }, 400);
+
+      const { data: plan } = await admin.from("ps_plans")
+        .select("id,name,price_monthly_paise,price_yearly_paise")
+        .eq("id", planId).eq("is_active", true).eq("is_public", true).maybeSingle();
+      if (!plan) return json({ error: "Selected plan is not available." }, 400);
+
+      const quotedPaise = cycle === "YEARLY" ? Number(plan.price_yearly_paise || 0) : Number(plan.price_monthly_paise || 0);
+      const reqCode = `REQ-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+      const { data: created, error } = await admin.from("ps_purchase_requests").insert({
+        request_code: reqCode,
+        shop_name: shopName,
+        city,
+        contact_phone: phoneRaw.slice(0, 24),
+        contact_email: email,
+        plan_id: plan.id,
+        plan_name: plan.name,
+        billing_cycle: cycle,
+        counters_needed: counters,
+        quoted_amount_paise: quotedPaise,
+        notes,
+        status: "NEW",
+        source: String(input.source || "website").slice(0, 32),
+      }).select("id,request_code,shop_name,plan_name,billing_cycle,counters_needed,quoted_amount_paise,status,created_at").single();
+
+      if (error || !created) return json({ error: error?.message || "Could not save your request." }, 500);
+      return json({ ok: true, request: created }, 201);
+    }
+
+    if (action === "admin-purchase-requests-list") {
+      const sa = await requirePlatformAdmin(true);
+      if ("error" in sa) return sa.error;
+      const { data: rows, error } = await admin.from("ps_purchase_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) return json({ error: error.message }, 500);
+      const counts = { TOTAL: 0, NEW: 0, CONTACTED: 0, CONVERTED: 0, CLOSED: 0 };
+      for (const r of rows || []) {
+        counts.TOTAL++;
+        const st = String(r.status || "NEW") as keyof typeof counts;
+        if (st in counts) counts[st]++;
+      }
+      return json({ requests: rows || [], counts });
+    }
+
+    if (action === "admin-purchase-request-update") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const reqId = String(input.request_id || "").trim();
+      if (!reqId) return json({ error: "request_id is required." }, 400);
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (input.status !== undefined) {
+        const nextStatus = String(input.status).toUpperCase();
+        if (!["NEW", "CONTACTED", "CONVERTED", "CLOSED"].includes(nextStatus)) {
+          return json({ error: "Invalid request status." }, 400);
+        }
+        patch.status = nextStatus;
+      }
+      if (input.admin_reply !== undefined) {
+        patch.admin_reply = String(input.admin_reply || "").trim().slice(0, 1000) || null;
+        patch.replied_at = new Date().toISOString();
+        patch.replied_by = sa.user.id;
+      }
+      const { data: updated, error } = await admin.from("ps_purchase_requests")
+        .update(patch).eq("id", reqId).select("*").maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      if (!updated) return json({ error: "Purchase request not found." }, 404);
+      return json({ ok: true, request: updated });
+    }
+
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: (err as Error).message || "Internal error." }, 500);

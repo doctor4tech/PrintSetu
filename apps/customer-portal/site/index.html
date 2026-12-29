@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./site.css?v=2">
+  <link rel="stylesheet" href="./site.css?v=3">
 </head>
 <body>
   <!-- STICKY NAVIGATION -->
@@ -410,41 +410,53 @@
 
           <div class="quote-card">
             <h3>Prepare Purchase / Upgrade Request</h3>
-            <p class="mut-sub">Build a clean summary you can send via WhatsApp or email to activate or customize a plan.</p>
-            <div class="form-grid">
-              <div>
-                <label class="f-lbl" for="q-shop">Shop Name</label>
-                <input class="f-inp" id="q-shop" placeholder="e.g. Sharma Digital Print">
+            <p class="mut-sub">Send your details directly to our team for activation, custom quotes, or multi-branch onboarding.</p>
+            <form id="quote-form">
+              <div class="form-grid">
+                <div>
+                  <label class="f-lbl" for="q-shop">Shop Name *</label>
+                  <input class="f-inp" id="q-shop" required minlength="2" maxlength="100" placeholder="e.g. Sharma Digital Print">
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-city">City</label>
+                  <input class="f-inp" id="q-city" maxlength="80" placeholder="e.g. Jaipur">
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-phone">Phone / WhatsApp *</label>
+                  <input class="f-inp" id="q-phone" type="tel" required maxlength="24" placeholder="+91 98765 43210">
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-email">Email (optional)</label>
+                  <input class="f-inp" id="q-email" type="email" maxlength="120" placeholder="owner@yourshop.com">
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-plan">Plan</label>
+                  <select class="f-inp" id="q-plan"></select>
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-cycle">Billing Cycle</label>
+                  <select class="f-inp" id="q-cycle">
+                    <option value="MONTHLY">Monthly</option>
+                    <option value="YEARLY">Yearly (Save ~16%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-counters">Counters Needed</label>
+                  <input class="f-inp" id="q-counters" type="number" min="1" max="100" value="1">
+                </div>
+                <div>
+                  <label class="f-lbl" for="q-notes">Message (optional)</label>
+                  <input class="f-inp" id="q-notes" maxlength="500" placeholder="e.g. Need setup help or custom quota">
+                </div>
               </div>
-              <div>
-                <label class="f-lbl" for="q-city">City</label>
-                <input class="f-inp" id="q-city" placeholder="e.g. Jaipur">
+              <div class="quote-out" id="quote-out"></div>
+              <div class="quote-msg hidden" id="quote-msg" role="status"></div>
+              <div class="quote-actions">
+                <button type="submit" class="btn btn-primary" id="quote-submit">📨 Submit Request</button>
+                <button type="button" class="btn btn-sec" id="quote-copy">📋 Copy Summary</button>
+                <a class="btn btn-ok" href="../admin/shop.html">Open Shop Portal ↗</a>
               </div>
-              <div>
-                <label class="f-lbl" for="q-phone">Phone / WhatsApp</label>
-                <input class="f-inp" id="q-phone" placeholder="+91 98765 43210">
-              </div>
-              <div>
-                <label class="f-lbl" for="q-counters">Counters Needed</label>
-                <input class="f-inp" id="q-counters" type="number" min="1" max="50" value="1">
-              </div>
-              <div>
-                <label class="f-lbl" for="q-plan">Plan</label>
-                <select class="f-inp" id="q-plan"></select>
-              </div>
-              <div>
-                <label class="f-lbl" for="q-cycle">Billing Cycle</label>
-                <select class="f-inp" id="q-cycle">
-                  <option value="MONTHLY">Monthly</option>
-                  <option value="YEARLY">Yearly (Save ~16%)</option>
-                </select>
-              </div>
-            </div>
-            <div class="quote-out" id="quote-out"></div>
-            <div class="quote-actions">
-              <button type="button" class="btn btn-primary" id="quote-copy">📋 Copy Purchase Request</button>
-              <a class="btn btn-ok" href="../admin/shop.html">Open Shop Portal ↗</a>
-            </div>
+            </form>
           </div>
         </div>
       </div>
@@ -555,6 +567,6 @@
   </footer>
 
   <script src="../cloud-config.js"></script>
-  <script src="./site.js?v=3"></script>
+  <script src="./site.js?v=4"></script>
 </body>
 </html>

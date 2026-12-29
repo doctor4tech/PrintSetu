@@ -129,10 +129,11 @@
     /* ── Badges & Pills ── */
     .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;background:#e0f2fe;color:#075985;white-space:nowrap}
     .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
-    .pill.ACTIVE,.pill.PAID,.pill.ONLINE{background:var(--ok-bg);color:var(--ok)}
-    .pill.TRIAL,.pill.PENDING,.pill.PAST_DUE{background:var(--warn-bg);color:var(--warn)}
+    .pill.ACTIVE,.pill.PAID,.pill.ONLINE,.pill.CONVERTED{background:var(--ok-bg);color:var(--ok)}
+    .pill.TRIAL,.pill.PENDING,.pill.PAST_DUE,.pill.NEW{background:var(--warn-bg);color:var(--warn)}
+    .pill.CONTACTED{background:#e0f2fe;color:#075985}
     .pill.SUSPENDED,.pill.CANCELLED,.pill.FAILED,.pill.OFFLINE{background:var(--err-bg);color:var(--err)}
-    .pill.NEUTRAL{background:#f1f5f9;color:#475569}
+    .pill.NEUTRAL,.pill.CLOSED{background:#f1f5f9;color:#475569}
 
     .qr-chip{display:inline-flex;align-items:center;gap:4px;background:var(--brand-s);color:var(--brand-d);border:1px solid #cce6f6;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;text-decoration:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     .qr-chip:hover{background:#d4eaf7}
@@ -289,6 +290,11 @@
             <div class="feat-name">Invoices</div>
             <div class="feat-desc">Review upgrade requests &amp; mark paid</div>
           </button>
+          <button type="button" class="feat-btn" data-open="requests">
+            <div class="feat-top"><span class="feat-ic blue">📨</span><span class="feat-badge" id="cnt-requests">0</span></div>
+            <div class="feat-name">Purchase Requests</div>
+            <div class="feat-desc">Website inquiries — reply via WhatsApp / email</div>
+          </button>
           <button type="button" class="feat-btn" data-open="updates">
             <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge" id="fb-sa-upd-ver">In-app</span></div>
             <div class="feat-name">App Updates</div>
@@ -359,6 +365,30 @@
           </table>
         </div>
         <div class="card-list resp" id="invoices-cards"></div>
+      </section>
+
+      <!-- PURCHASE REQUESTS (from public website form) -->
+      <section id="tab-requests" class="panel hidden">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="r-search" placeholder="Search code, shop, city, or phone…">
+          </div>
+          <div class="chips" id="r-filters">
+            <button type="button" class="chip active" data-status="ALL">All</button>
+            <button type="button" class="chip" data-status="NEW">New</button>
+            <button type="button" class="chip" data-status="CONTACTED">Contacted</button>
+            <button type="button" class="chip" data-status="CONVERTED">Converted</button>
+            <button type="button" class="chip" data-status="CLOSED">Closed</button>
+          </div>
+        </div>
+        <div class="table-wrap resp">
+          <table>
+            <thead><tr><th>Request &amp; Shop</th><th>Contact</th><th>Plan &amp; Quote</th><th>Status</th><th>Reply Note</th><th>Action</th></tr></thead>
+            <tbody id="requests-body"></tbody>
+          </table>
+        </div>
+        <div class="card-list resp" id="requests-cards"></div>
       </section>
     </main>
   </div>
@@ -469,6 +499,39 @@
     </div>
   </div>
 
+  <!-- PURCHASE REQUEST REPLY MODAL -->
+  <div id="req-modal" class="modal-bg hidden">
+    <div class="modal" style="max-width:540px">
+      <div class="modal-head">
+        <h3 id="reqm-title">Purchase Request</h3>
+        <button type="button" class="btn sec sm icon" id="reqm-close" aria-label="Close">✕</button>
+      </div>
+      <div id="reqm-details" class="mut" style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:12px;font-size:12.5px;line-height:1.55;margin-bottom:10px"></div>
+      <form id="reqm-form">
+        <input type="hidden" id="reqm-id">
+        <label for="reqm-status">Status</label>
+        <select id="reqm-status">
+          <option value="NEW">New</option>
+          <option value="CONTACTED">Contacted</option>
+          <option value="CONVERTED">Converted (Activated)</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+        <label for="reqm-reply">Your Reply / Follow-up Note</label>
+        <textarea id="reqm-reply" rows="4" maxlength="1000" placeholder="Type your reply (e.g. payment UPI details, activation confirmation, or call notes)…" style="width:100%;font:inherit;font-size:13.5px;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;resize:vertical"></textarea>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">
+          <a class="btn ok sm" id="reqm-wa" target="_blank" rel="noopener">💬 Reply on WhatsApp</a>
+          <a class="btn sec sm hidden" id="reqm-mail" target="_blank" rel="noopener">✉ Reply by Email</a>
+          <a class="btn sec sm" id="reqm-call">📞 Call</a>
+          <button type="button" class="btn sec sm" id="reqm-copy">📋 Copy Reply</button>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+          <button type="button" class="btn sec" id="reqm-cancel">Cancel</button>
+          <button type="submit" class="btn" id="reqm-save">Save Status &amp; Reply</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- APP UPDATE MODAL -->
   <div id="sa-upd-modal" class="modal-bg hidden">
     <div class="modal">
@@ -531,8 +594,10 @@
     let plans = [];
     let tenants = [];
     let invoices = [];
+    let purchaseRequests = [];
     let tenantStatusFilter = "ALL";
     let invoiceStatusFilter = "ALL";
+    let reqStatusFilter = "ALL";
     try {
       const savedSaEmail = localStorage.getItem(SA_EMAIL_KEY) || "";
       if (savedSaEmail && $("sa-email")) $("sa-email").value = savedSaEmail;
@@ -853,21 +918,108 @@
       </article>`).join("");
     }
 
+    function waPhone(raw) {
+      const d = String(raw || "").replace(/\D/g, "");
+      if (d.length === 10) return "91" + d;
+      return d;
+    }
+    function buildWaReplyUrl(r, replyText) {
+      const digits = waPhone(r.contact_phone);
+      const body = replyText || `Hi ${r.shop_name}, regarding your PrintSetu ${r.plan_name || r.plan_id} request (${r.request_code}): `;
+      return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(body)}` : "#";
+    }
+    function buildMailReplyUrl(r, replyText) {
+      if (!r.contact_email) return "#";
+      const subj = `PrintSetu Request ${r.request_code} — ${r.plan_name || r.plan_id}`;
+      const body = replyText || `Hi ${r.shop_name},\n\nThank you for your PrintSetu request (${r.request_code}) for ${r.plan_name || r.plan_id} (${r.billing_cycle}).\n\n`;
+      return `mailto:${encodeURIComponent(r.contact_email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    }
+
+    function renderPurchaseRequests() {
+      const newCnt = purchaseRequests.filter((r) => r.status === "NEW").length;
+      const badge = $("cnt-requests");
+      if (badge) {
+        badge.textContent = newCnt ? `${newCnt} new` : String(purchaseRequests.length);
+        badge.className = "feat-badge" + (newCnt ? " live" : "");
+      }
+      const q = ($("r-search")?.value || "").trim().toLowerCase();
+      const rows = purchaseRequests.filter((r) => {
+        if (reqStatusFilter !== "ALL" && r.status !== reqStatusFilter) return false;
+        if (!q) return true;
+        return (r.request_code || "").toLowerCase().includes(q)
+          || (r.shop_name || "").toLowerCase().includes(q)
+          || (r.city || "").toLowerCase().includes(q)
+          || (r.contact_phone || "").toLowerCase().includes(q)
+          || (r.contact_email || "").toLowerCase().includes(q);
+      });
+      if (!rows.length) {
+        const empty = `<div class="empty"><b>${purchaseRequests.length ? "No matching requests" : "No purchase requests yet"}</b>Requests submitted on your PrintSetu website will appear here.</div>`;
+        if ($("requests-body")) $("requests-body").innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+        if ($("requests-cards")) $("requests-cards").innerHTML = empty;
+        return;
+      }
+      $("requests-body").innerHTML = rows.map((r) => `<tr>
+        <td>
+          <div class="shop-name">${esc(r.shop_name)}</div>
+          <div class="shop-meta"><code>${esc(r.request_code)}</code>${r.city ? ` · ${esc(r.city)}` : ""} · ${new Date(r.created_at).toLocaleDateString("en-IN")}</div>
+        </td>
+        <td>
+          <div style="font-size:13px;font-weight:600">${esc(r.contact_phone)}</div>
+          ${r.contact_email ? `<div class="mut" style="font-size:11.5px">${esc(r.contact_email)}</div>` : ""}
+        </td>
+        <td>
+          <div><b>${esc(r.plan_name || r.plan_id)}</b> <span class="mut">(${esc(r.billing_cycle)})</span></div>
+          <div class="mut num">${fmt(r.quoted_amount_paise)} · ${Number(r.counters_needed || 1)} counter(s)</div>
+        </td>
+        <td><span class="pill ${esc(r.status)}"><span class="dot"></span>${esc(r.status)}</span></td>
+        <td style="max-width:200px"><div class="mut" style="font-size:12px;overflow-wrap:anywhere">${r.admin_reply ? esc(r.admin_reply) : (r.notes ? "<i>Msg: " + esc(r.notes) + "</i>" : "—")}</div></td>
+        <td><div class="row-acts">
+          <button type="button" class="btn sm" onclick="window.openPurchaseRequest('${esc(r.id)}')">Reply</button>
+          <a class="btn ok sm" href="${esc(buildWaReplyUrl(r, r.admin_reply || ""))}" target="_blank" rel="noopener">WA</a>
+        </div></td>
+      </tr>`).join("");
+
+      $("requests-cards").innerHTML = rows.map((r) => `<article class="m-card">
+        <div class="m-card-head">
+          <div style="min-width:0">
+            <div class="shop-name">${esc(r.shop_name)}</div>
+            <div class="shop-meta"><code>${esc(r.request_code)}</code>${r.city ? ` · ${esc(r.city)}` : ""}</div>
+          </div>
+          <span class="pill ${esc(r.status)}"><span class="dot"></span>${esc(r.status)}</span>
+        </div>
+        <div class="m-grid">
+          <div class="m-kv"><span>Plan</span><b>${esc(r.plan_name || r.plan_id)} (${esc(r.billing_cycle)})</b></div>
+          <div class="m-kv"><span>Quote / Counters</span><b class="num">${fmt(r.quoted_amount_paise)} · ${Number(r.counters_needed || 1)}</b></div>
+          <div class="m-kv"><span>Phone</span><b>${esc(r.contact_phone)}</b></div>
+          <div class="m-kv"><span>Submitted</span><b>${new Date(r.created_at).toLocaleDateString("en-IN")}</b></div>
+        </div>
+        ${r.notes ? `<div class="mut" style="margin-top:8px;font-size:12px"><b>Message:</b> ${esc(r.notes)}</div>` : ""}
+        ${r.admin_reply ? `<div class="mut" style="margin-top:5px;font-size:12px;color:var(--ok)"><b>Reply:</b> ${esc(r.admin_reply)}</div>` : ""}
+        <div class="m-acts">
+          <button type="button" class="btn sm" onclick="window.openPurchaseRequest('${esc(r.id)}')">Reply / Update</button>
+          <a class="btn ok sm" href="${esc(buildWaReplyUrl(r, r.admin_reply || ""))}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </article>`).join("");
+    }
+
     async function loadAll() {
       try {
-        const [ov, pRes, tRes, iRes] = await Promise.all([
+        const [ov, pRes, tRes, iRes, rRes] = await Promise.all([
           callFn("admin-overview"),
           callFn("admin-plans-list"),
           callFn("admin-tenants-list"),
           callFn("admin-invoices-list"),
+          callFn("admin-purchase-requests-list").catch(() => ({ requests: [] })),
         ]);
         renderKpis(ov);
         plans = pRes.plans || [];
         tenants = tRes.tenants || [];
         invoices = iRes.invoices || [];
+        purchaseRequests = rRes.requests || [];
         renderTenants();
         renderPlans();
         renderInvoices();
+        renderPurchaseRequests();
       } catch (e) { toast(e.message, "err"); }
     }
 
@@ -1134,12 +1286,78 @@
         c.classList.add("active"); invoiceStatusFilter = c.dataset.status; renderInvoices();
       };
     });
+    let activeReq = null;
+    function syncReqLinks() {
+      if (!activeReq) return;
+      const txt = $("reqm-reply").value.trim();
+      $("reqm-wa").href = buildWaReplyUrl(activeReq, txt);
+      const mailEl = $("reqm-mail");
+      if (activeReq.contact_email) {
+        mailEl.href = buildMailReplyUrl(activeReq, txt);
+        mailEl.classList.remove("hidden");
+      } else {
+        mailEl.classList.add("hidden");
+      }
+      const digits = String(activeReq.contact_phone || "").replace(/[^\d+]/g, "");
+      $("reqm-call").href = digits ? `tel:${digits}` : "#";
+    }
+    window.openPurchaseRequest = (id) => {
+      const r = purchaseRequests.find((x) => x.id === id);
+      if (!r) return;
+      activeReq = r;
+      $("reqm-id").value = r.id;
+      $("reqm-title").textContent = `${r.shop_name} (${r.request_code})`;
+      $("reqm-details").innerHTML =
+        `<div><b>Plan:</b> ${esc(r.plan_name || r.plan_id)} · ${esc(r.billing_cycle)} · <b>${fmt(r.quoted_amount_paise)}</b> · ${Number(r.counters_needed || 1)} counter(s)</div>` +
+        `<div><b>Contact:</b> ${esc(r.contact_phone)}${r.contact_email ? " · " + esc(r.contact_email) : ""}${r.city ? " · " + esc(r.city) : ""}</div>` +
+        `<div><b>Submitted:</b> ${new Date(r.created_at).toLocaleString("en-IN")}${r.replied_at ? " · <b>Last updated:</b> " + new Date(r.replied_at).toLocaleString("en-IN") : ""}</div>` +
+        (r.notes ? `<div style="margin-top:5px"><b>Customer Message:</b> ${esc(r.notes)}</div>` : "");
+      $("reqm-status").value = r.status || "NEW";
+      $("reqm-reply").value = r.admin_reply || "";
+      syncReqLinks();
+      $("req-modal").classList.remove("hidden");
+    };
+    $("reqm-reply").addEventListener("input", syncReqLinks);
+    $("reqm-close").onclick = $("reqm-cancel").onclick = () => $("req-modal").classList.add("hidden");
+    $("reqm-copy").onclick = async () => {
+      const txt = $("reqm-reply").value.trim() || (activeReq ? `Hi ${activeReq.shop_name}, regarding your PrintSetu request (${activeReq.request_code}):` : "");
+      try { await navigator.clipboard.writeText(txt); toast("Reply copied!"); }
+      catch { toast("Select and copy the reply manually.", "warn"); }
+    };
+    $("reqm-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $("reqm-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      try {
+        await callFn("admin-purchase-request-update", {
+          request_id: $("reqm-id").value,
+          status: $("reqm-status").value,
+          admin_reply: $("reqm-reply").value.trim(),
+        });
+        $("req-modal").classList.add("hidden");
+        toast("Purchase request updated!");
+        await loadAll();
+      } catch (err) {
+        toast(err.message, "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "Save Status & Reply";
+      }
+    };
+
+    $("r-search").addEventListener("input", renderPurchaseRequests);
+    document.querySelectorAll("#r-filters .chip").forEach((c) => {
+      c.onclick = () => {
+        document.querySelectorAll("#r-filters .chip").forEach((x) => x.classList.remove("active"));
+        c.classList.add("active"); reqStatusFilter = c.dataset.status; renderPurchaseRequests();
+      };
+    });
     const SA_FEAT_TITLES = {
       tenants: "🏪 All Shops",
       plans: "📦 Plans & Pricing",
       invoices: "🧾 Invoices",
+      requests: "📨 Purchase Requests",
     };
-    const ALL_SA_TABS = ["tenants", "plans", "invoices"];
+    const ALL_SA_TABS = ["tenants", "plans", "invoices", "requests"];
     function openSaFeature(key) {
       if (key === "updates") {
         $("sa-upd-btn").click();
