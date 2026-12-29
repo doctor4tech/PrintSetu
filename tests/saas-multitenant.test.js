@@ -100,6 +100,13 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   const pp = readFileSync("apps/customer-portal/tools-passport.js", "utf8");
   assert.match(pp, /max="6"/);
 
+  assert.match(shop, /id="home-status-strip"/);
+  assert.match(shop, /Active Counter/);
+  assert.match(shop, /Signed-in User/);
+  assert.match(shop, /id="home-printers-panel"/);
+  assert.match(shop, /id="home-pr-grid"/);
+  assert.match(shop, /function renderConnectedPrinters/);
+
   // White-label check: hide project ID, Connection settings UI, and visible Supabase branding in web portals
   for (const html of [sa, shop, cust]) {
     assert.doesNotMatch(html, /aentgtjbgwhjksjcjuio/i);

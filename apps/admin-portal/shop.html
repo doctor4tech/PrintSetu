@@ -180,8 +180,21 @@
     .empty b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:4px}
 
     /* ── Printers Mini Grid ── */
-    .printers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;padding:14px 16px}
+    .printers-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:14px 16px}
     .pr-card{border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:var(--surface-2)}
+    .home-pr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid var(--line)}
+
+    /* ── Active Counter & Signed-in User Strip ── */
+    .status-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    @media(max-width:640px){.status-strip{grid-template-columns:1fr}}
+    .ss-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 14px;box-shadow:var(--shadow-sm);display:flex;align-items:center;gap:11px;min-width:0}
+    .ss-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:17px;flex-shrink:0}
+    .ss-ic.ok{background:var(--ok-bg);color:var(--ok)}
+    .ss-ic.err{background:var(--err-bg);color:var(--err)}
+    .ss-body{min-width:0;flex:1}
+    .ss-label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+    .ss-val{font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:1px;overflow-wrap:anywhere}
+    .ss-sub{font-size:11.5px;color:var(--mut);overflow-wrap:anywhere}
 
     /* ── Settings Section Cards ── */
     .sub-card{border:1px solid var(--line);border-radius:13px;padding:16px;background:var(--surface-2)}
@@ -337,9 +350,25 @@
 
     <main>
       <div id="toast" class="msg hidden" role="status"></div>
-      <!-- HOME DASHBOARD: KPIs + INDIVIDUAL FEATURE BUTTONS -->
+      <!-- HOME DASHBOARD: COUNTER/USER + KPIs + CONNECTED PRINTERS + FEATURE BUTTONS -->
       <div id="shop-home">
+        <section class="status-strip" id="home-status-strip" aria-label="Active counter and user"></section>
         <section class="kpis" id="kpis" aria-label="Shop overview"></section>
+        <section class="panel" id="home-printers-panel" aria-label="Connected printers">
+          <div class="home-pr-head">
+            <div class="row" style="gap:8px">
+              <strong style="font-size:13.5px">🖨 Connected Printers</strong>
+              <span class="pill NEUTRAL" id="home-pr-count">0</span>
+            </div>
+            <div class="row" style="gap:6px">
+              <span class="mut" id="home-pr-updated">—</span>
+              <button type="button" class="btn sec sm" id="home-pr-pair" style="padding:5px 9px;font-size:11.5px">Pair PC</button>
+            </div>
+          </div>
+          <div class="printers-grid" id="home-pr-grid">
+            <div class="mut">Loading connected printers…</div>
+          </div>
+        </section>
         <div class="sec-title">Shop Features</div>
         <div class="feat-grid" id="shop-feat-grid">
           <button type="button" class="feat-btn" data-open="queue">
@@ -1026,13 +1055,48 @@
       if (t.brand_color && /^#[0-9a-f]{6}$/i.test(t.brand_color)) {
         document.documentElement.style.setProperty("--brand", t.brand_color);
       }
+      const membership = session?.memberships?.[0] || {};
+      const userEmail = String(session?.user?.email || "").trim();
+      const userName = String(membership.full_name || userEmail || "Shop User").trim();
+      const roleMap = {
+        BUSINESS_OWNER: "Owner",
+        BUSINESS_MANAGER: "Manager",
+        BRANCH_MANAGER: "Branch Manager",
+        COUNTER_OPERATOR: "Counter Operator",
+        PRINT_TECHNICIAN: "Print Technician",
+        ACCOUNTANT: "Accountant",
+      };
+      const roleLabel = roleMap[membership.role_code] || String(membership.role_code || "Member").replace(/_/g, " ");
+      const branchCount = Array.isArray(session?.branches) ? session.branches.length : 1;
+
       $("hdr-shop").textContent = t.name;
-      $("hdr-sub").textContent = `${b.name} · QR: ${b.short_code}`;
+      $("hdr-sub").textContent = `${b.name} · QR: ${b.short_code} · ${userName}`;
       $("hdr-plan").innerHTML = `<span class="dot"></span>${esc(t.status)}`;
       $("hdr-plan").className = "pill " + t.status;
       $("hdr-toggle-open").textContent = b.is_open ? "● Open" : "○ Closed";
       $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger-solid");
       applyShopAvatars();
+
+      const stripEl = $("home-status-strip");
+      if (stripEl) {
+        stripEl.innerHTML = `
+          <div class="ss-card">
+            <div class="ss-ic ${b.is_open ? "ok" : "err"}">🏪</div>
+            <div class="ss-body">
+              <div class="ss-label">Active Counter</div>
+              <div class="ss-val"><span>${esc(b.name)}</span><span class="pill ${b.is_open ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${b.is_open ? "OPEN" : "CLOSED"}</span></div>
+              <div class="ss-sub">QR: <b>${esc(b.short_code)}</b>${branchCount > 1 ? ` · ${branchCount} counters` : ""} · ${b.queue_paused ? "Queue paused" : b.auto_print ? "Auto-print on" : "Manual approval"}</div>
+            </div>
+          </div>
+          <div class="ss-card">
+            <div class="ss-ic">👤</div>
+            <div class="ss-body">
+              <div class="ss-label">Signed-in User</div>
+              <div class="ss-val"><span>${esc(userName)}</span><span class="pill NEUTRAL">${esc(roleLabel)}</span></div>
+              <div class="ss-sub">${userEmail && userEmail.toLowerCase() !== userName.toLowerCase() ? esc(userEmail) : esc(t.name)}</div>
+            </div>
+          </div>`;
+      }
 
       const used = Number(t.monthly_jobs_used || 0);
       const limit = Number(t.custom_job_quota || t.ps_plans?.max_jobs_per_month || 150);
@@ -1049,6 +1113,7 @@
       if ($("fb-qr")) $("fb-qr").textContent = b.short_code || "A4 Standee";
       if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
       renderAgentStatusUi();
+      renderConnectedPrinters();
       applyShopFeatureEntitlements();
 
       if (!$("p-phone").dataset.touched) $("p-phone").value = t.contact_phone || "";
@@ -1136,8 +1201,12 @@
         }).join("");
       }
 
+      renderConnectedPrinters();
+    }
+
+    function renderConnectedPrinters(updatedLabel = "") {
       const realPrinters = printersCache.filter((p) => !isVirtualPrinterName(p.printer_name));
-      $("pr-grid").innerHTML = realPrinters.map((p) => {
+      const cardsHtml = realPrinters.map((p) => {
         const lvl = (v) => (v === null || v === undefined ? "—" : v + "%");
         const supplies = (p.paper_level_percent == null && p.toner_level_percent == null && p.ink_level_percent == null)
           ? "Status unavailable"
@@ -1150,7 +1219,19 @@
           <div class="mut">Queue: <b>${p.queue_length || 0}</b> · ${esc(supplies)}</div>
           ${p.alerts?.length ? `<div class="mut" style="color:#b91c1c;margin-top:3px">${esc(p.alerts.join(", "))}</div>` : ""}
         </div>`;
-      }).join("") || `<div class="mut">No physical printers detected yet — connect a real printer on your Windows PC.</div>`;
+      }).join("") || `<div class="mut">No physical printers detected yet — pair your Windows PC Agent to see real printers.</div>`;
+
+      if ($("pr-grid")) $("pr-grid").innerHTML = cardsHtml;
+      if ($("home-pr-grid")) $("home-pr-grid").innerHTML = cardsHtml;
+      const cntEl = $("home-pr-count");
+      if (cntEl) {
+        const readyCnt = realPrinters.filter((p) => p.state === "READY" || p.state === "PRINTING").length;
+        cntEl.textContent = realPrinters.length
+          ? (readyCnt === realPrinters.length ? `${realPrinters.length} ready` : `${readyCnt}/${realPrinters.length} ready`)
+          : "0 connected";
+        cntEl.className = "pill " + (readyCnt > 0 ? "ONLINE" : realPrinters.length ? "WARNING" : "NEUTRAL");
+      }
+      if (updatedLabel && $("home-pr-updated")) $("home-pr-updated").textContent = updatedLabel;
     }
 
     async function loadQueue(quiet = false) {
@@ -1162,8 +1243,10 @@
           session.agents = res.agents;
           renderAgentStatusUi();
         }
-        $("q-updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN");
+        const stamp = "Updated " + new Date().toLocaleTimeString("en-IN");
+        $("q-updated").textContent = stamp;
         renderQueue();
+        if ($("home-pr-updated")) $("home-pr-updated").textContent = stamp;
       } catch (e) { if (!quiet) toast(e.message, "err"); }
     }
 
@@ -1612,6 +1695,7 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     $("shop-back-btn").onclick = showShopHome;
+    if ($("home-pr-pair")) $("home-pr-pair").onclick = () => openShopFeature("agent");
     document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((b) => {
       b.onclick = () => openShopFeature(b.dataset.open);
     });
