@@ -110,7 +110,7 @@ import com.printsetu.updater.PrintSetuUpdaterPlugin;""",
             count=1,
         )
 
-if "installPrintSetuBackHandler" not in act:
+if "private void installPrintSetuBackHandler()" not in act:
     back_method = """
     private long lastBackPressMs = 0L;
 
