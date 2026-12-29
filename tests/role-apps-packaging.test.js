@@ -73,11 +73,10 @@ test("PrintSetu marketing website includes features, live plans, install guide, 
     assert.match(siteHtml, new RegExp(sec), `Missing section ${sec}`);
   }
   assert.match(siteHtml, /PrintSetu-Shop-Setup\.exe/);
-  assert.match(siteHtml, /PrintSetu-Admin-Setup\.exe/);
   assert.match(siteHtml, /PrintSetu-Shop\.apk/);
-  assert.match(siteHtml, /PrintSetu-Admin\.apk/);
-  assert.doesNotMatch(siteHtml, /PrintSetu-Counter\.apk/);
-  assert.doesNotMatch(siteHtml, /PrintSetu-Setup\.exe/);
+  assert.doesNotMatch(siteHtml, /PrintSetu-Counter\.apk|PrintSetu-Setup\.exe/);
+  assert.doesNotMatch(siteHtml, /super[\s-]?admin|PrintSetu-Admin-Setup\.exe|PrintSetu-Admin\.apk|com\.printsetu\.admin/i);
+  assert.doesNotMatch(siteJs, /windows_admin|site-dl-admin|super[\s-]?admin/i);
   assert.match(siteJs, /admin-plans-list/);
   assert.match(siteJs, /latest-version\.json/);
   assert.match(siteJs, /buildQuoteText/);

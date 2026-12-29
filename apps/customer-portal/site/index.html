@@ -45,7 +45,6 @@
       <a href="#purchase">Purchase</a>
       <a href="#faq">FAQ</a>
       <a href="../admin/shop.html">Shop Owner Login</a>
-      <a href="../admin/super-admin.html">Super Admin Console</a>
     </nav>
   </header>
 
@@ -238,14 +237,14 @@
         <div class="sec-head">
           <span class="eyebrow">Plans &amp; Pricing</span>
           <h2>Simple INR plans that grow with your counters</h2>
-          <p>Start with a free trial. Upgrade anytime inside your Shop Portal—Super Admin activates immediately upon payment confirmation.</p>
+          <p>Start with a free trial. Upgrade anytime inside your Shop Portal—plans activate promptly upon payment confirmation.</p>
           <div class="billing-toggle" id="billing-toggle" role="group" aria-label="Billing cycle">
             <button type="button" class="active" data-cycle="MONTHLY">Monthly</button>
             <button type="button" data-cycle="YEARLY">Yearly <span class="save-tag">Save ~16%</span></button>
           </div>
         </div>
         <div class="pricing-grid" id="pricing-grid"></div>
-        <p class="pricing-note">Need custom quotas, feature overrides, or more branches? Super Admin can tailor any plan per shop without downtime.</p>
+        <p class="pricing-note">Need custom quotas, extra features, or more branches? Our team can tailor any plan per shop without downtime.</p>
       </div>
     </section>
 
@@ -255,14 +254,13 @@
         <div class="sec-head">
           <span class="eyebrow">Installation Process Guide</span>
           <h2>Go live at your print shop in under 10 minutes</h2>
-          <p>Pick your setup role below for step-by-step instructions.</p>
+          <p>Pick your setup step below for clear instructions.</p>
         </div>
         <div class="tabs" id="install-tabs" role="tablist">
           <button type="button" class="tab-btn active" data-tab="shop-setup">1. Shop Account</button>
           <button type="button" class="tab-btn" data-tab="win-pc">2. Windows Counter PC</button>
           <button type="button" class="tab-btn" data-tab="android">3. Android Shop App</button>
           <button type="button" class="tab-btn" data-tab="staff">4. Counters &amp; Staff</button>
-          <button type="button" class="tab-btn" data-tab="admin">5. Super Admin</button>
         </div>
 
         <div class="install-panel" id="guide-shop-setup">
@@ -313,15 +311,6 @@
           </ol>
         </div>
 
-        <div class="install-panel hidden" id="guide-admin">
-          <h3>Set up the Super Admin Console (Operator Only)</h3>
-          <p class="lead">Separate lightweight console for managing shops, active counters, subscriptions, and revenue.</p>
-          <ol class="guide-list">
-            <li><div><b>Windows:</b> Install <code>PrintSetu-Admin-Setup.exe</code> (lightweight ~2.3 MB desktop launcher—no local print agent or port 4780).</div></li>
-            <li><div><b>Android:</b> Install <code>PrintSetu-Admin.apk</code> (<code>com.printsetu.admin</code>), or open <a href="../admin/super-admin.html" style="color:var(--brand);font-weight:600">admin/super-admin.html</a> in any browser.</div></li>
-            <li><div><b>Monitor &amp; Manage:</b> View total &amp; open counters per shop, staff counts, PC online status, edit plans &amp; pricing, toggle feature overrides, mark invoices paid, and renew subscriptions.</div></li>
-          </ol>
-        </div>
       </div>
     </section>
 
@@ -330,54 +319,48 @@
       <div class="wrap">
         <div class="sec-head">
           <span class="eyebrow">Official Downloads</span>
-          <h2>Separate apps for Shop Owners and Super Admin</h2>
+          <h2>Get PrintSetu for your counter PC and phone</h2>
           <p><span id="site-rel-badge">Verified SHA-256 releases for Windows &amp; Android.</span> Customers need nothing installed—they scan your QR code.</p>
         </div>
         <div class="dl-grid">
           <article class="dl-card">
             <div class="dl-card-head">
-              <img src="../admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop">
+              <img src="../admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop for Windows">
               <div>
-                <h3>PrintSetu Shop</h3>
-                <span>For Shop Owners, Staff &amp; Counter PCs</span>
+                <h3>Windows Counter PC</h3>
+                <span>PrintSetu-Shop-Setup.exe · Windows 10 / 11</span>
               </div>
             </div>
+            <p style="font-size:13.5px;color:var(--ink-2)">1-click installer that connects your real USB/LAN printers to your shop's QR queue. Bundles Node.js 22 LTS and SumatraPDF 3.6.1 with automatic printer filtering.</p>
             <div class="dl-btns">
               <div class="dl-line">
                 <div><b>PrintSetu-Shop-Setup.exe</b><small id="site-meta-win-shop">Windows 10/11 · Bundles Node.js &amp; SumatraPDF</small></div>
-                <a class="btn btn-ok btn-sm" id="site-dl-win-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Windows (.exe)</a>
-              </div>
-              <div class="dl-line">
-                <div><b>PrintSetu-Shop.apk</b><small id="site-meta-shop">Android · Signed release with in-app updates</small></div>
-                <a class="btn btn-ok btn-sm" id="site-dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Android (.apk)</a>
+                <a class="btn btn-ok btn-sm" id="site-dl-win-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download (.exe)</a>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
-              <a class="btn btn-sec btn-sm" href="../admin/shop.html">Open Web / PWA ↗</a>
+              <a class="btn btn-sec btn-sm" href="#install">Setup Guide</a>
               <a class="btn btn-sec btn-sm" href="../downloads.html">SHA-256 &amp; Tips</a>
             </div>
           </article>
 
           <article class="dl-card">
             <div class="dl-card-head">
-              <img src="../admin/assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
+              <img src="../admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop for Android">
               <div>
-                <h3>PrintSetu Super Admin</h3>
-                <span>For Platform Operator</span>
+                <h3>Android Shop App</h3>
+                <span>PrintSetu-Shop.apk · For Owners &amp; Staff</span>
               </div>
             </div>
+            <p style="font-size:13.5px;color:var(--ink-2)">Manage incoming QR orders, approve prints, record Cash/UPI payments, switch counters, and use all 5 Print Tools right from your Android phone—with in-app updates.</p>
             <div class="dl-btns">
               <div class="dl-line">
-                <div><b>PrintSetu-Admin-Setup.exe</b><small id="site-meta-win-admin">Windows · Lightweight desktop launcher</small></div>
-                <a class="btn btn-dark btn-sm" id="site-dl-win-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Windows (.exe)</a>
-              </div>
-              <div class="dl-line">
-                <div><b>PrintSetu-Admin.apk</b><small id="site-meta-admin">Android · Signed release with in-app updates</small></div>
-                <a class="btn btn-dark btn-sm" id="site-dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Android (.apk)</a>
+                <div><b>PrintSetu-Shop.apk</b><small id="site-meta-shop">Android · Signed release with in-app updates</small></div>
+                <a class="btn btn-ok btn-sm" id="site-dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download (.apk)</a>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
-              <a class="btn btn-sec btn-sm" href="../admin/super-admin.html">Open Web / PWA ↗</a>
+              <a class="btn btn-sec btn-sm" href="../admin/shop.html">Open Web / PWA ↗</a>
               <a class="btn btn-sec btn-sm" href="../downloads.html">SHA-256 &amp; Tips</a>
             </div>
           </article>
@@ -514,7 +497,7 @@
           </details>
           <details class="faq-item">
             <summary>What happens when my trial or subscription expires?</summary>
-            <p>New QR customer uploads pause safely until renewed, while your shop settings, QR poster, pricing, history, and PC pairing stay completely intact. Once renewed by Super Admin, printing resumes immediately.</p>
+            <p>New QR customer uploads pause safely until renewed, while your shop settings, QR poster, pricing, history, and PC pairing stay completely intact. Once renewed, printing resumes immediately.</p>
           </details>
           <details class="faq-item">
             <summary>Can I run multiple counters with separate staff logins?</summary>
@@ -525,8 +508,8 @@
             <p>Current pre-release builds are distributed directly instead of through Microsoft Store or Google Play. You can verify every download using its SHA-256 checksum, or use the zero-install Web / PWA versions anytime.</p>
           </details>
           <details class="faq-item">
-            <summary>Can Super Admin view my customers' private PDFs or ID photos?</summary>
-            <p>No. The Super Admin console shows shop status, active counter counts, staff roles, PC online status, plan limits, and invoices—never customer document contents.</p>
+            <summary>Can anyone else view my customers' private PDFs or ID photos?</summary>
+            <p>No. Customer files are stored privately and auto-deleted after printing according to your expiry setting. Account management only covers shop status, plan limits, and invoices—never customer document contents.</p>
           </details>
         </div>
       </div>
@@ -555,7 +538,6 @@
         <div class="footer-col">
           <h4>Portals</h4>
           <a href="../admin/shop.html">Shop Owner Portal</a>
-          <a href="../admin/super-admin.html">Super Admin Console</a>
           <a href="../">Customer QR Portal</a>
         </div>
         <div class="footer-col">
@@ -573,6 +555,6 @@
   </footer>
 
   <script src="../cloud-config.js"></script>
-  <script src="./site.js?v=2"></script>
+  <script src="./site.js?v=3"></script>
 </body>
 </html>

@@ -220,8 +220,6 @@
     };
     bind(m.windows_shop, "site-dl-win-shop", "site-meta-win-shop", "Windows Installer");
     bind(m.shop, "site-dl-shop", "site-meta-shop", "Android APK");
-    bind(m.windows_admin, "site-dl-win-admin", "site-meta-win-admin", "Lightweight Windows Launcher");
-    bind(m.admin, "site-dl-admin", "site-meta-admin", "Android APK");
     const rel = $("site-rel-badge");
     if (rel && m.release_tag) rel.textContent = `Latest release: ${m.release_tag}`;
   }).catch(() => {});
