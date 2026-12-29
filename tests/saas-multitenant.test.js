@@ -311,4 +311,17 @@ test("Staff Management and Multiple Counters enforce plan limits, RBAC branch sc
   assert.match(shop, /branch_id:\s*activeBranch\?\.id/);
   assert.match(shop, /RESTRICTED_STAFF_TABS/);
   assert.match(shop, /autocomplete="new-password"/);
+
+  // Super Admin dashboard shows active counters, staff counts, and per-counter PC Agent detail modal
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  assert.match(api, /counters_open:\s*countersOpen/);
+  assert.match(api, /counters_total:\s*countersTotal/);
+  assert.match(api, /staff_active:\s*activeStaffKeys\.size/);
+  assert.match(api, /counter_stats:/);
+  assert.match(api, /staff_stats:/);
+  assert.match(sa, /Active Counters/);
+  assert.match(sa, /Counters &amp; Staff/);
+  assert.match(sa, /id="counters-modal"/);
+  assert.match(sa, /window\.openTenantCounters/);
+  assert.match(sa, /function countersCellHtml/);
 });

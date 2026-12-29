@@ -205,7 +205,15 @@
     .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
     .modal-head h3{margin:0;font-size:17px}
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    @media(max-width:480px){.grid2{grid-template-columns:1fr}}
+    .cs-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+    @media(max-width:480px){.grid2{grid-template-columns:1fr}.cs-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .cs-stat{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface-2);text-align:center}
+    .cs-stat b{display:block;font-size:17px;color:var(--ink)}
+    .cs-stat span{font-size:10.5px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+    .cs-sec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:12px 0 6px}
+    .cs-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);margin-bottom:6px;flex-wrap:wrap}
+    .cs-row b{font-size:13px;color:var(--ink)}
+    .cs-meta{font-size:11.5px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
   </style>
 </head>
 <body>
@@ -313,7 +321,7 @@
         </div>
         <div class="table-wrap resp">
           <table>
-            <thead><tr><th>Shop &amp; QR Code</th><th>Plan</th><th>Status &amp; Expiry</th><th>Monthly Quota</th><th>PC Agent</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Shop &amp; QR Code</th><th>Plan</th><th>Status &amp; Expiry</th><th>Counters &amp; Staff</th><th>Monthly Quota</th><th>PC Agent</th><th>Actions</th></tr></thead>
             <tbody id="tenants-body"></tbody>
           </table>
         </div>
@@ -439,6 +447,25 @@
           <button type="submit" class="btn ok" id="rm-submit">Confirm Renewal</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- SHOP COUNTERS & STAFF DETAIL MODAL -->
+  <div id="counters-modal" class="modal-bg hidden">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-head">
+        <h3 id="cm-title">Counters &amp; Staff</h3>
+        <button type="button" class="btn sec sm icon" id="cm-close" aria-label="Close">✕</button>
+      </div>
+      <div id="cm-sub" class="mut" style="margin-bottom:6px"></div>
+      <div id="cm-summary" class="cs-summary"></div>
+      <div class="cs-sec">Counters / Branches</div>
+      <div id="cm-branches"></div>
+      <div class="cs-sec">Staff Accounts (roles &amp; status)</div>
+      <div id="cm-staff"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="btn sec" id="cm-done">Close</button>
+      </div>
     </div>
   </div>
 
@@ -608,8 +635,31 @@
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Active Paid</span><span class="kpi-ic ok">✓</span></div><div class="kpi-val num">${fmtInt(c.ACTIVE)}</div><div class="kpi-sub">Paying shops</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">On Trial</span><span class="kpi-ic warn">◷</span></div><div class="kpi-val num">${fmtInt(c.TRIAL)}</div><div class="kpi-sub">14-day evaluation</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Suspended</span><span class="kpi-ic err">⊘</span></div><div class="kpi-val num">${fmtInt(c.SUSPENDED)}</div><div class="kpi-sub">Blocked uploads</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Active Counters</span><span class="kpi-ic">🧾</span></div><div class="kpi-val num">${fmtInt(o.counters_open ?? 0)} <span class="mut" style="font-size:15px;font-weight:600">/ ${fmtInt(o.counters_total ?? 0)}</span></div><div class="kpi-sub">${fmtInt(o.staff_active ?? 0)} active staff</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Jobs (Month)</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(o.jobs_this_month)}</div><div class="kpi-sub">Across all counters</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Est. MRR</span><span class="kpi-ic ok">₹</span></div><div class="kpi-val num">${fmt(o.mrr_paise)}</div><div class="kpi-sub">Monthly recurring</div></div>`;
+    }
+
+    function getCounterStats(t) {
+      const brs = Array.isArray(t.ps_branches) ? t.ps_branches : [];
+      if (t.counter_stats) return t.counter_stats;
+      const open = brs.filter((b) => Boolean(b.is_open)).length;
+      const online = brs.filter((b) => b.agent?.last_seen_at && (Date.now() - Date.parse(b.agent.last_seen_at)) < 120000).length;
+      return { total: brs.length, open, online_agents: online, max: Math.max(1, Number(t.ps_plans?.max_branches || 1)) };
+    }
+    function getStaffStats(t) {
+      if (t.staff_stats) return t.staff_stats;
+      const st = Array.isArray(t.staff) ? t.staff : [];
+      return { active: st.filter((s) => s.is_active).length, total: st.length, max: Math.max(1, Number(t.ps_plans?.max_staff || 2)) };
+    }
+    function countersCellHtml(t) {
+      const cs = getCounterStats(t);
+      const ss = getStaffStats(t);
+      return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span class="pill ${cs.open > 0 ? "ONLINE" : "NEUTRAL"}"><span class="dot"></span>${fmtInt(cs.open)}/${fmtInt(cs.total)} open</span>
+        <span class="mut" style="font-size:11px">max ${fmtInt(cs.max)}</span>
+      </div>
+      <div class="mut" style="margin-top:4px;font-size:11.5px">👥 ${fmtInt(ss.active)}/${fmtInt(ss.max)} staff${cs.online_agents ? ` · <b>${cs.online_agents}</b> PC live` : ""}</div>`;
     }
 
     function agentBadge(t) {
@@ -647,7 +697,9 @@
       const ovrCount = t.feature_overrides && typeof t.feature_overrides === "object"
         ? Object.keys(t.feature_overrides).filter((k) => typeof t.feature_overrides[k] === "boolean").length
         : 0;
+      const cs = getCounterStats(t);
       return `
+        <button type="button" class="btn sm sec" onclick="window.openTenantCounters('${esc(t.id)}')">🏪 Counters (${cs.open}/${cs.total})</button>
         <button type="button" class="btn sm ok" onclick="window.openRenew('${esc(t.id)}')">↻ Renew</button>
         <button type="button" class="btn sm sec" onclick="window.openTenantFeatures('${esc(t.id)}')">⚙ Features${ovrCount ? ` (${ovrCount})` : ""}</button>
         <button type="button" class="btn sm sec" onclick="window.updateTenant('${esc(t.id)}',{extend_days:14})">+14d</button>
@@ -661,14 +713,16 @@
       const rows = tenants.filter((t) => {
         if (tenantStatusFilter !== "ALL" && t.status !== tenantStatusFilter) return false;
         if (!q) return true;
-        const code = (t.ps_branches?.[0]?.short_code || "").toLowerCase();
-        return (t.name || "").toLowerCase().includes(q) || (t.slug || "").toLowerCase().includes(q) || code.includes(q);
+        const brMatch = (t.ps_branches || []).some((b) =>
+          (b.short_code || "").toLowerCase().includes(q) || (b.name || "").toLowerCase().includes(q)
+        );
+        return (t.name || "").toLowerCase().includes(q) || (t.slug || "").toLowerCase().includes(q) || brMatch;
       });
       $("cnt-tenants").textContent = String(tenants.length);
 
       if (!rows.length) {
         const emptyHtml = `<div class="empty"><b>No matching shops</b>Try clearing your search or status filter.</div>`;
-        $("tenants-body").innerHTML = `<tr><td colspan="6">${emptyHtml}</td></tr>`;
+        $("tenants-body").innerHTML = `<tr><td colspan="7">${emptyHtml}</td></tr>`;
         $("tenants-cards").innerHTML = emptyHtml;
         return;
       }
@@ -693,6 +747,7 @@
           </td>
           <td>${planSelectHtml(t)}</td>
           <td><span class="pill ${esc(t.status)}"><span class="dot"></span>${esc(t.status)}</span><div class="mut" style="margin-top:4px">${expiry ? "Until " + new Date(expiry).toLocaleDateString("en-IN") : "No expiry"}</div></td>
+          <td>${countersCellHtml(t)}</td>
           <td class="quota-wrap num"><div><b>${fmtInt(used)}</b> <span class="mut">/ ${fmtInt(limit)} (${pct}%)</span></div><div class="quota-bar"><div class="${barCls}" style="width:${pct}%"></div></div></td>
           <td>${agentBadge(t)}${t.agent?.last_version ? `<div class="mut" style="margin-top:3px">v${esc(t.agent.last_version)}</div>` : ""}</td>
           <td><div class="row-acts">${tenantActionsHtml(t)}</div></td>
@@ -723,6 +778,7 @@
           <div class="m-grid">
             <div class="m-kv"><span>Plan</span>${planSelectHtml(t)}</div>
             <div class="m-kv"><span>Expires</span><b>${expiry ? new Date(expiry).toLocaleDateString("en-IN") : "—"}</b></div>
+            <div class="m-kv"><span>Counters &amp; Staff</span>${countersCellHtml(t)}</div>
             <div class="m-kv"><span>Monthly Quota</span><b class="num">${fmtInt(used)} / ${fmtInt(limit)}</b><div class="quota-bar"><div class="${barCls}" style="width:${pct}%"></div></div></div>
             <div class="m-kv"><span>Windows PC Agent</span>${agentBadge(t)}</div>
           </div>
@@ -996,6 +1052,73 @@
         btn.disabled = false; btn.textContent = "Save Overrides";
       }
     };
+
+    const SA_ROLE_LABELS = {
+      BUSINESS_OWNER: "Owner",
+      BUSINESS_MANAGER: "Manager",
+      BRANCH_MANAGER: "Branch Manager",
+      COUNTER_OPERATOR: "Counter Operator",
+      PRINT_TECHNICIAN: "Print Technician",
+      ACCOUNTANT: "Accountant",
+    };
+    window.openTenantCounters = (tenantId) => {
+      const t = tenants.find((x) => x.id === tenantId);
+      if (!t) return;
+      const brs = Array.isArray(t.ps_branches) ? t.ps_branches : [];
+      const staff = Array.isArray(t.staff) ? t.staff : [];
+      const cs = getCounterStats(t);
+      const ss = getStaffStats(t);
+      const brMap = new Map(brs.map((b) => [b.id, b.name]));
+
+      $("cm-title").textContent = `${t.name} — Counters & Staff`;
+      $("cm-sub").textContent = `Plan: ${t.ps_plans?.name || t.plan_id} · Status: ${t.status} · Limits: ${cs.max} counter(s), ${ss.max} staff`;
+      $("cm-summary").innerHTML = `
+        <div class="cs-stat"><b>${fmtInt(cs.open)}/${fmtInt(cs.total)}</b><span>Open Counters</span></div>
+        <div class="cs-stat"><b>${fmtInt(cs.max)}</b><span>Plan Limit</span></div>
+        <div class="cs-stat"><b>${fmtInt(cs.online_agents)}/${fmtInt(cs.total)}</b><span>PCs Online</span></div>
+        <div class="cs-stat"><b>${fmtInt(ss.active)}/${fmtInt(ss.max)}</b><span>Active Staff</span></div>`;
+
+      $("cm-branches").innerHTML = brs.length
+        ? brs.map((br) => {
+            const ag = br.agent;
+            const online = ag?.last_seen_at && (Date.now() - Date.parse(ag.last_seen_at)) < 120000;
+            const agBadge = !ag
+              ? `<span class="pill NEUTRAL"><span class="dot"></span>No PC</span>`
+              : `<span class="pill ${online ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${online ? "PC Online" : "PC Offline"}</span>`;
+            const seen = ag?.last_seen_at ? `Seen ${new Date(ag.last_seen_at).toLocaleString("en-IN")}` : ag ? "Never connected" : "Not paired";
+            const qrUrl = `../?c=${encodeURIComponent(br.short_code || "")}`;
+            return `<div class="cs-row">
+              <div style="min-width:0;flex:1 1 200px">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b>${esc(br.name || "Counter")}</b>
+                  <span class="pill ${br.is_open ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${br.is_open ? "OPEN" : "CLOSED"}</span>
+                </div>
+                <div class="cs-meta">QR: <a href="${esc(qrUrl)}" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">${esc(br.short_code || "—")} ↗</a> · ${esc(seen)}${ag?.last_version ? ` · v${esc(ag.last_version)}` : ""}</div>
+              </div>
+              <div>${agBadge}</div>
+            </div>`;
+          }).join("")
+        : `<div class="mut" style="padding:8px 0">No counters created yet.</div>`;
+
+      $("cm-staff").innerHTML = staff.length
+        ? staff.map((s) => {
+            const brName = s.branch_id ? (brMap.get(s.branch_id) || "Counter") : "All Counters";
+            return `<div class="cs-row">
+              <div style="min-width:0;flex:1 1 200px">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <b>${esc(s.full_name || "Staff Member")}</b>
+                  <span class="pill NEUTRAL">${esc(SA_ROLE_LABELS[s.role_code] || s.role_code)}</span>
+                </div>
+                <div class="cs-meta">Assigned: ${esc(brName)}</div>
+              </div>
+              <span class="pill ${s.is_active ? "ACTIVE" : "SUSPENDED"}"><span class="dot"></span>${s.is_active ? "ACTIVE" : "DISABLED"}</span>
+            </div>`;
+          }).join("")
+        : `<div class="mut" style="padding:8px 0">No staff records found.</div>`;
+
+      $("counters-modal").classList.remove("hidden");
+    };
+    $("cm-close").onclick = $("cm-done").onclick = () => $("counters-modal").classList.add("hidden");
 
     $("t-search").addEventListener("input", renderTenants);
     $("i-search").addEventListener("input", renderInvoices);

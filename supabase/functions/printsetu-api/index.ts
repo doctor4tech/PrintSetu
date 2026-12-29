@@ -1230,8 +1230,12 @@ Deno.serve(async (req) => {
     if (action === "admin-overview") {
       const sa = await requirePlatformAdmin(true);
       if ("error" in sa) return sa.error;
-      const { data: tenants } = await admin.from("ps_tenants").select("id,status,plan_id,billing_cycle,monthly_jobs_used");
-      const { data: plans } = await admin.from("ps_plans").select("id,price_monthly_paise,price_yearly_paise");
+      const [{ data: tenants }, { data: plans }, { data: branches }, { data: staffRows }] = await Promise.all([
+        admin.from("ps_tenants").select("id,status,plan_id,billing_cycle,monthly_jobs_used"),
+        admin.from("ps_plans").select("id,price_monthly_paise,price_yearly_paise"),
+        admin.from("ps_branches").select("id,is_open"),
+        admin.from("ps_tenant_users").select("tenant_id,user_id,is_active"),
+      ]);
       const planMap = new Map((plans || []).map((p) => [p.id, p]));
       const counts: Record<string, number> = { TOTAL: 0, TRIAL: 0, ACTIVE: 0, PAST_DUE: 0, SUSPENDED: 0, CANCELLED: 0 };
       let jobsThisMonth = 0, mrrPaise = 0;
@@ -1243,22 +1247,100 @@ Deno.serve(async (req) => {
           if (p) mrrPaise += t.billing_cycle === "YEARLY" ? Math.round(Number(p.price_yearly_paise) / 12) : Number(p.price_monthly_paise);
         }
       }
-      return json({ counts, jobs_this_month: jobsThisMonth, mrr_paise: mrrPaise, currency: "INR", admin_email: sa.user.email });
+      const countersTotal = (branches || []).length;
+      const countersOpen = (branches || []).filter((b) => Boolean(b.is_open)).length;
+      const activeStaffKeys = new Set((staffRows || []).filter((r) => Boolean(r.is_active)).map((r) => `${r.tenant_id}:${r.user_id}`));
+      return json({
+        counts,
+        jobs_this_month: jobsThisMonth,
+        mrr_paise: mrrPaise,
+        counters_total: countersTotal,
+        counters_open: countersOpen,
+        staff_active: activeStaffKeys.size,
+        currency: "INR",
+        admin_email: sa.user.email,
+      });
     }
 
     if (action === "admin-tenants-list") {
       const sa = await requirePlatformAdmin(true);
       if ("error" in sa) return sa.error;
-      const { data: tenants } = await admin.from("ps_tenants").select("*, ps_plans(name,max_jobs_per_month,max_branches,max_staff,features), ps_branches(id,name,short_code,is_open)").order("created_at", { ascending: false }).limit(200);
-      const { data: agents } = await admin.from("ps_agent_keys").select("tenant_id,last_seen_at,last_version").is("revoked_at", null);
-      const lastSeenMap = new Map<string, { last_seen_at: string; last_version: string }>();
-      for (const a of agents || []) if (a.last_seen_at) lastSeenMap.set(a.tenant_id, { last_seen_at: a.last_seen_at, last_version: a.last_version });
+      const [{ data: tenants }, { data: agents }, { data: staffRows }] = await Promise.all([
+        admin.from("ps_tenants").select("*, ps_plans(name,max_jobs_per_month,max_branches,max_staff,features), ps_branches(id,name,short_code,is_open,created_at)").order("created_at", { ascending: false }).limit(200),
+        admin.from("ps_agent_keys").select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version").is("revoked_at", null),
+        admin.from("ps_tenant_users").select("id,tenant_id,user_id,branch_id,role_code,full_name,is_active,created_at").order("created_at", { ascending: true }),
+      ]);
+      const branchAgentMap = new Map<string, { label: string; key_prefix: string; last_seen_at: string | null; last_version: string | null }>();
+      const lastSeenMap = new Map<string, { last_seen_at: string; last_version: string | null }>();
+      for (const a of agents || []) {
+        if (a.branch_id) {
+          const prevBr = branchAgentMap.get(a.branch_id);
+          const prevTs = prevBr?.last_seen_at ? Date.parse(prevBr.last_seen_at) : 0;
+          const curTs = a.last_seen_at ? Date.parse(a.last_seen_at) : 0;
+          if (!prevBr || curTs >= prevTs) {
+            branchAgentMap.set(a.branch_id, {
+              label: a.label || "Counter PC",
+              key_prefix: a.key_prefix || "",
+              last_seen_at: a.last_seen_at || null,
+              last_version: a.last_version || null,
+            });
+          }
+        }
+        if (a.last_seen_at) {
+          const prev = lastSeenMap.get(a.tenant_id);
+          if (!prev || Date.parse(a.last_seen_at) > Date.parse(prev.last_seen_at)) {
+            lastSeenMap.set(a.tenant_id, { last_seen_at: a.last_seen_at, last_version: a.last_version || null });
+          }
+        }
+      }
+      const staffByTenant = new Map<string, Array<{ id: string; user_id: string; branch_id: string | null; role_code: string; full_name: string | null; is_active: boolean }>>();
+      for (const s of staffRows || []) {
+        const list = staffByTenant.get(s.tenant_id) || [];
+        list.push({
+          id: s.id,
+          user_id: s.user_id,
+          branch_id: s.branch_id || null,
+          role_code: s.role_code,
+          full_name: s.full_name || null,
+          is_active: Boolean(s.is_active),
+        });
+        staffByTenant.set(s.tenant_id, list);
+      }
+      const nowMs = Date.now();
       return json({
         tenants: (tenants || []).map((t) => {
-          const p = (t as Record<string, unknown>).ps_plans as { features?: unknown } | null;
+          const tRec = t as Record<string, unknown>;
+          const p = tRec.ps_plans as { features?: unknown; max_branches?: number; max_staff?: number } | null;
+          const rawBranches = Array.isArray(tRec.ps_branches) ? (tRec.ps_branches as Array<Record<string, unknown>>) : [];
+          const sortedBranches = [...rawBranches]
+            .sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")))
+            .map((br) => ({
+              id: br.id,
+              name: br.name,
+              short_code: br.short_code,
+              is_open: Boolean(br.is_open),
+              agent: branchAgentMap.get(String(br.id)) || null,
+            }));
+          const tStaff = staffByTenant.get(t.id) || [];
+          const activeStaffCount = new Set(tStaff.filter((s) => s.is_active).map((s) => s.user_id)).size;
+          const openCounters = sortedBranches.filter((b) => b.is_open).length;
+          const onlineAgents = sortedBranches.filter((b) => b.agent?.last_seen_at && (nowMs - Date.parse(b.agent.last_seen_at)) < 120000).length;
           return {
             ...t,
-            effective_features: resolveEffectiveFeatures(p?.features, (t as Record<string, unknown>).feature_overrides),
+            ps_branches: sortedBranches,
+            staff: tStaff.map(({ user_id: _uid, ...pub }) => pub),
+            counter_stats: {
+              total: sortedBranches.length,
+              open: openCounters,
+              online_agents: onlineAgents,
+              max: Math.max(1, Number(p?.max_branches || 1)),
+            },
+            staff_stats: {
+              active: activeStaffCount,
+              total: tStaff.length,
+              max: Math.max(1, Number(p?.max_staff || 2)),
+            },
+            effective_features: resolveEffectiveFeatures(p?.features, tRec.feature_overrides),
             agent: lastSeenMap.get(t.id) || null,
           };
         }),
