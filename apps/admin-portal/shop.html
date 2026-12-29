@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#0c4a6e">
   <title>PrintSetu · Shop Owner Cloud Portal &amp; QR Poster</title>
   <meta name="description" content="Manage QR-se-Print orders, printable A4 QR standee posters, Windows PC agent pairing, print rates, and subscriptions.">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/brand/shop-icon-192.png">
@@ -43,16 +43,52 @@
     .auth-tabs button{padding:8px;border:0;background:transparent;border-radius:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--mut);transition:all .15s}
     .auth-tabs button.active{background:var(--surface);color:var(--brand);box-shadow:var(--shadow-sm)}
 
-    /* ── Sticky Topbar (Safe-Area Aware) ── */
-    header{position:sticky;top:0;z-index:30;background:rgba(12,23,38,.98);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08);padding-top:env(safe-area-inset-top,0px)}
-    .hdr-in{max-width:1220px;margin:0 auto;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-    .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 200px}
-    .brand img{width:36px;height:36px;border-radius:10px;background:#fff;padding:2px;flex-shrink:0}
+    /* ── Sample C: Gradient Bento Header & Hero ── */
+    header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0c4a6e 0%,var(--brand) 58%,#06b6d4 100%);color:#fff;padding-top:env(safe-area-inset-top,0px);box-shadow:0 6px 22px rgba(8,122,183,.18)}
+    #app.on-home header{position:relative}
+    .hdr-in{max-width:1220px;margin:0 auto;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+    .brand img{width:38px;height:38px;border-radius:11px;background:#fff;padding:2px;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,.18)}
     .brand-txt{min-width:0;flex:1}
-    .brand-title{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15.5px;letter-spacing:-.01em;min-width:0}
+    .brand-title{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15.5px;letter-spacing:-.015em;min-width:0}
     .brand-title > #hdr-shop{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .brand-sub{font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .hdr-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .brand-sub{font-size:11.5px;color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hdr-acts{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:nowrap}
+    #hdr-plan{font-size:9.5px;padding:2px 7px;flex-shrink:0;background:rgba(255,255,255,.2)!important;color:#fff!important;border:1px solid rgba(255,255,255,.26)}
+    #hdr-plan .dot{background:#4ade80}
+    #hdr-plan.TRIAL .dot{background:#fde047}
+    #hdr-plan.SUSPENDED .dot,#hdr-plan.EXPIRED .dot{background:#fca5a5}
+    @media(max-width:440px){#hdr-plan{display:none}}
+    .hdr-icon-btn{width:34px;height:34px;padding:0!important;border-radius:10px!important;background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;display:inline-grid!important;place-items:center;font-size:14px}
+    .hdr-icon-btn:hover{background:rgba(255,255,255,.26)!important}
+    .hdr-logout-btn{background:rgba(220,38,38,.28)!important;border-color:rgba(254,202,202,.42)!important;color:#fff!important}
+    .hdr-logout-btn:hover{background:rgba(220,38,38,.48)!important}
+
+    /* ── Frosted Bento QR Hero Card (shown on Dashboard only) ── */
+    .bento-hero-wrap{max-width:1220px;margin:0 auto;padding:2px 14px 30px;display:none}
+    #app.on-home .bento-hero-wrap{display:block}
+    .bento-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:16px;padding:12px 14px}
+    .bento-qr-col{min-width:0;flex:1}
+    .bento-eyebrow{font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.82);margin-bottom:2px}
+    .kpi-qr-btn{background:none;border:0;padding:0;color:#fff;font:inherit;font-size:21px;font-weight:900;letter-spacing:.04em;line-height:1.15;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-align:left}
+    .kpi-qr-btn:hover{text-decoration:underline}
+    .kpi-qr-btn span.cp{font-size:13px;font-weight:600;opacity:.88}
+    .bento-counter-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+    .bento-counter-row .branch-sel{background:rgba(12,23,38,.36);color:#fff;border:1px solid rgba(255,255,255,.28);font-size:11.5px;padding:3px 8px;border-radius:8px;max-width:190px;width:auto}
+    .bento-counter-row .branch-sel option{color:#0f172a;background:#fff}
+    .bento-mini-btn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:3px 9px;font:inherit;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .bento-mini-btn:hover{background:rgba(255,255,255,.28)}
+    .bento-state-col{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+    .bento-open-pill{border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.03em;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+    .bento-open-pill.open{background:#22c55e;color:#fff}
+    .bento-open-pill.open:hover{background:#16a34a}
+    .bento-open-pill.closed{background:#ef4444;color:#fff}
+    .bento-open-pill.closed:hover{background:#dc2626}
+    .bento-agent-chip{font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:rgba(255,255,255,.92)}
+    .bento-agent-chip .dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex-shrink:0}
+    .bento-agent-chip.on .dot{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+    .bento-agent-chip.off{color:#fee2e2}
+    .bento-agent-chip.off .dot{background:#f87171}
 
     /* ── Buttons & Inputs ── */
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:1px solid transparent;border-radius:10px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,transform .08s;white-space:nowrap}
@@ -62,8 +98,8 @@
     .btn:disabled{opacity:.55;cursor:not-allowed}
     .btn.sec{background:var(--surface);color:var(--ink-2);border-color:var(--line-2)}
     .btn.sec:hover:not(:disabled){background:var(--surface-2);border-color:#94a3b8}
-    .btn.ghost-dark{background:rgba(255,255,255,.09);color:#f1f5f9;border-color:rgba(255,255,255,.14)}
-    .btn.ghost-dark:hover{background:rgba(255,255,255,.16)}
+    .btn.ghost-dark{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.22)}
+    .btn.ghost-dark:hover{background:rgba(255,255,255,.24)}
     .btn.ok{background:#16a34a;color:#fff}
     .btn.ok:hover{background:#15803d}
     .btn.danger{background:#fff;color:#b91c1c;border-color:var(--err-line)}
@@ -80,7 +116,8 @@
     .chk input{width:auto;accent-color:var(--brand)}
 
     /* ── Main Layout ── */
-    main{max-width:1220px;margin:0 auto;padding:16px 14px max(56px,env(safe-area-inset-bottom,24px))}
+    main{max-width:1220px;margin:0 auto;padding:14px 12px max(56px,env(safe-area-inset-bottom,24px))}
+    #app.on-home main{padding-top:0}
     .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     @media(max-width:820px){.grid2{grid-template-columns:1fr}}
@@ -90,51 +127,27 @@
     .msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err-line)}
     .msg.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-line)}
 
-    /* ── Unified Modern Hero Overview Card ── */
-    .hero-dash{background:linear-gradient(145deg,#0f1f36 0%,#0c1726 62%,#0a2235 100%);color:#f8fafc;border-radius:18px;padding:14px;margin-bottom:13px;box-shadow:0 12px 28px rgba(12,23,38,.18);border:1px solid rgba(255,255,255,.07)}
-    .hero-dash .status-strip{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;padding-bottom:11px;margin-bottom:11px;border-bottom:1px solid rgba(255,255,255,.1)}
-    @media(max-width:640px){.hero-dash .status-strip{grid-template-columns:1fr;gap:8px;padding-bottom:10px;margin-bottom:10px}}
-    .hero-dash .ss-card{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:9px 11px;box-shadow:none;display:flex;align-items:center;gap:10px;min-width:0}
-    .hero-dash .ss-ic{width:32px;height:32px;border-radius:9px;background:rgba(56,189,248,.16);color:#7dd3fc;font-size:16px}
-    .hero-dash .ss-ic.ok{background:rgba(34,197,94,.2);color:#4ade80}
-    .hero-dash .ss-ic.err{background:rgba(239,68,68,.2);color:#f87171}
-    .hero-dash .ss-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8}
-    .hero-dash .ss-val{font-size:13.5px;font-weight:700;color:#fff;gap:6px;margin-top:1px}
-    .hero-dash .ss-sub{font-size:11px;color:#cbd5e1;margin-top:1px}
-    .hero-dash .ss-sub b{color:#fff}
-    .hero-dash .branch-sel{background:#16263b;color:#fff;border-color:rgba(255,255,255,.18);font-size:11.5px;padding:4px 8px}
-    .hero-dash .btn.sec{background:rgba(255,255,255,.1);color:#f8fafc;border-color:rgba(255,255,255,.18)}
-    .hero-dash .btn.sec:hover:not(:disabled){background:rgba(255,255,255,.18)}
-    .hero-dash .pill.NEUTRAL{background:rgba(255,255,255,.12);color:#e2e8f0}
-    .hero-dash .pill.ONLINE{background:rgba(34,197,94,.22);color:#86efac}
-    .hero-dash .pill.OFFLINE{background:rgba(239,68,68,.24);color:#fca5a5}
+    /* ── Floating White Bento Sheet (overlaps gradient hero cleanly!) ── */
+    .bento-sheet{position:relative;z-index:2;margin:-20px 0 13px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:0 10px 28px rgba(15,23,42,.09)}
+    .quota-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:11px}
+    .quota-left{font-size:12.5px;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+    .quota-left small{color:var(--mut);font-size:11px;font-weight:500}
+    .quota-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+    .quota-num{font-size:12px;font-weight:800;color:var(--brand);white-space:nowrap}
+    .bar{width:68px;height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;flex-shrink:0}
+    .bar > div{height:100%;background:var(--brand);border-radius:999px;transition:width .25s}
+    .bar > div.high{background:#d97706}
+    .bar > div.full{background:#dc2626}
 
-    /* ── KPI Mini Strip (inside Hero Card) ── */
-    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:0}
-    @media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
-    .kpi{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:11px;padding:9px 10px;box-shadow:none;display:flex;flex-direction:column;gap:2px;min-width:0}
-    .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
-    .kpi-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .kpi-ic{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:rgba(56,189,248,.16);color:#7dd3fc;font-size:10.5px;font-weight:800;flex-shrink:0}
-    .kpi-ic.ok{background:rgba(34,197,94,.2);color:#4ade80}
-    .kpi-ic.warn{background:rgba(250,204,21,.2);color:#fde047}
-    .kpi-val{font-size:16px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.2;word-break:break-word}
-    .kpi-val .mut{color:#94a3b8!important;font-size:12px}
-    .kpi-sub{font-size:10.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .kpi-qr-btn{background:none;border:0;padding:0;color:#7dd3fc;font:inherit;font-size:16px;font-weight:800;cursor:pointer;text-align:left;letter-spacing:.01em}
-    .kpi-qr-btn:hover{color:#fff;text-decoration:underline}
-    .bar{height:5px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;margin-top:4px}
-    .bar > div{height:100%;background:#38bdf8;border-radius:999px;transition:width .25s}
-    .bar > div.high{background:#fbbf24}
-    .bar > div.full{background:#f87171}
-
-    /* ── Dashboard Quick-Launch Grid (Balanced 3×3 on Desktop & Mobile!) ── */
+    /* ── Dashboard Quick-Launch Grid (Balanced 3×3 inside Bento Sheet!) ── */
     .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:4px 0 8px 2px;display:flex;align-items:center;justify-content:space-between}
-    .feat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:13px}
+    .feat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:0}
     .feat-btn{position:relative;display:flex;align-items:center;gap:10px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;box-shadow:var(--shadow-sm);cursor:pointer;font:inherit;color:var(--ink);transition:transform .12s,border-color .15s,box-shadow .15s;min-width:0}
+    .feat-btn[data-open="queue"]{background:#f0f9ff;border-color:#bae6fd}
     .feat-btn:hover{border-color:var(--brand);box-shadow:var(--shadow);transform:translateY(-1px)}
     .feat-btn:active{transform:scale(.97)}
     .feat-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:19px;background:var(--brand-s);color:var(--brand);flex-shrink:0}
+    .feat-btn[data-open="queue"] .feat-ic{background:#fff;box-shadow:0 2px 6px rgba(8,122,183,.12)}
     .feat-ic.blue{background:#e0f2fe;color:#0369a1}
     .feat-ic.violet{background:#ede9fe;color:#6d28d9}
     .feat-ic.green{background:#dcfce7;color:#15803d}
@@ -155,8 +168,8 @@
     .feat-desc{font-size:11px;color:var(--mut);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     @media(max-width:640px){
       .feat-grid{gap:7px}
-      .feat-btn{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;padding:20px 6px 9px;border-radius:13px;min-height:94px}
-      .feat-ic{width:36px;height:36px;border-radius:11px;font-size:18px}
+      .feat-btn{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;padding:20px 6px 9px;border-radius:13px;min-height:90px;box-shadow:none}
+      .feat-ic{width:35px;height:35px;border-radius:10px;font-size:17px}
       .feat-body{width:100%;align-items:center}
       .feat-head{justify-content:center;width:100%}
       .feat-badge{position:absolute;top:5px;right:5px;font-size:8px;padding:1px 5px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis}
@@ -440,7 +453,7 @@
   </div>
 
   <!-- MAIN SHOP DASHBOARD -->
-  <div id="app" class="hidden">
+  <div id="app" class="hidden on-home">
     <header>
       <div class="hdr-in">
         <div class="brand">
@@ -453,24 +466,29 @@
         </div>
         <div class="hdr-acts">
           <a class="btn ghost-dark sm hidden" id="back-apps-hdr" href="../index.html">← Apps</a>
-          <button type="button" class="btn sm ok" id="hdr-toggle-open">Open</button>
-          <button type="button" class="btn ghost-dark sm icon hdr-alert-btn" id="hdr-alert-btn" title="Pending queue alerts &amp; sound" aria-label="Queue job alerts">🔔<span id="hdr-alert-cnt" class="hdr-alert-cnt hidden">0</span></button>
-          <button type="button" class="btn ghost-dark sm icon" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
-          <button type="button" class="btn danger-solid sm" id="logout-btn">Sign Out</button>
+          <button type="button" class="btn hdr-icon-btn hdr-alert-btn" id="hdr-alert-btn" title="Pending queue alerts &amp; sound" aria-label="Queue job alerts">🔔<span id="hdr-alert-cnt" class="hdr-alert-cnt hidden">0</span></button>
+          <button type="button" class="btn hdr-icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
+          <button type="button" class="btn hdr-icon-btn hdr-logout-btn" id="logout-btn" title="Sign Out" aria-label="Sign Out">⎋</button>
+        </div>
+      </div>
+      <div class="bento-hero-wrap" id="hdr-bento-hero">
+        <div class="bento-hero">
+          <div class="bento-qr-col" id="home-status-strip" aria-label="Active shop QR code and counter"></div>
+          <div class="bento-state-col">
+            <button type="button" class="bento-open-pill open" id="hdr-toggle-open">● OPEN</button>
+            <div class="bento-agent-chip" id="kpi-agent"><span class="dot"></span><span>PC Agent</span></div>
+          </div>
         </div>
       </div>
     </header>
 
     <main>
       <div id="toast" class="msg hidden" role="status"></div>
-      <!-- HOME DASHBOARD: UNIFIED HERO + COMPACT 3×3 FEATURES + COMPACT PRINTERS -->
+      <!-- HOME DASHBOARD: FLOATING WHITE BENTO SHEET + 3×3 QUICK LAUNCH + PRINTERS -->
       <div id="shop-home">
-        <div class="hero-dash">
-          <section class="status-strip" id="home-status-strip" aria-label="Active counter and user"></section>
-          <section class="kpis" id="kpis" aria-label="Shop overview"></section>
-        </div>
-        <div class="sec-title"><span>Quick Launch</span><span style="font-weight:500;text-transform:none;letter-spacing:0">Tap any tool to open</span></div>
-        <div class="feat-grid" id="shop-feat-grid">
+        <div class="bento-sheet">
+          <section class="quota-strip" id="kpis" aria-label="Plan and monthly quota"></section>
+          <div class="feat-grid" id="shop-feat-grid">
           <button type="button" class="feat-btn" data-open="queue">
             <span class="feat-ic blue">📋</span>
             <div class="feat-body">
@@ -534,6 +552,7 @@
               <span class="feat-desc">Install latest version</span>
             </div>
           </button>
+          </div>
         </div>
         <section class="panel" id="home-printers-panel" aria-label="Connected printers">
           <div class="home-pr-head">
@@ -1280,12 +1299,13 @@
       const agInfo = agentOnlineStatus();
       const kpiEl = $("kpi-agent");
       if (kpiEl) {
-        const subText = agInfo.ag?.last_seen_at
-          ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN")
-          : agInfo.ag
-            ? `Key ${agInfo.ag.key_prefix}…`
-            : "Pair Windows PC";
-        kpiEl.innerHTML = `<div class="kpi-top"><span class="kpi-label">PC Agent</span><span class="kpi-ic ${agInfo.state === "ONLINE" ? "ok" : ""}">PC</span></div><div class="kpi-val" style="font-size:13px"><span class="pill ${agInfo.pill}"><span class="dot"></span>${agInfo.state}</span></div><div class="kpi-sub">${esc(subText)}</div>`;
+        const isOnline = agInfo.state === "ONLINE";
+        const shortTime = agInfo.ag?.last_seen_at
+          ? new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
+          : "";
+        kpiEl.className = "bento-agent-chip " + (isOnline ? "on" : "off");
+        kpiEl.innerHTML = `<span class="dot"></span><span>${isOnline ? "PC Online" : agInfo.ag ? `PC Offline${shortTime ? " · " + esc(shortTime) : ""}` : "PC Not Paired"}</span>`;
+        kpiEl.title = agInfo.ag?.last_seen_at ? `Last seen ${new Date(agInfo.ag.last_seen_at).toLocaleString("en-IN")}` : "Pair Windows PC Agent";
       }
       if ($("fb-agent")) {
         $("fb-agent").textContent = agInfo.state === "ONLINE" ? "Online" : agInfo.ag ? "Offline" : "Not paired";
@@ -1369,11 +1389,11 @@
       staffMeta.max = maxStaff;
 
       $("hdr-shop").textContent = t.name;
-      $("hdr-sub").textContent = `${b.name} · QR: ${b.short_code} · ${userName}`;
+      $("hdr-sub").textContent = `${b.name} · ${userName} (${roleLabel})`;
       $("hdr-plan").innerHTML = `<span class="dot"></span>${esc(t.status)}`;
       $("hdr-plan").className = "pill " + t.status;
-      $("hdr-toggle-open").textContent = b.is_open ? "● Open" : "○ Closed";
-      $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger-solid");
+      $("hdr-toggle-open").textContent = b.is_open ? "● OPEN" : "○ CLOSED";
+      $("hdr-toggle-open").className = "bento-open-pill " + (b.is_open ? "open" : "closed");
       $("hdr-toggle-open").classList.toggle("hidden", !canToggleCounterOpen());
       applyShopAvatars();
 
@@ -1390,34 +1410,26 @@
       if (mgrOpt) mgrOpt.classList.toggle("hidden", !isOwner());
 
       const switcherHtml = branchCount > 1
-        ? `<div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        ? `<div class="bento-counter-row">
             <select id="active-branch-sel" class="branch-sel" aria-label="Switch active counter">
               ${tenantBranches.map((br) => `<option value="${esc(br.id)}"${br.id === b.id ? " selected" : ""}>${esc(br.name)} (${esc(br.short_code)})</option>`).join("")}
             </select>
-            ${isOwnerOrManager() ? `<button type="button" class="btn sec sm" id="ss-manage-br" style="padding:3px 8px;font-size:11px">Manage</button>` : ""}
+            ${isOwnerOrManager() ? `<button type="button" class="bento-mini-btn" id="ss-manage-br">Manage</button>` : ""}
           </div>`
-        : (isOwnerOrManager() ? `<div style="margin-top:5px"><button type="button" class="btn sec sm" id="ss-manage-br" style="padding:3px 8px;font-size:11px">+ Add Counter (${countersMeta.used}/${maxBranches})</button></div>` : "");
+        : (isOwnerOrManager() ? `<div class="bento-counter-row"><button type="button" class="bento-mini-btn" id="ss-manage-br">+ Counter (${countersMeta.used}/${maxBranches})</button></div>` : "");
 
       const stripEl = $("home-status-strip");
       if (stripEl) {
         stripEl.innerHTML = `
-          <div class="ss-card">
-            <div class="ss-ic ${b.is_open ? "ok" : "err"}">🏪</div>
-            <div class="ss-body">
-              <div class="ss-label">Active Counter</div>
-              <div class="ss-val"><span>${esc(b.name)}</span><span class="pill ${b.is_open ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${b.is_open ? "OPEN" : "CLOSED"}</span></div>
-              <div class="ss-sub">QR: <b>${esc(b.short_code)}</b>${branchCount > 1 ? ` · ${branchCount} counters` : ""} · ${b.queue_paused ? "Queue paused" : b.auto_print ? "Auto-print on" : "Manual approval"}</div>
-              ${switcherHtml}
-            </div>
-          </div>
-          <div class="ss-card">
-            <div class="ss-ic">👤</div>
-            <div class="ss-body">
-              <div class="ss-label">Signed-in User</div>
-              <div class="ss-val"><span>${esc(userName)}</span><span class="pill NEUTRAL">${esc(roleLabel)}</span></div>
-              <div class="ss-sub">${userEmail && userEmail.toLowerCase() !== userName.toLowerCase() ? esc(userEmail) : esc(t.name)}</div>
-            </div>
-          </div>`;
+          <div class="bento-eyebrow">Shop QR Code</div>
+          <button type="button" class="kpi-qr-btn num" id="kpi-copy-qr" title="Tap to copy customer QR link">${esc(b.short_code)} <span class="cp">⧉</span></button>
+          ${switcherHtml}`;
+        if ($("kpi-copy-qr")) {
+          $("kpi-copy-qr").onclick = async () => {
+            try { await navigator.clipboard.writeText(currentQrUrl()); toast(`Copied QR link: ${b.short_code}`); }
+            catch { toast(currentQrUrl(), "warn"); }
+          };
+        }
         if ($("active-branch-sel")) $("active-branch-sel").onchange = (ev) => switchActiveBranch(ev.target.value);
         if ($("ss-manage-br")) $("ss-manage-br").onclick = () => openShopFeature("counters");
       }
@@ -1429,18 +1441,16 @@
       const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
 
       $("kpis").innerHTML = `
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">QR Code</span><span class="kpi-ic">QR</span></div><button type="button" class="kpi-qr-btn num" id="kpi-copy-qr" title="Copy customer QR link">${esc(b.short_code)}</button><div class="kpi-sub">Tap to copy link</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Plan</span><span class="kpi-ic warn">★</span></div><div class="kpi-val" style="font-size:14px">${esc(t.ps_plans?.name || t.plan_id)}</div><div class="kpi-sub">${expiry ? "Until " + new Date(expiry).toLocaleDateString("en-IN") : esc(t.status)}</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Quota</span><span class="kpi-ic">◷</span></div><div class="kpi-val num">${fmtInt(used)}<span class="mut"> / ${fmtInt(limit)}</span></div><div class="bar"><div class="${barCls}" style="width:${pct}%"></div></div></div>
-        <div class="kpi" id="kpi-agent"></div>`;
-      if ($("kpi-copy-qr")) {
-        $("kpi-copy-qr").onclick = async () => {
-          try { await navigator.clipboard.writeText(currentQrUrl()); toast(`Copied QR link: ${b.short_code}`); }
-          catch { toast(currentQrUrl(), "warn"); }
-        };
-      }
+        <div class="quota-left">
+          <b>${esc(t.ps_plans?.name || t.plan_id)}</b>
+          ${expiry ? `<small>· Until ${esc(new Date(expiry).toLocaleDateString("en-IN"))}</small>` : `<small>· ${esc(t.status)}</small>`}
+        </div>
+        <div class="quota-right">
+          <div class="bar" aria-label="Monthly quota usage"><div class="${barCls}" style="width:${pct}%"></div></div>
+          <span class="quota-num num">${fmtInt(used)} / ${fmtInt(limit)} jobs</span>
+        </div>`;
 
-      if ($("fb-qr")) $("fb-qr").textContent = b.short_code || "A4 Standee";
+      if ($("fb-qr")) $("fb-qr").textContent = "QR";
       if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
       if ($("fb-counters")) $("fb-counters").textContent = `${countersMeta.used}/${maxBranches}`;
       if ($("fb-staff")) $("fb-staff").textContent = staffMeta.used ? `${staffMeta.used}/${maxStaff}` : `Max ${maxStaff}`;
@@ -2691,6 +2701,7 @@
         toast(`"${SHOP_FEAT_TITLES[key] || key}" is locked on your current plan. Upgrade below to unlock!`, "err");
         key = "billing";
       }
+      $("app").classList.remove("on-home");
       $("shop-home").classList.add("hidden");
       $("shop-back-bar").classList.remove("hidden");
       $("shop-feat-title").textContent = SHOP_FEAT_TITLES[key] || "Feature";
@@ -2721,6 +2732,7 @@
       ALL_SHOP_TABS.forEach((t) => $("tab-" + t)?.classList.add("hidden"));
       $("shop-back-bar").classList.add("hidden");
       $("shop-home").classList.remove("hidden");
+      $("app").classList.add("on-home");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     if (!isAndroidApp) {
