@@ -452,3 +452,21 @@ test("All Android APKs wire native OnBackPressedCallback and portal back-navigat
   assert.match(cust, /psCropModal/);
 });
 
+test("Shop/Counter portal shows floating popup notifications for queue jobs with direct UPI/Cash/Print approval", () => {
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  assert.match(shop, /id="hdr-alert-btn"/);
+  assert.match(shop, /id="hdr-alert-cnt"/);
+  assert.match(shop, /id="job-pop-wrap"/);
+  assert.match(shop, /function syncJobPopups\(/);
+  assert.match(shop, /function playJobAlertSound\(/);
+  assert.match(shop, /function showBrowserJobNotif\(/);
+  assert.match(shop, /function canRecordPayment\(/);
+  assert.match(shop, /function canApprovePrint\(/);
+  assert.match(shop, /window\.__popPay\s*=/);
+  assert.match(shop, /window\.__popAct\s*=/);
+  assert.match(shop, /UPI Payment Claimed/);
+  assert.match(shop, /Confirm UPI/);
+  assert.match(shop, /setInterval\(\(\) => \{ if \(\$\("auto-refresh"\)\.checked\) loadQueue\(true\); \}, 8000\)/);
+  assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
+});
+
