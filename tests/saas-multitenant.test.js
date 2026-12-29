@@ -370,7 +370,8 @@ test("Compact Super Admin quick cards and Super Admin-managed website Contact Us
   assert.match(api, /action === "site-contact-get"/);
   assert.match(api, /action === "admin-site-contact-update"/);
 
-  assert.match(sa, /kpi-mrr/);
+  assert.match(sa, /id="hero-mrr"/);
+  assert.match(sa, /bento-sheet/);
   assert.match(sa, /data-open="contact"/);
   assert.match(sa, /id="tab-contact"/);
   assert.match(sa, /id="ct-form"/);
