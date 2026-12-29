@@ -100,19 +100,21 @@
     .tok-label{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
     .tok-num{font-size:28px;font-weight:900;letter-spacing:.03em;color:var(--gd);margin:2px 0 8px;font-variant-numeric:tabular-nums}
     .live-card.done .tok-num{color:#15803d}
-    .anim-stage{height:86px;display:grid;place-items:center;margin:6px 0 10px}
-    /* Printing Animation */
-    .printer-anim{position:relative;width:78px;height:78px}
-    .pr-paper-top{position:absolute;top:2px;left:18px;width:42px;height:20px;background:#e2e8f0;border:2px solid #94a3b8;border-bottom:0;border-radius:4px 4px 0 0}
-    .pr-body{position:absolute;top:20px;left:6px;width:66px;height:30px;background:#1e293b;border-radius:8px;z-index:2;box-shadow:0 4px 10px rgba(15,23,42,.22)}
-    .pr-led{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:#22c55e;animation:ledBlink .9s infinite alternate}
-    .pr-slot{position:absolute;bottom:4px;left:12px;width:42px;height:4px;border-radius:2px;background:#0f172a}
-    .pr-sheet{position:absolute;top:40px;left:18px;width:42px;height:0;background:#fff;border:2px solid #cbd5e1;border-top:0;border-radius:0 0 3px 3px;overflow:hidden;z-index:1;animation:feedOut 2.2s ease-in-out infinite;padding:0 5px}
-    .pr-sheet i{display:block;height:3px;background:#94a3b8;border-radius:2px;margin:4px 0}
-    .pr-sheet i:nth-child(2){width:82%;background:#087ab7}
-    .pr-sheet i:nth-child(3){width:68%}
-    @keyframes feedOut{0%{height:0;opacity:.3}55%{height:36px;opacity:1}85%{height:36px;opacity:1}100%{height:36px;opacity:0;transform:translateY(8px)}}
-    @keyframes ledBlink{from{opacity:.35;box-shadow:none}to{opacity:1;box-shadow:0 0 7px #4ade80}}
+    .anim-stage{height:106px;display:grid;place-items:center;margin:6px 0 10px}
+    /* Printing Animation (matches clean turquoise + black line-art printer) */
+    .printer-anim{width:96px;height:88px;display:grid;place-items:center}
+    .printer-anim svg{width:96px;height:88px;overflow:visible}
+    .pr-svg-top{animation:prTopFeed 2.4s ease-in-out infinite}
+    .pr-svg-body{transform-box:fill-box;transform-origin:center;animation:prBodyPulse 2.4s ease-in-out infinite}
+    .pr-svg-sheet{transform-box:fill-box;transform-origin:50% 0%;animation:prSheetOut 2.4s cubic-bezier(.35,.05,.2,1) infinite}
+    .pr-svg-l1{transform-box:fill-box;transform-origin:0% 50%;animation:prLine1 2.4s ease-out infinite}
+    .pr-svg-l2{transform-box:fill-box;transform-origin:0% 50%;animation:prLine2 2.4s ease-out infinite}
+    @keyframes prTopFeed{0%{transform:translateY(-2px);opacity:1}28%{transform:translateY(8px);opacity:1}36%{transform:translateY(10px);opacity:0}40%{transform:translateY(-7px);opacity:0}62%,100%{transform:translateY(-2px);opacity:1}}
+    @keyframes prBodyPulse{0%,100%{transform:scaleY(1)}14%,26%,40%{transform:scaleY(.97)}20%,33%{transform:scaleY(1.015)}}
+    @keyframes prSheetOut{0%{transform:scaleY(.18);opacity:.55}12%{transform:scaleY(.35);opacity:1}55%,84%{transform:scaleY(1);opacity:1}96%{transform:scaleY(1) translateY(8px);opacity:0}100%{transform:scaleY(.18);opacity:0}}
+    @keyframes prLine1{0%,22%{transform:scaleX(0);opacity:0}38%,84%{transform:scaleX(1);opacity:1}96%,100%{transform:scaleX(1);opacity:0}}
+    @keyframes prLine2{0%,38%{transform:scaleX(0);opacity:0}54%,84%{transform:scaleX(1);opacity:1}96%,100%{transform:scaleX(1);opacity:0}}
+    @media(prefers-reduced-motion:reduce){.pr-svg-top,.pr-svg-body,.pr-svg-sheet,.pr-svg-l1,.pr-svg-l2{animation:none!important}}
     /* Queue Animation */
     .queue-anim{display:flex;align-items:center;gap:8px}
     .queue-anim span{width:14px;height:14px;border-radius:50%;background:var(--g);animation:qPulse 1.2s ease-in-out infinite}
@@ -810,7 +812,17 @@
       const animHtml = isDone
         ? `<div class="done-anim" aria-label="Completed">✓</div>`
         : isPrinting
-        ? `<div class="printer-anim" aria-label="Printing"><div class="pr-paper-top"></div><div class="pr-body"><div class="pr-led"></div><div class="pr-slot"></div></div><div class="pr-sheet"><i></i><i></i><i></i></div></div>`
+        ? `<div class="printer-anim" aria-label="Printing">
+            <svg viewBox="0 0 120 108" fill="none" role="img" aria-label="Printing document">
+              <rect class="pr-svg-top" x="36" y="10" width="48" height="26" rx="2.5" fill="#fff" stroke="#21c9d0" stroke-width="5.5" stroke-linejoin="round"/>
+              <rect class="pr-svg-body" x="14" y="30" width="92" height="40" rx="3.5" fill="#fff" stroke="#000" stroke-width="6" stroke-linejoin="round"/>
+              <g class="pr-svg-sheet">
+                <rect x="36" y="52" width="48" height="45" rx="2.5" fill="#fff" stroke="#21c9d0" stroke-width="5.5" stroke-linejoin="round"/>
+                <rect class="pr-svg-l1" x="47" y="65" width="26" height="5.8" rx="2.9" fill="#000"/>
+                <rect class="pr-svg-l2" x="47" y="79" width="26" height="5.8" rx="2.9" fill="#000"/>
+              </g>
+            </svg>
+          </div>`
         : isErr
         ? `<div class="done-anim" style="background:#dc2626" aria-label="Failed">✕</div>`
         : `<div class="queue-anim" aria-label="In Queue"><span></span><span></span><span></span></div>`;
