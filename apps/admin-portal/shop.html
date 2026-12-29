@@ -175,13 +175,13 @@
       .feat-badge{position:absolute;top:5px;right:5px;font-size:8px;padding:1px 5px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis}
       .feat-name{font-size:11.5px;white-space:nowrap;max-width:100%}
       .feat-desc{display:none}
-      .feat-btn.feat-wide{flex-direction:row;align-items:center;text-align:left;min-height:0;padding:12px 13px;gap:11px}
-      .feat-btn.feat-wide .feat-body{align-items:flex-start}
-      .feat-btn.feat-wide .feat-head{justify-content:space-between}
-      .feat-btn.feat-wide .feat-desc{display:block;font-size:11px}
+      .feat-btn.feat-wide{flex-direction:row;align-items:center;text-align:left;min-height:0;padding:12px 13px;gap:11px;overflow:hidden}
+      .feat-btn.feat-wide .feat-body{align-items:stretch;min-width:0;flex:1 1 auto;width:auto}
+      .feat-btn.feat-wide .feat-head{justify-content:space-between;width:100%;min-width:0}
+      .feat-btn.feat-wide .feat-desc{display:block;font-size:11px;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
       .feat-btn.feat-wide .feat-badge{position:static;font-size:10px;padding:2px 8px}
     }
-    .feat-btn.feat-wide{grid-column:1 / -1;background:linear-gradient(135deg,#f0fdf4 0%,#eff6ff 100%);border-color:#bbf7d0}
+    .feat-btn.feat-wide{grid-column:1 / -1;background:linear-gradient(135deg,#f0fdf4 0%,#eff6ff 100%);border-color:#bbf7d0;overflow:hidden}
     .feat-btn.feat-wide:hover{border-color:#16a34a}
     .rep-filters{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
     .rep-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}
@@ -606,7 +606,7 @@
             <span class="feat-ic green">📊</span>
             <div class="feat-body">
               <div class="feat-head"><span class="feat-name">Counter &amp; Reports</span><span class="feat-badge live" id="fb-reports">CSV · PDF</span></div>
-              <span class="feat-desc">Daily revenue, B&amp;W / Color pages, UPI vs Cash, counter closing</span>
+              <span class="feat-desc">Revenue, pages, UPI vs Cash &amp; closing</span>
             </div>
           </button>
           </div>
