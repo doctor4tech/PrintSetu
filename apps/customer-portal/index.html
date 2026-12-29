@@ -1273,6 +1273,20 @@
       switchTab(TOOL);
     }
 
+    window.__printsetuHandleBack = () => {
+      const cropModal = document.getElementById("psCropModal");
+      if (cropModal) {
+        const cancelBtn = cropModal.querySelector('[data-a="cancel"]');
+        if (cancelBtn) cancelBtn.click(); else cropModal.remove();
+        return true;
+      }
+      if (!TOOL && activeTab !== "doc") {
+        switchTab("doc");
+        return true;
+      }
+      return false;
+    };
+
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     draw();
     loadBranch();

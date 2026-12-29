@@ -1486,6 +1486,9 @@
       $("sa-back-bar").classList.remove("hidden");
       $("sa-feat-title").textContent = SA_FEAT_TITLES[key] || "Feature";
       ALL_SA_TABS.forEach((t) => $("tab-" + t)?.classList.toggle("hidden", t !== key));
+      if (!isAndroidApp && history.state?.psSaTab !== key) {
+        try { history.pushState({ psSaTab: key }, ""); } catch {}
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function showSaHome() {
@@ -1494,6 +1497,34 @@
       $("sa-home").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    if (!isAndroidApp) {
+      window.addEventListener("popstate", () => {
+        if (!$("app").classList.contains("hidden") && $("sa-home").classList.contains("hidden")) {
+          showSaHome();
+        }
+      });
+    }
+    const SA_MODAL_IDS = ["sa-upd-modal", "req-modal", "counters-modal", "renew-modal", "feat-modal", "plan-modal"];
+    window.__printsetuHandleBack = () => {
+      const rm = document.getElementById("ps-relaunch-modal");
+      if (rm) {
+        const lb = document.getElementById("ps-rl-later");
+        if (lb) lb.click(); else rm.remove();
+        return true;
+      }
+      for (const id of SA_MODAL_IDS) {
+        const el = $(id);
+        if (el && !el.classList.contains("hidden")) {
+          el.classList.add("hidden");
+          return true;
+        }
+      }
+      if (!$("app").classList.contains("hidden") && $("sa-home").classList.contains("hidden")) {
+        showSaHome();
+        return true;
+      }
+      return false;
+    };
     $("sa-back-btn").onclick = showSaHome;
     document.querySelectorAll("#sa-feat-grid .feat-btn").forEach((b) => {
       b.onclick = () => openSaFeature(b.dataset.open);

@@ -425,3 +425,30 @@ test("Free direct UPI payment gateway generates dynamic exact-amount QR and requ
   assert.match(cust, /id="upiClaimBtn"/);
   assert.doesNotMatch(cust, /supabase\.co|aentgtjbgwhjksjcjuio/i);
 });
+
+test("All Android APKs wire native OnBackPressedCallback and portal back-navigation handlers without redirect loops", () => {
+  const patchPy = readFileSync("apps/android-shared/patch-android-updater.py", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+
+  assert.match(patchPy, /OnBackPressedCallback/);
+  assert.match(patchPy, /getOnBackPressedDispatcher\(\)\.addCallback/);
+  assert.match(patchPy, /canNavigateBackSafely/);
+  assert.match(patchPy, /standalone=1/);
+  assert.match(patchPy, /window\.__printsetuHandleBack/);
+  assert.match(patchPy, /Press back again to exit/);
+
+  assert.match(shop, /window\.__printsetuHandleBack\s*=/);
+  assert.match(shop, /frame\?\.contentWindow\?\.__printsetuHandleBack/);
+  assert.match(shop, /showAuthView\("login"\)/);
+  assert.match(shop, /showShopHome\(\)/);
+
+  assert.match(sa, /window\.__printsetuHandleBack\s*=/);
+  assert.match(sa, /SA_MODAL_IDS/);
+  assert.match(sa, /showSaHome\(\)/);
+
+  assert.match(cust, /window\.__printsetuHandleBack\s*=/);
+  assert.match(cust, /psCropModal/);
+});
+

@@ -2224,6 +2224,9 @@
           $("shop-upd-check").click();
         }
       }
+      if (!isAndroidApp && history.state?.psShopTab !== key) {
+        try { history.pushState({ psShopTab: key }, ""); } catch {}
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function showShopHome() {
@@ -2232,6 +2235,42 @@
       $("shop-home").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    if (!isAndroidApp) {
+      window.addEventListener("popstate", () => {
+        if (!$("app").classList.contains("hidden") && $("shop-home").classList.contains("hidden")) {
+          showShopHome();
+        }
+      });
+    }
+    window.__printsetuHandleBack = () => {
+      const rm = document.getElementById("ps-relaunch-modal");
+      if (rm) {
+        const lb = document.getElementById("ps-rl-later");
+        if (lb) lb.click(); else rm.remove();
+        return true;
+      }
+      if (!$("app").classList.contains("hidden")) {
+        const toolsTab = $("tab-tools");
+        if (toolsTab && !toolsTab.classList.contains("hidden")) {
+          try {
+            const frame = $("shop-tools-frame");
+            if (frame?.contentWindow?.__printsetuHandleBack?.()) return true;
+          } catch {}
+        }
+        if ($("shop-home").classList.contains("hidden")) {
+          showShopHome();
+          return true;
+        }
+        return false;
+      }
+      if (!$("auth-screen").classList.contains("hidden")) {
+        if (!$("forgot-form").classList.contains("hidden") || !$("reset-form").classList.contains("hidden")) {
+          showAuthView("login");
+          return true;
+        }
+      }
+      return false;
+    };
     $("shop-back-btn").onclick = showShopHome;
     if ($("home-pr-pair")) $("home-pr-pair").onclick = () => openShopFeature("agent");
     document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((b) => {
