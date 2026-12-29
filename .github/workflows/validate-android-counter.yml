@@ -41,7 +41,7 @@ jobs:
           shop = Path("apps/admin-portal/shop.html").read_text()
           sa = Path("apps/admin-portal/super-admin.html").read_text()
           assert 'appId: "com.printsetu.counter"' in cfg, "Missing dedicated package id"
-          assert 'appName: "PrintSetu Counter"' in cfg, "Missing app name"
+          assert 'appName: "PrintSetu"' in cfg, "Missing app name"
           assert "com.printsetu.counter" in html, "Missing app id in entrypoint"
           assert "./admin/shop.html?android=1" in html, "Missing Shop Owner Portal link"
           assert "./admin/super-admin.html?android=1" in html, "Missing Super Admin link"

@@ -25,14 +25,14 @@ jobs:
           - role: shop
             app_dir: apps/android-shop
             app_id: com.printsetu.shop
-            app_name: PrintSetu Shop
+            app_name: Setu Shop
             apk_name: PrintSetu-Shop.apk
             artifact_name: PrintSetu-Shop-APK
             stage_customer: "true"
           - role: admin
             app_dir: apps/android-admin
             app_id: com.printsetu.admin
-            app_name: PrintSetu Admin
+            app_name: Setu Admin
             apk_name: PrintSetu-Admin.apk
             artifact_name: PrintSetu-Admin-APK
             stage_customer: "false"
