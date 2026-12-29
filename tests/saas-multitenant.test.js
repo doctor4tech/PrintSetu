@@ -319,7 +319,7 @@ test("Staff Management and Multiple Counters enforce plan limits, RBAC branch sc
   assert.match(api, /staff_active:\s*activeStaffKeys\.size/);
   assert.match(api, /counter_stats:/);
   assert.match(api, /staff_stats:/);
-  assert.match(sa, /Active Counters/);
+  assert.match(sa, /Counters<\/span>/);
   assert.match(sa, /Counters &amp; Staff/);
   assert.match(sa, /id="counters-modal"/);
   assert.match(sa, /window\.openTenantCounters/);
@@ -355,4 +355,33 @@ test("Website Purchase / Upgrade Request form saves securely to DB and surfaces 
   assert.match(sa, /window\.openPurchaseRequest/);
   assert.match(sa, /wa\.me/);
 });
+
+test("Compact Super Admin quick cards and Super Admin-managed website Contact Us button are wired end-to-end", () => {
+  const mig = readFileSync("supabase/migrations/20261229000800_printsetu_site_settings.sql", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  const siteHtml = readFileSync("apps/customer-portal/site/index.html", "utf8");
+  const siteJs = readFileSync("apps/customer-portal/site/site.js", "utf8");
+
+  assert.match(mig, /create table if not exists public\.ps_site_settings/);
+  assert.match(mig, /alter table public\.ps_site_settings enable row level security/);
+  assert.match(mig, /revoke all on table public\.ps_site_settings from public, anon, authenticated/i);
+
+  assert.match(api, /action === "site-contact-get"/);
+  assert.match(api, /action === "admin-site-contact-update"/);
+
+  assert.match(sa, /kpi-mrr/);
+  assert.match(sa, /data-open="contact"/);
+  assert.match(sa, /id="tab-contact"/);
+  assert.match(sa, /id="ct-form"/);
+  assert.match(sa, /admin-site-contact-update/);
+  assert.match(sa, /feat-badge\.live/);
+
+  assert.match(siteHtml, /id="nav-contact-btn"/);
+  assert.match(siteHtml, /id="fab-contact-btn"/);
+  assert.match(siteHtml, /id="contact-modal"/);
+  assert.match(siteJs, /site-contact-get/);
+  assert.doesNotMatch(siteHtml + siteJs, /super[\s-]?admin/i);
+});
+
 

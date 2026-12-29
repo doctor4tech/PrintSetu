@@ -1619,6 +1619,65 @@ Deno.serve(async (req) => {
       return json({ ok: true, request: updated });
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // 6. PUBLIC WEBSITE CONTACT SETTINGS (managed by Super Admin)
+    // ─────────────────────────────────────────────────────────────────────────
+    const DEFAULT_SITE_CONTACT = {
+      enabled: true,
+      button_label: "Contact Us",
+      phone: "",
+      whatsapp: "",
+      email: "",
+      address: "",
+      hours: "Mon–Sat · 9:00 AM – 8:00 PM",
+      note: "Reach out for setup assistance, pricing questions, or multi-branch plans.",
+    };
+
+    if (action === "site-contact-get") {
+      const { data: row } = await admin.from("ps_site_settings").select("value,updated_at").eq("key", "contact").maybeSingle();
+      const raw = (row?.value && typeof row.value === "object") ? (row.value as Record<string, unknown>) : {};
+      return json({
+        contact: {
+          enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_SITE_CONTACT.enabled,
+          button_label: String(raw.button_label || DEFAULT_SITE_CONTACT.button_label).slice(0, 30),
+          phone: String(raw.phone || "").slice(0, 24),
+          whatsapp: String(raw.whatsapp || "").slice(0, 24),
+          email: String(raw.email || "").slice(0, 120),
+          address: String(raw.address || "").slice(0, 240),
+          hours: String(raw.hours || "").slice(0, 80),
+          note: String(raw.note || "").slice(0, 240),
+        },
+        updated_at: row?.updated_at || null,
+      });
+    }
+
+    if (action === "admin-site-contact-update") {
+      const sa = await requirePlatformAdmin(false);
+      if ("error" in sa) return sa.error;
+      const email = String(input.email || "").trim().toLowerCase().slice(0, 120);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json({ error: "Please enter a valid support email address." }, 400);
+      }
+      const contact = {
+        enabled: input.enabled !== false,
+        button_label: String(input.button_label || "Contact Us").trim().slice(0, 30) || "Contact Us",
+        phone: String(input.phone || "").trim().slice(0, 24),
+        whatsapp: String(input.whatsapp || "").trim().slice(0, 24),
+        email,
+        address: String(input.address || "").trim().slice(0, 240),
+        hours: String(input.hours || "").trim().slice(0, 80),
+        note: String(input.note || "").trim().slice(0, 240),
+      };
+      const { error } = await admin.from("ps_site_settings").upsert({
+        key: "contact",
+        value: contact,
+        updated_at: new Date().toISOString(),
+        updated_by: sa.user.id,
+      }, { onConflict: "key" });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, contact });
+    }
+
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
     return json({ error: (err as Error).message || "Internal error." }, 500);

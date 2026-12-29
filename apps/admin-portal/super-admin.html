@@ -79,37 +79,47 @@
     .msg.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-line)}
     .mut{color:var(--mut);font-size:12px}
 
-    /* ── KPI Grid ── */
-    .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}
-    @media(max-width:1060px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:4px;min-width:0}
-    .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-    .kpi-label{font-size:11.5px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .kpi-ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:14px;flex-shrink:0}
+    /* ── KPI Grid (compact, balanced — no orphan card on mobile!) ── */
+    .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;margin-bottom:14px}
+    @media(max-width:1120px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    @media(max-width:600px){
+      .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+      .kpi.kpi-mrr{grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 13px}
+      .kpi.kpi-mrr .kpi-sub{display:none}
+      .kpi.kpi-mrr .kpi-top{gap:8px}
+      .kpi.kpi-mrr .kpi-val{font-size:20px}
+    }
+    .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 11px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:2px;min-width:0}
+    .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+    .kpi-label{font-size:10.5px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.03em}
+    .kpi-ic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--brand-s);color:var(--brand);font-size:12.5px;flex-shrink:0}
     .kpi-ic.ok{background:var(--ok-bg);color:var(--ok)}
     .kpi-ic.warn{background:var(--warn-bg);color:var(--warn)}
     .kpi-ic.err{background:var(--err-bg);color:var(--err)}
-    .kpi-val{font-size:22px;font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.2}
-    .kpi-sub{font-size:11.5px;color:var(--mut)}
+    .kpi-val{font-size:19px;font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.18}
+    .kpi-sub{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-    /* ── Dashboard Individual Feature Tiles ── */
-    .sec-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:4px 0 10px 2px}
-    .feat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
-    @media(max-width:900px){.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-    .feat-btn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:15px 14px;box-shadow:var(--shadow-sm);cursor:pointer;font:inherit;color:var(--ink);transition:transform .12s,border-color .15s,box-shadow .15s}
+    /* ── Dashboard Quick Button Cards (compact horizontal 3×2 / 2×3) ── */
+    .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:2px 0 8px 2px}
+    .feat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:16px}
+    @media(max-width:780px){.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+    .feat-btn{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:10px 11px;box-shadow:var(--shadow-sm);cursor:pointer;font:inherit;color:var(--ink);min-height:64px;transition:transform .12s,border-color .15s,box-shadow .15s}
     .feat-btn:hover{border-color:var(--brand);box-shadow:var(--shadow)}
     .feat-btn:active{transform:scale(.98)}
-    .feat-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
-    .feat-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:var(--brand-s);color:var(--brand)}
+    .feat-top{width:100%;display:flex;align-items:center;gap:9px;min-width:0}
+    .feat-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px;background:var(--brand-s);color:var(--brand);flex-shrink:0}
     .feat-ic.blue{background:#e0f2fe;color:#0369a1}
     .feat-ic.amber{background:#fef3c7;color:#b45309}
     .feat-ic.green{background:#dcfce7;color:#15803d}
     .feat-ic.rose{background:#ffe4e6;color:#be123c}
-    .feat-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+    .feat-ic.cyan{background:#cffafe;color:#0e7490}
+    .feat-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+    .feat-head-row{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+    .feat-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap;flex-shrink:0}
+    .feat-badge.live{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
     .feat-badge.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
-    .feat-name{font-size:14.5px;font-weight:700;color:var(--ink)}
-    .feat-desc{font-size:11.8px;color:var(--mut);line-height:1.35}
+    .feat-name{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .feat-desc{font-size:10.8px;color:var(--mut);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     /* ── Feature Back Bar ── */
     .back-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shadow-sm)}
@@ -276,29 +286,58 @@
         <div class="sec-title">Admin Features</div>
         <div class="feat-grid" id="sa-feat-grid">
           <button type="button" class="feat-btn" data-open="tenants">
-            <div class="feat-top"><span class="feat-ic blue">🏪</span><span class="feat-badge" id="cnt-tenants">0</span></div>
-            <div class="feat-name">All Shops</div>
-            <div class="feat-desc">Manage shops, plans, Renew &amp; Suspend</div>
+            <div class="feat-top">
+              <span class="feat-ic blue">🏪</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">All Shops</span><span class="feat-badge" id="cnt-tenants">0</span></div>
+                <span class="feat-desc">Plans, renew &amp; counters</span>
+              </div>
+            </div>
           </button>
           <button type="button" class="feat-btn" data-open="plans">
-            <div class="feat-top"><span class="feat-ic amber">📦</span><span class="feat-badge" id="cnt-plans">0</span></div>
-            <div class="feat-name">Plans &amp; Pricing</div>
-            <div class="feat-desc">Edit monthly/yearly rates &amp; quotas</div>
+            <div class="feat-top">
+              <span class="feat-ic amber">📦</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">Plans</span><span class="feat-badge" id="cnt-plans">0</span></div>
+                <span class="feat-desc">Rates, quotas &amp; features</span>
+              </div>
+            </div>
           </button>
           <button type="button" class="feat-btn" data-open="invoices">
-            <div class="feat-top"><span class="feat-ic green">🧾</span><span class="feat-badge" id="cnt-invoices">0</span></div>
-            <div class="feat-name">Invoices</div>
-            <div class="feat-desc">Review upgrade requests &amp; mark paid</div>
+            <div class="feat-top">
+              <span class="feat-ic green">🧾</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">Invoices</span><span class="feat-badge" id="cnt-invoices">0</span></div>
+                <span class="feat-desc">Upgrades &amp; mark paid</span>
+              </div>
+            </div>
           </button>
           <button type="button" class="feat-btn" data-open="requests">
-            <div class="feat-top"><span class="feat-ic blue">📨</span><span class="feat-badge" id="cnt-requests">0</span></div>
-            <div class="feat-name">Purchase Requests</div>
-            <div class="feat-desc">Website inquiries — reply via WhatsApp / email</div>
+            <div class="feat-top">
+              <span class="feat-ic blue">📨</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">Requests</span><span class="feat-badge" id="cnt-requests">0</span></div>
+                <span class="feat-desc">Leads &amp; WA/email reply</span>
+              </div>
+            </div>
+          </button>
+          <button type="button" class="feat-btn" data-open="contact">
+            <div class="feat-top">
+              <span class="feat-ic cyan">☎</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">Contact Us</span><span class="feat-badge live" id="fb-contact">Live</span></div>
+                <span class="feat-desc">Website button &amp; phone</span>
+              </div>
+            </div>
           </button>
           <button type="button" class="feat-btn" data-open="updates">
-            <div class="feat-top"><span class="feat-ic rose">↻</span><span class="feat-badge" id="fb-sa-upd-ver">In-app</span></div>
-            <div class="feat-name">App Updates</div>
-            <div class="feat-desc">Check, install &amp; relaunch Admin APK</div>
+            <div class="feat-top">
+              <span class="feat-ic rose">↻</span>
+              <div class="feat-body">
+                <div class="feat-head-row"><span class="feat-name">Updates</span><span class="feat-badge" id="fb-sa-upd-ver">In-app</span></div>
+                <span class="feat-desc">Admin APK &amp; launcher</span>
+              </div>
+            </div>
           </button>
         </div>
         <div id="sa-home-ver" class="mut" style="text-align:center;margin-top:16px;font-size:12px">PrintSetu Admin</div>
@@ -389,6 +428,37 @@
           </table>
         </div>
         <div class="card-list resp" id="requests-cards"></div>
+      </section>
+
+      <!-- SITE CONTACT SETTINGS -->
+      <section id="tab-contact" class="panel hidden">
+        <div class="toolbar">
+          <div>
+            <strong style="font-size:14.5px">Website Contact Us Button</strong>
+            <div class="mut">Control the Contact Us button, phone, WhatsApp, email, and hours shown on the public PrintSetu website.</div>
+          </div>
+          <a class="btn sec sm" href="https://doctor4tech.github.io/PrintSetu/site/" target="_blank" rel="noopener">Preview Site ↗</a>
+        </div>
+        <form id="ct-form" style="padding:18px;max-width:720px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0 0 10px;font-size:13.5px;color:var(--ink)">
+            <input type="checkbox" id="ct-enabled" checked style="width:auto;margin:0;accent-color:var(--brand)">
+            <span>Show <b>Contact Us</b> button on website (navbar &amp; floating button)</span>
+          </label>
+          <div class="grid2">
+            <div><label for="ct-label">Button Label</label><input id="ct-label" maxlength="30" placeholder="Contact Us" value="Contact Us"></div>
+            <div><label for="ct-hours">Business Hours</label><input id="ct-hours" maxlength="80" placeholder="Mon–Sat · 9:00 AM – 8:00 PM"></div>
+            <div><label for="ct-phone">Phone Number</label><input id="ct-phone" type="tel" maxlength="24" placeholder="+91 98765 43210"></div>
+            <div><label for="ct-wa">WhatsApp Number</label><input id="ct-wa" type="tel" maxlength="24" placeholder="+91 98765 43210"></div>
+            <div><label for="ct-email">Support Email</label><input id="ct-email" type="email" maxlength="120" placeholder="support@yourprintsetu.com"></div>
+            <div><label for="ct-addr">Office Address (optional)</label><input id="ct-addr" maxlength="240" placeholder="Main Market, City, State"></div>
+          </div>
+          <label for="ct-note">Short Welcome Note</label>
+          <textarea id="ct-note" rows="3" maxlength="240" placeholder="Reach out for setup assistance, pricing questions, or multi-branch plans." style="width:100%;font:inherit;font-size:13.5px;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;resize:vertical"></textarea>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px">
+            <button type="submit" class="btn ok" id="ct-save">Save Contact Settings</button>
+            <span id="ct-msg" class="mut" style="font-size:12.5px"></span>
+          </div>
+        </form>
       </section>
     </main>
   </div>
@@ -698,11 +768,11 @@
       $("kpis").innerHTML = `
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Total Shops</span><span class="kpi-ic">🏪</span></div><div class="kpi-val num">${fmtInt(c.TOTAL)}</div><div class="kpi-sub">All tenants</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Active Paid</span><span class="kpi-ic ok">✓</span></div><div class="kpi-val num">${fmtInt(c.ACTIVE)}</div><div class="kpi-sub">Paying shops</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">On Trial</span><span class="kpi-ic warn">◷</span></div><div class="kpi-val num">${fmtInt(c.TRIAL)}</div><div class="kpi-sub">14-day evaluation</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">On Trial</span><span class="kpi-ic warn">◷</span></div><div class="kpi-val num">${fmtInt(c.TRIAL)}</div><div class="kpi-sub">Trial shops</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Suspended</span><span class="kpi-ic err">⊘</span></div><div class="kpi-val num">${fmtInt(c.SUSPENDED)}</div><div class="kpi-sub">Blocked uploads</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Active Counters</span><span class="kpi-ic">🧾</span></div><div class="kpi-val num">${fmtInt(o.counters_open ?? 0)} <span class="mut" style="font-size:15px;font-weight:600">/ ${fmtInt(o.counters_total ?? 0)}</span></div><div class="kpi-sub">${fmtInt(o.staff_active ?? 0)} active staff</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Jobs (Month)</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(o.jobs_this_month)}</div><div class="kpi-sub">Across all counters</div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Est. MRR</span><span class="kpi-ic ok">₹</span></div><div class="kpi-val num">${fmt(o.mrr_paise)}</div><div class="kpi-sub">Monthly recurring</div></div>`;
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Counters</span><span class="kpi-ic">🧾</span></div><div class="kpi-val num">${fmtInt(o.counters_open ?? 0)}<span class="mut" style="font-size:13px;font-weight:600"> / ${fmtInt(o.counters_total ?? 0)}</span></div><div class="kpi-sub">${fmtInt(o.staff_active ?? 0)} active staff</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-label">Jobs (Mo)</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(o.jobs_this_month)}</div><div class="kpi-sub">All counters</div></div>
+        <div class="kpi kpi-mrr"><div class="kpi-top"><span class="kpi-label">Est. MRR</span><span class="kpi-ic ok">₹</span></div><div class="kpi-val num">${fmt(o.mrr_paise)}</div><div class="kpi-sub">Monthly recurring</div></div>`;
     }
 
     function getCounterStats(t) {
@@ -1002,14 +1072,33 @@
       </article>`).join("");
     }
 
+    function hydrateContactForm(c) {
+      const d = c || {};
+      const on = d.enabled !== false;
+      if ($("ct-enabled")) $("ct-enabled").checked = on;
+      if ($("ct-label")) $("ct-label").value = d.button_label || "Contact Us";
+      if ($("ct-phone")) $("ct-phone").value = d.phone || "";
+      if ($("ct-wa")) $("ct-wa").value = d.whatsapp || "";
+      if ($("ct-email")) $("ct-email").value = d.email || "";
+      if ($("ct-addr")) $("ct-addr").value = d.address || "";
+      if ($("ct-hours")) $("ct-hours").value = d.hours || "";
+      if ($("ct-note")) $("ct-note").value = d.note || "";
+      const b = $("fb-contact");
+      if (b) {
+        b.textContent = on ? "Live" : "Hidden";
+        b.className = "feat-badge " + (on ? "live" : "warn");
+      }
+    }
+
     async function loadAll() {
       try {
-        const [ov, pRes, tRes, iRes, rRes] = await Promise.all([
+        const [ov, pRes, tRes, iRes, rRes, cRes] = await Promise.all([
           callFn("admin-overview"),
           callFn("admin-plans-list"),
           callFn("admin-tenants-list"),
           callFn("admin-invoices-list"),
           callFn("admin-purchase-requests-list").catch(() => ({ requests: [] })),
+          callFn("site-contact-get").catch(() => ({ contact: null })),
         ]);
         renderKpis(ov);
         plans = pRes.plans || [];
@@ -1020,6 +1109,7 @@
         renderPlans();
         renderInvoices();
         renderPurchaseRequests();
+        if (cRes?.contact) hydrateContactForm(cRes.contact);
       } catch (e) { toast(e.message, "err"); }
     }
 
@@ -1351,13 +1441,42 @@
         c.classList.add("active"); reqStatusFilter = c.dataset.status; renderPurchaseRequests();
       };
     });
+    if ($("ct-form")) $("ct-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $("ct-save");
+      const msg = $("ct-msg");
+      btn.disabled = true; btn.textContent = "Saving…";
+      msg.style.color = "var(--mut)"; msg.textContent = "";
+      try {
+        const res = await callFn("admin-site-contact-update", {
+          enabled: $("ct-enabled").checked,
+          button_label: $("ct-label").value.trim() || "Contact Us",
+          phone: $("ct-phone").value.trim(),
+          whatsapp: $("ct-wa").value.trim(),
+          email: $("ct-email").value.trim(),
+          address: $("ct-addr").value.trim(),
+          hours: $("ct-hours").value.trim(),
+          note: $("ct-note").value.trim(),
+        });
+        hydrateContactForm(res.contact);
+        msg.style.color = "var(--ok)"; msg.textContent = "Saved! Live on website.";
+        toast("Website Contact Us settings saved!");
+      } catch (err) {
+        msg.style.color = "var(--err)"; msg.textContent = err.message;
+        toast(err.message, "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "Save Contact Settings";
+      }
+    };
+
     const SA_FEAT_TITLES = {
       tenants: "🏪 All Shops",
       plans: "📦 Plans & Pricing",
       invoices: "🧾 Invoices",
       requests: "📨 Purchase Requests",
+      contact: "☎ Contact Us Settings",
     };
-    const ALL_SA_TABS = ["tenants", "plans", "invoices", "requests"];
+    const ALL_SA_TABS = ["tenants", "plans", "invoices", "requests", "contact"];
     function openSaFeature(key) {
       if (key === "updates") {
         $("sa-upd-btn").click();

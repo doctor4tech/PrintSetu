@@ -713,3 +713,97 @@ label.f-lbl { display: block; font-size: 12px; font-weight: 600; color: var(--in
   font-size: 12.5px;
   color: #94a3b8;
 }
+
+/* Floating Contact Us button & modal */
+.contact-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--navy);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(12, 23, 38, 0.28);
+  transition: transform 0.14s ease, background 0.15s ease;
+}
+.contact-fab:hover { background: var(--brand); transform: translateY(-2px); }
+.contact-fab.hidden { display: none; }
+
+.c-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(12, 23, 38, 0.58);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.c-modal-bg.hidden { display: none; }
+.c-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+.c-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.c-modal-head h3 { font-size: 20px; margin: 0; }
+.c-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+}
+.c-modal-note { font-size: 13.5px; color: var(--mut); margin-bottom: 14px; }
+.c-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+.c-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+a.c-row:hover { border-color: var(--brand); background: #f0f9ff; }
+.c-row-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-s);
+  font-size: 17px;
+  flex-shrink: 0;
+}
+.c-row b { display: block; font-size: 13.5px; }
+.c-row small { display: block; font-size: 12px; color: var(--mut); overflow-wrap: anywhere; }
+.c-modal-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.c-modal-acts .btn { flex: 1 1 140px; }
+.hidden { display: none !important; }
+

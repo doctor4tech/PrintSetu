@@ -324,7 +324,103 @@
     });
   }
 
+  // ── Contact Us (managed live from backend site settings) ──
+  let siteContact = {
+    enabled: true,
+    button_label: "Contact Us",
+    phone: "",
+    whatsapp: "",
+    email: "",
+    address: "",
+    hours: "Mon–Sat · 9:00 AM – 8:00 PM",
+    note: "Reach out for setup assistance, pricing questions, or multi-branch plans.",
+  };
+  function toWaDigits(raw) {
+    const d = String(raw || "").replace(/\D/g, "");
+    return d.length === 10 ? "91" + d : d;
+  }
+  function applySiteContact() {
+    const on = siteContact.enabled !== false;
+    const lbl = siteContact.button_label || "Contact Us";
+    ["nav-contact-btn", "mob-contact-btn", "fab-contact-btn"].forEach((id) => {
+      const el = $(id);
+      if (el) el.classList.toggle("hidden", !on);
+    });
+    if ($("nav-contact-btn")) $("nav-contact-btn").textContent = lbl;
+    if ($("mob-contact-btn")) $("mob-contact-btn").textContent = lbl;
+    if ($("fab-contact-label")) $("fab-contact-label").textContent = lbl;
+    if ($("cm-title")) $("cm-title").textContent = lbl;
+    if ($("cm-note")) $("cm-note").textContent = siteContact.note || "Reach out for setup assistance or pricing questions.";
+
+    const rows = [];
+    if (siteContact.whatsapp) {
+      const wd = toWaDigits(siteContact.whatsapp);
+      const url = wd ? `https://wa.me/${wd}?text=${encodeURIComponent("Hi, I'd like to know more about PrintSetu.")}` : "#";
+      rows.push(`<a class="c-row" href="${esc(url)}" target="_blank" rel="noopener"><span class="c-row-ic">💬</span><div><b>WhatsApp</b><small>${esc(siteContact.whatsapp)}</small></div></a>`);
+    }
+    if (siteContact.phone) {
+      const tel = String(siteContact.phone).replace(/[^\d+]/g, "");
+      rows.push(`<a class="c-row" href="tel:${esc(tel)}"><span class="c-row-ic">📞</span><div><b>Call Us</b><small>${esc(siteContact.phone)}</small></div></a>`);
+    }
+    if (siteContact.email) {
+      rows.push(`<a class="c-row" href="mailto:${esc(siteContact.email)}"><span class="c-row-ic">✉️</span><div><b>Email</b><small>${esc(siteContact.email)}</small></div></a>`);
+    }
+    if (siteContact.hours) {
+      rows.push(`<div class="c-row"><span class="c-row-ic">🕒</span><div><b>Business Hours</b><small>${esc(siteContact.hours)}</small></div></div>`);
+    }
+    if (siteContact.address) {
+      rows.push(`<div class="c-row"><span class="c-row-ic">📍</span><div><b>Address</b><small>${esc(siteContact.address)}</small></div></div>`);
+    }
+    if (!rows.length) {
+      rows.push(`<div class="c-row"><span class="c-row-ic">📨</span><div><b>Send us a request</b><small>Use the Purchase / Upgrade Request form below and our team will reach back.</small></div></div>`);
+    }
+    if ($("cm-list")) $("cm-list").innerHTML = rows.join("");
+  }
+  function openContactModal(ev) {
+    if (ev) ev.preventDefault();
+    applySiteContact();
+    $("contact-modal")?.classList.remove("hidden");
+  }
+  function closeContactModal() {
+    $("contact-modal")?.classList.add("hidden");
+  }
+  ["nav-contact-btn", "mob-contact-btn", "fab-contact-btn"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("click", openContactModal);
+  });
+  if ($("cm-close")) $("cm-close").addEventListener("click", closeContactModal);
+  if ($("cm-done")) $("cm-done").addEventListener("click", closeContactModal);
+  if ($("cm-req-link")) $("cm-req-link").addEventListener("click", closeContactModal);
+  if ($("contact-modal")) {
+    $("contact-modal").addEventListener("click", (ev) => {
+      if (ev.target === $("contact-modal")) closeContactModal();
+    });
+  }
+  async function loadSiteContact() {
+    const cfg = window.PRINTSETU_CLOUD_CONFIG || {};
+    const url = (cfg.supabaseUrl || "").replace(/\/+$/, "");
+    const key = (cfg.supabaseAnonKey || "").trim();
+    if (!url || !key) return;
+    try {
+      const r = await fetch(url + "/functions/v1/printsetu-api", {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: key, authorization: "Bearer " + key },
+        body: JSON.stringify({ action: "site-contact-get" }),
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (data?.contact) {
+        siteContact = { ...siteContact, ...data.contact };
+        applySiteContact();
+      }
+    } catch {
+      // Keep default Contact Us button
+    }
+  }
+
   renderPricing();
   updateQuotePreview();
+  applySiteContact();
   loadLivePlans();
+  loadSiteContact();
 })();

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./site.css?v=3">
+  <link rel="stylesheet" href="./site.css?v=4">
 </head>
 <body>
   <!-- STICKY NAVIGATION -->
@@ -31,6 +31,7 @@
         <a href="#faq">FAQ</a>
       </nav>
       <div class="header-cta">
+        <button type="button" class="btn btn-sec btn-sm" id="nav-contact-btn">Contact Us</button>
         <a class="btn btn-sec btn-sm" href="../admin/shop.html">Shop Login</a>
         <a class="btn btn-primary btn-sm" href="../admin/shop.html">Start Free Trial</a>
       </div>
@@ -44,6 +45,7 @@
       <a href="#downloads">Downloads</a>
       <a href="#purchase">Purchase</a>
       <a href="#faq">FAQ</a>
+      <a href="#contact" id="mob-contact-btn">Contact Us</a>
       <a href="../admin/shop.html">Shop Owner Login</a>
     </nav>
   </header>
@@ -566,7 +568,29 @@
     </div>
   </footer>
 
+  <!-- FLOATING CONTACT US BUTTON (controlled from backend settings) -->
+  <button type="button" class="contact-fab" id="fab-contact-btn" aria-haspopup="dialog" aria-controls="contact-modal">
+    <span aria-hidden="true">💬</span>
+    <span id="fab-contact-label">Contact Us</span>
+  </button>
+
+  <!-- CONTACT US MODAL -->
+  <div class="c-modal-bg hidden" id="contact-modal" role="dialog" aria-modal="true" aria-labelledby="cm-title">
+    <div class="c-modal">
+      <div class="c-modal-head">
+        <h3 id="cm-title">Contact Us</h3>
+        <button type="button" class="c-modal-close" id="cm-close" aria-label="Close">✕</button>
+      </div>
+      <p class="c-modal-note" id="cm-note">Reach out for setup assistance, pricing questions, or multi-branch plans.</p>
+      <div class="c-list" id="cm-list"></div>
+      <div class="c-modal-acts">
+        <a class="btn btn-primary btn-sm" id="cm-req-link" href="#purchase">📨 Submit Request</a>
+        <button type="button" class="btn btn-sec btn-sm" id="cm-done">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script src="../cloud-config.js"></script>
-  <script src="./site.js?v=4"></script>
+  <script src="./site.js?v=5"></script>
 </body>
 </html>
