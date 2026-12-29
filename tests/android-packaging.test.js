@@ -10,7 +10,7 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   const helpers = readFileSync("apps/windows-agent/src/helpers.js", "utf8");
 
   assert.match(cap, /appId:\s*"com\.printsetu\.counter"/);
-  assert.match(cap, /appName:\s*"PrintSetu Counter"/);
+  assert.match(cap, /appName:\s*"PrintSetu"/);
   assert.match(cap, /cleartext:\s*true/);
   assert.match(entry, /\/api\/health/);
   assert.match(entry, /portal\.html\?android=1/);

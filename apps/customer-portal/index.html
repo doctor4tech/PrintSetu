@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#087ab7">
+  <meta name="theme-color" content="#0c4a6e">
   <title>PrintSetu · Smart Print Portal</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
   <link rel="manifest" href="./manifest.webmanifest">
+  <script>(function(){try{var t=localStorage.getItem("ps-theme");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();</script>
   <script src="./assets/vendor/pdf-lib.min.js"></script>
   <script src="./assets/vendor/pdf.min.js"></script>
   <script src="./image-studio.js"></script>
@@ -17,30 +18,50 @@
   <script src="./cloud-config.js"></script>
   <script src="./tools-templates.js"></script>
   <style>
-    :root{--g:#087ab7;--gd:#065a8c;--bd:#dbe6f2;--mut:#64748b;--bg:#f1f5f9;--ink:#0f172a}
+    :root{--g:#087ab7;--gd:#065a8c;--bd:#dbe6f2;--mut:#64748b;--bg:#f4f7fb;--card:#ffffff;--surf-2:#f8fbff;--ink:#0f172a;--shadow:0 6px 20px rgba(15,23,42,.06)}
+    html[data-theme="dark"]{--g:#38bdf8;--gd:#0ea5e9;--bd:#22314c;--mut:#94a3b8;--bg:#080f1c;--card:#10192b;--surf-2:#162238;--ink:#f1f5f9;--shadow:0 8px 26px rgba(0,0,0,.42);color-scheme:dark}
     *{box-sizing:border-box}
-    html,body{margin:0;width:100%;max-width:100%;overflow-x:hidden;font:15.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-    header{background:var(--g);color:#fff;padding:12px clamp(14px,4vw,20px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+    html,body{margin:0;width:100%;max-width:100%;overflow-x:hidden;font:15.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);transition:background .18s,color .18s}
+    header{background:linear-gradient(135deg,#0c4a6e 0%,#087ab7 58%,#06b6d4 100%);color:#fff;padding:12px clamp(14px,4vw,20px);display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 18px rgba(8,122,183,.18)}
+    html[data-theme="dark"] header{background:linear-gradient(135deg,#061121 0%,#0b3b60 58%,#087f9b 100%)}
     .hdr-left{display:flex;align-items:center;gap:10px;min-width:0}
-    header img{width:36px;height:36px;border-radius:9px;background:#fff;padding:3px;flex-shrink:0}
-    header b{font-size:19px;display:block;line-height:1.15}
-    header span{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-    .badge{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;flex-shrink:0}
+    .hdr-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+    .hdr-ic{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.26);color:#fff;font-size:13.5px;display:grid;place-items:center;cursor:pointer;padding:0;flex-shrink:0}
+    .hdr-ic:hover{background:rgba(255,255,255,.28)}
+    header img{width:36px;height:36px;border-radius:10px;background:#fff;padding:2px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+    header b{font-size:18px;display:block;line-height:1.15;letter-spacing:-.015em}
+    header span{font-size:11.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+    .badge{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.24);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0}
     main{width:100%;max-width:680px;margin:0 auto;padding:12px clamp(10px,3vw,18px) 36px}
-    .card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:clamp(13px,3.5vw,18px);margin-bottom:12px;overflow:hidden}
+    .card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:clamp(14px,3.5vw,20px);margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}
     .hide,.hidden{display:none!important}
     label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600;overflow-wrap:anywhere}
-    input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink)}
+    input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;padding:11px 12px;border:1px solid var(--bd);border-radius:12px;font:inherit;font-size:15.5px;background:var(--card);color:var(--ink)}
     input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(8,122,183,.15)}
     .row,.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;align-items:start}
     .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;align-items:start}
     @media(max-width:520px){.grid3{grid-template-columns:1fr 1fr}}
     @media(max-width:400px){.row,.grid2,.grid3{grid-template-columns:1fr}}
     .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-    .tab{flex:1 1 auto;min-width:0;padding:9px 10px;border:1px solid var(--bd);background:#fff;border-radius:12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--mut);text-align:center}
-    .tab.on{background:var(--g);color:#fff;border-color:var(--g)}
-    .drop{border:2px dashed #93c5fd;border-radius:14px;padding:clamp(14px,4vw,22px) 12px;text-align:center;color:var(--gd);background:#f8fbff;cursor:pointer;transition:background .15s,border-color .15s;overflow-wrap:anywhere}
+    .tab{flex:1 1 auto;min-width:0;padding:9px 10px;border:1px solid var(--bd);background:var(--card);border-radius:12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--mut);text-align:center;transition:all .14s}
+    .tab.on{background:linear-gradient(135deg,#0c4a6e,#087ab7);color:#fff;border-color:transparent;box-shadow:0 3px 10px rgba(8,122,183,.25)}
+    .drop{border:2px dashed #93c5fd;border-radius:14px;padding:clamp(14px,4vw,22px) 12px;text-align:center;color:var(--gd);background:var(--surf-2);cursor:pointer;transition:background .15s,border-color .15s;overflow-wrap:anywhere}
     .drop:hover,.drop.on{background:#e8f4fa;border-color:var(--g)}
+    html[data-theme="dark"] .drop{border-color:#0ea5e9;color:#7dd3fc}
+    html[data-theme="dark"] .drop:hover,html[data-theme="dark"] .drop.on{background:rgba(14,165,233,.16)}
+    html[data-theme="dark"] .estimate,html[data-theme="dark"] .live-card,html[data-theme="dark"] .slot,html[data-theme="dark"] .thumb{background:var(--surf-2);border-color:var(--bd)}
+    html[data-theme="dark"] .live-card.done{background:rgba(22,163,74,.14);border-color:rgba(74,222,128,.35)}
+    html[data-theme="dark"] .live-card.err{background:rgba(220,38,38,.14);border-color:rgba(248,113,113,.35)}
+    html[data-theme="dark"] .btn.sec,html[data-theme="dark"] .btn2,html[data-theme="dark"] .slot button,html[data-theme="dark"] .file .acts button{background:var(--surf-2);color:#7dd3fc;border-color:var(--bd)}
+    html[data-theme="dark"] .err{background:rgba(220,38,38,.2);color:#fecaca}
+    html[data-theme="dark"] .ok{background:rgba(22,163,74,.2);color:#86efac}
+    html[data-theme="dark"] .info{background:rgba(14,165,233,.2);color:#7dd3fc}
+    html[data-theme="dark"] .warn,html[data-theme="dark"] .upi-claimed-banner{background:rgba(217,119,6,.2);color:#fde68a;border-color:rgba(251,191,36,.35)}
+    html[data-theme="dark"] .state-pill{background:rgba(14,165,233,.22);color:#7dd3fc}
+    html[data-theme="dark"] .pr-svg-body{fill:#10192b!important;stroke:#f1f5f9!important}
+    html[data-theme="dark"] .pr-svg-l1,html[data-theme="dark"] .pr-svg-l2{fill:#082f49!important}
+    /* Keep UPI QR box crisp pure white so every banking app scans cleanly in dark mode */
+    html[data-theme="dark"] .upi-qr-box,html[data-theme="dark"] #upiQrWrap canvas,html[data-theme="dark"] #upiQrWrap img{background:#fff!important}
     .file{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;font-size:13.5px;padding:8px 0;border-top:1px solid var(--bd)}
     .file>span:first-child{min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
     .file .acts{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
@@ -159,7 +180,10 @@
         <span id="shop-sub">Smart Print &amp; Document Service</span>
       </div>
     </div>
-    <span class="badge" id="net-badge">Checking…</span>
+    <div class="hdr-right">
+      <button type="button" class="hdr-ic" id="cust-theme-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">🌙</button>
+      <span class="badge" id="net-badge">Checking…</span>
+    </div>
   </header>
 
   <main>
@@ -1299,6 +1323,21 @@
       return false;
     };
 
+    function syncCustThemeUi() {
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      const btn = $("cust-theme-btn");
+      if (btn) { btn.textContent = dark ? "☀️" : "🌙"; btn.title = dark ? "Switch to Light Mode" : "Switch to Dark Mode"; }
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", dark ? "#061121" : "#0c4a6e");
+    }
+    syncCustThemeUi();
+    if ($("cust-theme-btn")) $("cust-theme-btn").onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      else document.documentElement.removeAttribute("data-theme");
+      try { localStorage.setItem("ps-theme", next); } catch {}
+      syncCustThemeUi();
+    };
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     draw();
     loadBranch();

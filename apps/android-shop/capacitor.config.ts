@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.printsetu.shop",
-  appName: "PrintSetu Shop",
+  appName: "Setu Shop",
   webDir: "www",
   server: {
     cleartext: false,

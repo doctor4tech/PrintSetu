@@ -18,9 +18,9 @@ test("Separate PrintSetu Shop and PrintSetu Admin Android APKs and PWA manifests
 
   // Distinct Android package IDs & names
   assert.match(shopCfg, /appId:\s*"com\.printsetu\.shop"/);
-  assert.match(shopCfg, /appName:\s*"PrintSetu Shop"/);
+  assert.match(shopCfg, /appName:\s*"Setu Shop"/);
   assert.match(adminCfg, /appId:\s*"com\.printsetu\.admin"/);
-  assert.match(adminCfg, /appName:\s*"PrintSetu Admin"/);
+  assert.match(adminCfg, /appName:\s*"Setu Admin"/);
   assert.equal(existsSync("apps/android-shop/www/icon.png"), true);
   assert.equal(existsSync("apps/android-admin/www/icon.png"), true);
 
@@ -86,4 +86,27 @@ test("PrintSetu marketing website includes features, live plans, install guide, 
   assert.doesNotMatch(siteHtml, /aentgtjbgwhjksjcjuio|supabase/i);
   assert.doesNotMatch(siteJs, /aentgtjbgwhjksjcjuio/i);
 });
+
+test("Unified dark mode, zero-FOUC loader, light print output, and compact mobile chrome work across Shop, Admin, and Customer portals", () => {
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const admin = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+  const sw = readFileSync("apps/customer-portal/sw.js", "utf8");
+
+  for (const [name, html, btnId] of [
+    ["shop", shop, "theme-toggle-btn"],
+    ["admin", admin, "sa-theme-btn"],
+    ["customer", cust, "cust-theme-btn"],
+  ]) {
+    assert.match(html, /localStorage\.getItem\("ps-theme"\)/, `${name} missing early theme loader`);
+    assert.match(html, /html\[data-theme="dark"\]/, `${name} missing dark mode CSS tokens`);
+    assert.match(html, new RegExp(`id="${btnId}"`), `${name} missing theme toggle button`);
+  }
+  // Keep printed standees/PDF reports crisp white & QR codes scannable in dark mode
+  assert.match(shop, /@media print\{\s*html,body,html\[data-theme="dark"\]\{background:#fff!important/);
+  assert.match(shop, /#home-pr-route-summary\{flex-wrap:nowrap!important;overflow-x:auto!important/);
+  assert.match(cust, /\.upi-qr-box.*background:#fff!important/);
+  assert.match(sw, /printsetu-customer-v9/);
+});
+
 

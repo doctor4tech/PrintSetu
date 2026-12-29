@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>(function(){try{var t=localStorage.getItem("ps-theme");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();</script>
   <style>
     :root{
       --bg:#f4f7fb;--surface:#ffffff;--surface-2:#f8fafc;--nav:#0b2545;--nav-2:#152438;
@@ -21,13 +22,57 @@
       --warn:#a16207;--warn-bg:#fef9c3;--warn-line:#fde68a;
       --err:#b91c1c;--err-bg:#fee2e2;--err-line:#fecaca;
       --shadow-sm:0 1px 3px rgba(15,23,42,.05);
-      --shadow:0 6px 20px rgba(15,23,42,.08);
+      --shadow:0 8px 24px rgba(15,23,42,.08);
       --r:14px;
     }
+    html[data-theme="dark"]{
+      --bg:#080f1c;--surface:#10192b;--surface-2:#162238;--nav:#0b2545;--nav-2:#162238;
+      --ink:#f1f5f9;--ink-2:#cbd5e1;--mut:#94a3b8;--line:#22314c;--line-2:#2e4266;
+      --brand:#38bdf8;--brand-d:#0ea5e9;--brand-s:#0c2d48;
+      --ok:#4ade80;--ok-bg:rgba(22,163,74,.2);--ok-line:rgba(74,222,128,.35);
+      --warn:#fde047;--warn-bg:rgba(202,138,4,.22);--warn-line:rgba(253,224,71,.35);
+      --err:#fca5a5;--err-bg:rgba(220,38,38,.22);--err-line:rgba(248,113,113,.38);
+      --shadow-sm:0 1px 4px rgba(0,0,0,.35);
+      --shadow:0 10px 28px rgba(0,0,0,.45);
+      color-scheme:dark;
+    }
     *{box-sizing:border-box}
-    html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background .18s,color .18s}
     .hidden{display:none!important}
     .num{font-variant-numeric:tabular-nums}
+    /* Dark-mode & Bento inner-page polish */
+    html[data-theme="dark"] header,html[data-theme="dark"] .bento-hero-wrap{background:linear-gradient(135deg,#061121 0%,#093860 58%,#087f9b 100%)}
+    html[data-theme="dark"] .bento-sheet{background:var(--surface);border-color:var(--line)}
+    html[data-theme="dark"] .feat-btn{background:var(--surface-2);border-color:var(--line)}
+    html[data-theme="dark"] .feat-btn.primary-tile{background:rgba(14,165,233,.14);border-color:rgba(56,189,248,.35)}
+    html[data-theme="dark"] .feat-ic.blue{background:#0c2d48;color:#7dd3fc}
+    html[data-theme="dark"] .feat-ic.indigo{background:rgba(59,130,246,.2);color:#93c5fd}
+    html[data-theme="dark"] .feat-ic.amber{background:rgba(245,158,11,.2);color:#fcd34d}
+    html[data-theme="dark"] .feat-ic.green{background:rgba(34,197,94,.2);color:#86efac}
+    html[data-theme="dark"] .feat-ic.rose{background:rgba(244,63,94,.2);color:#fda4af}
+    html[data-theme="dark"] .feat-ic.cyan{background:rgba(6,182,212,.2);color:#67e8f9}
+    html[data-theme="dark"] .feat-badge{background:#1e293b;color:#cbd5e1}
+    html[data-theme="dark"] .feat-badge.accent{background:#0284c7;color:#fff}
+    html[data-theme="dark"] .feat-badge.apk{background:rgba(244,63,94,.22);color:#fda4af}
+    html[data-theme="dark"] .st-pill.ok{background:rgba(22,163,74,.16);border-color:rgba(74,222,128,.35);color:#86efac}
+    html[data-theme="dark"] .st-pill.ok b{color:#4ade80}
+    html[data-theme="dark"] .st-pill.warn{background:rgba(217,119,6,.18);border-color:rgba(251,191,36,.35);color:#fde68a}
+    html[data-theme="dark"] .st-pill.warn b{color:#fde047}
+    html[data-theme="dark"] .st-pill.err{background:rgba(220,38,38,.18);border-color:rgba(248,113,113,.35);color:#fecaca}
+    html[data-theme="dark"] .st-pill.err b{color:#fca5a5}
+    html[data-theme="dark"] .pill.NEUTRAL,html[data-theme="dark"] .pill.CLOSED,html[data-theme="dark"] .fchip.off{background:#1e293b;color:#cbd5e1}
+    html[data-theme="dark"] .pill,html[data-theme="dark"] .pill.CONTACTED{background:rgba(14,165,233,.22);color:#7dd3fc}
+    html[data-theme="dark"] .fchip.ovr{background:rgba(139,92,246,.22);color:#c4b5fd}
+    html[data-theme="dark"] .qr-chip{background:rgba(14,165,233,.16);border-color:rgba(56,189,248,.35);color:#7dd3fc}
+    html[data-theme="dark"] .quota-bar{background:#1e293b}
+    html[data-theme="dark"] tbody tr:hover{background:#162238}
+    html[data-theme="dark"] .btn.danger{background:rgba(220,38,38,.14);color:#fca5a5;border-color:rgba(248,113,113,.38)}
+    html[data-theme="dark"] .sheet-foot{border-top-color:var(--line)}
+    .chip.active{background:linear-gradient(135deg,#0b2545,#085f91)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 2px 8px rgba(8,95,145,.28)}
+    .panel{border-radius:18px!important;box-shadow:var(--shadow-sm)}
+    .plan-card{border-radius:16px!important}
+    .m-card{border-radius:15px!important}
+    .back-bar{border-radius:16px!important;padding:10px 14px!important}
 
     /* ── Auth Screen ── */
     .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 18% 20%,#11486b 0%,#0c1726 55%,#07101b 100%)}
@@ -313,6 +358,7 @@
           <a class="btn ghost-dark sm hidden" id="back-apps-hdr" href="../index.html">← Apps</a>
           <a class="hdr-ic" id="sa-shop-link-hdr" href="./shop.html" title="Open Shop Portal" aria-label="Open Shop Portal">↗</a>
           <button type="button" class="hidden" id="sa-upd-btn" aria-hidden="true" tabindex="-1">↻ Update</button>
+          <button type="button" class="hdr-ic" id="sa-theme-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">🌙</button>
           <button type="button" class="hdr-ic" id="refresh-btn" title="Refresh" aria-label="Refresh">↻</button>
           <button type="button" class="hdr-ic logout" id="logout-btn" title="Sign Out" aria-label="Sign Out">⎋</button>
         </div>
@@ -1719,6 +1765,21 @@
     };
 
     $("refresh-btn").onclick = loadAll;
+    function syncSaThemeUi() {
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      const btn = $("sa-theme-btn");
+      if (btn) { btn.textContent = dark ? "☀️" : "🌙"; btn.title = dark ? "Switch to Light Mode" : "Switch to Dark Mode"; }
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", dark ? "#061121" : "#0b2545");
+    }
+    syncSaThemeUi();
+    if ($("sa-theme-btn")) $("sa-theme-btn").onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
+      else document.documentElement.removeAttribute("data-theme");
+      try { localStorage.setItem("ps-theme", next); } catch {}
+      syncSaThemeUi();
+    };
     $("logout-btn").onclick = () => { clearSaTokens(); location.reload(); };
 
     // Auto-resume existing session (refresh access token if needed)
