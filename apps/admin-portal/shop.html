@@ -246,6 +246,10 @@
     .pr-sum-pill{font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid var(--line)}
     .pr-sum-pill.clr{background:#fdf2f8;border-color:#f5d0fe;color:#86198f}
     .pr-sum-pill.bw{background:#e2e8f0;border-color:#cbd5e1;color:#0f172a}
+    .pr-sum-pill.quota{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+    .pr-sum-pill.quota.full{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+    .pr-role-btn.is-locked{background:#f8fafc;border-style:dashed;border-color:#cbd5e1;color:#64748b}
+    .pr-role-btn.is-locked:hover{border-color:#f59e0b;color:#92400e}
 
     /* ── Active Counter & Signed-in User Strip ── */
     .status-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -1561,17 +1565,40 @@
       renderConnectedPrinters();
     }
 
+    let printerQuota = { used: 0, max: 2, plan_name: "" };
+
     function getBranchPrinterPools() {
       const bw = Array.isArray(activeBranch?.bw_printers) ? activeBranch.bw_printers.filter((n) => n && !isVirtualPrinterName(n)) : [];
       const clr = Array.isArray(activeBranch?.color_printers) ? activeBranch.color_printers.filter((n) => n && !isVirtualPrinterName(n)) : [];
       return { bw, clr };
     }
 
+    function getEffectivePrinterQuota() {
+      const planMax = Math.max(1, Number(activeTenant?.ps_plans?.max_printers || printerQuota.max || 2));
+      const planName = String(activeTenant?.ps_plans?.name || printerQuota.plan_name || activeTenant?.plan_id || "current");
+      const branches = (session?.branches || []).filter((br) => br.tenant_id === activeTenant?.id);
+      const usedSet = new Set();
+      if (branches.length) {
+        for (const br of branches) {
+          const src = br.id === activeBranch?.id ? activeBranch : br;
+          for (const n of [...(Array.isArray(src.bw_printers) ? src.bw_printers : []), ...(Array.isArray(src.color_printers) ? src.color_printers : [])]) {
+            const nm = String(n || "").trim();
+            if (nm && !isVirtualPrinterName(nm)) usedSet.add(`${br.id}\0${nm}`);
+          }
+        }
+      }
+      const used = branches.length ? usedSet.size : Number(printerQuota.used || 0);
+      return { used, max: planMax, plan_name: planName };
+    }
+
     function renderPrinterRouteSummaryHtml() {
       const { bw, clr } = getBranchPrinterPools();
+      const q = getEffectivePrinterQuota();
       const bwTxt = bw.length ? bw.join(", ") : "Any printer (auto)";
       const clrTxt = clr.length ? clr.join(", ") : "Any printer (auto)";
-      return `<span class="pr-sum-pill bw">B&amp;W: ${esc(bwTxt)}</span>`
+      const fullCls = q.used >= q.max ? " full" : "";
+      return `<span class="pr-sum-pill quota${fullCls}" title="${esc(q.plan_name)} plan limit">Plan limit: ${q.used}/${q.max} printer${q.max === 1 ? "" : "s"}</span>`
+        + `<span class="pr-sum-pill bw">B&amp;W: ${esc(bwTxt)}</span>`
         + `<span class="pr-sum-pill clr">Color: ${esc(clrTxt)}</span>`;
     }
 
@@ -1581,12 +1608,21 @@
       const { bw, clr } = getBranchPrinterPools();
       const nextBw = new Set(bw);
       const nextClr = new Set(clr);
+      const wasAssignedHere = nextBw.has(printerName) || nextClr.has(printerName);
       if (mode === "bw") {
         if (nextBw.has(printerName)) nextBw.delete(printerName);
         else nextBw.add(printerName);
       } else if (mode === "color") {
         if (nextClr.has(printerName)) nextClr.delete(printerName);
         else nextClr.add(printerName);
+      }
+      const willBeAssignedHere = nextBw.has(printerName) || nextClr.has(printerName);
+      if (!wasAssignedHere && willBeAssignedHere) {
+        const q = getEffectivePrinterQuota();
+        if (q.used >= q.max) {
+          toast(`Printer limit reached (${q.used}/${q.max} on ${q.plan_name}). Unselect a printer or upgrade your plan to add more.`, "err");
+          return;
+        }
       }
       if (btn) btn.disabled = true;
       try {
@@ -1602,6 +1638,7 @@
             session.branches = session.branches.map((x) => (x.id === activeBranch.id ? activeBranch : x));
           }
         }
+        if (res.printer_quota) printerQuota = res.printer_quota;
         renderConnectedPrinters();
         const modeLbl = mode === "color" ? "Color" : "B&W";
         const enabled = mode === "color" ? nextClr.has(printerName) : nextBw.has(printerName);
@@ -1629,21 +1666,28 @@
       const bwSet = new Set(bw);
       const clrSet = new Set(clr);
       const editable = canConfigurePrinters();
+      const quota = getEffectivePrinterQuota();
+      const quotaFull = quota.used >= quota.max;
 
-      const sumHtml = realPrinters.length ? renderPrinterRouteSummaryHtml() : "";
+      const sumHtml = renderPrinterRouteSummaryHtml();
       if ($("home-pr-route-summary")) {
         $("home-pr-route-summary").innerHTML = sumHtml;
-        $("home-pr-route-summary").classList.toggle("hidden", !sumHtml);
+        $("home-pr-route-summary").classList.toggle("hidden", !realPrinters.length);
       }
-      if ($("pr-route-summary")) $("pr-route-summary").innerHTML = renderPrinterRouteSummaryHtml();
+      if ($("pr-route-summary")) {
+        $("pr-route-summary").innerHTML = sumHtml
+          + (quotaFull && isOwnerOrManager() ? `<button type="button" class="btn ok sm" id="pr-quota-upg-btn" style="padding:3px 9px;font-size:11px">Upgrade Plan →</button>` : "");
+        if ($("pr-quota-upg-btn")) $("pr-quota-upg-btn").onclick = () => openShopFeature("billing");
+      }
 
       const roleChips = (name) => {
         const isBw = bwSet.has(name);
         const isClr = clrSet.has(name);
+        const lockedNew = quotaFull && !isBw && !isClr;
         if (editable) {
           return `<div class="pr-roles">
-            <button type="button" class="pr-role-btn bw${isBw ? " on" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="bw" title="Assign for Black &amp; White prints">${isBw ? "✓ " : ""}B&amp;W</button>
-            <button type="button" class="pr-role-btn clr${isClr ? " on" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="color" title="Assign for Color prints">${isClr ? "✓ " : ""}Color</button>
+            <button type="button" class="pr-role-btn bw${isBw ? " on" : ""}${lockedNew ? " is-locked" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="bw" title="${lockedNew ? `Plan limit reached (${quota.used}/${quota.max})` : "Assign for Black &amp; White prints"}">${isBw ? "✓ " : lockedNew ? "🔒 " : ""}B&amp;W</button>
+            <button type="button" class="pr-role-btn clr${isClr ? " on" : ""}${lockedNew ? " is-locked" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="color" title="${lockedNew ? `Plan limit reached (${quota.used}/${quota.max})` : "Assign for Color prints"}">${isClr ? "✓ " : lockedNew ? "🔒 " : ""}Color</button>
           </div>`;
         }
         const tags = [];
@@ -1931,6 +1975,9 @@
           const others = activeBranch?.id ? curAgents.filter((a) => a.branch_id !== activeBranch.id) : [];
           session.agents = [...others, ...res.agents];
           renderAgentStatusUi();
+        }
+        if (res.printer_quota && typeof res.printer_quota.max === "number") {
+          printerQuota = res.printer_quota;
         }
         if (res.branch_routing && activeBranch && res.branch_routing.id === activeBranch.id) {
           activeBranch = {

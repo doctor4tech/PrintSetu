@@ -625,9 +625,11 @@ Deno.serve(async (req) => {
       if ("error" in ag) return ag.error;
       const { keyRow } = ag;
 
-      const { data: tenant } = await admin.from("ps_tenants").select("id,name,status,trial_ends_at,subscription_ends_at").eq("id", keyRow.tenant_id).single();
+      const { data: tenant } = await admin.from("ps_tenants").select("id,name,status,trial_ends_at,subscription_ends_at,ps_plans(name,max_printers)").eq("id", keyRow.tenant_id).single();
       const { data: branch } = await admin.from("ps_branches").select("*").eq("id", keyRow.branch_id).eq("tenant_id", keyRow.tenant_id).single();
       if (!tenant || !branch) return json({ error: "Branch not found." }, 404);
+      const agPlanObj = (tenant as Record<string, unknown>).ps_plans as { name?: string; max_printers?: number } | null;
+      const agMaxPrinters = Math.max(1, Number(agPlanObj?.max_printers || 2));
 
       // Opportunistically purge up to 5 expired/abandoned files for this branch
       await purgeExpiredFiles({ branchId: branch.id, limit: 5 }).catch(() => {});
@@ -680,13 +682,26 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: true }).limit(10);
       if (!candidates?.length) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, subscription_ok: true });
 
+      // Enforce active plan max_printers on auto-routing fallback too so unconfigured shops
+      // cannot bypass plan limits simply by leaving Color/B&W pools blank.
+      const configuredUnion = new Set([
+        ...(Array.isArray(branch.bw_printers) ? branch.bw_printers : []),
+        ...(Array.isArray(branch.color_printers) ? branch.color_printers : []),
+      ].filter((n) => n && installed.includes(n)));
+      const eligibleInstalled = installed.length <= agMaxPrinters
+        ? installed
+        : [
+            ...[...configuredUnion].slice(0, agMaxPrinters),
+            ...installed.filter((n) => !configuredUnion.has(n)).sort().slice(0, Math.max(0, agMaxPrinters - configuredUnion.size)),
+          ].slice(0, agMaxPrinters);
+
       let chosenOrder = null;
       let printer: string | null = null;
       let waitingReason = "No healthy compatible printer available.";
       for (const cand of candidates) {
         const pool = cand.is_color ? (branch.color_printers || []) : (branch.bw_printers || []);
         const picked = choosePrinterForJob({
-          pool, installed, autoBalance: branch.auto_balance,
+          pool, installed: eligibleInstalled, autoBalance: branch.auto_balance,
           healthRows: statusRows, healthAvailable: statusRows.length > 0,
           requestedPrinter: cand.requested_printer,
         });
@@ -1112,6 +1127,45 @@ Deno.serve(async (req) => {
           minimum_order_paise: Math.max(0, Math.min(100000, Math.floor(Number(pc.minimum_order_paise) || 0))),
         };
       }
+      let printerQuotaOut: { used: number; max: number; plan_name: string } | null = null;
+      if (input.bw_printers !== undefined || input.color_printers !== undefined) {
+        const [{ data: tPlanRow }, { data: allTenantBranches }] = await Promise.all([
+          admin.from("ps_tenants").select("plan_id,ps_plans(name,max_printers)").eq("id", auth.membership.tenant_id).single(),
+          admin.from("ps_branches").select("id,bw_printers,color_printers").eq("tenant_id", auth.membership.tenant_id),
+        ]);
+        const targetBranchRow = (allTenantBranches || []).find((b) => b.id === branchId);
+        if (!targetBranchRow) return json({ error: "Branch not found." }, 404);
+        const planMeta = (tPlanRow as Record<string, unknown> | null)?.ps_plans as { name?: string; max_printers?: number } | null;
+        const maxPrinters = Math.max(1, Number(planMeta?.max_printers || 2));
+        const planName = String(planMeta?.name || (tPlanRow as Record<string, unknown> | null)?.plan_id || "current");
+        const countUsedAcrossTenant = (overrideId?: string, overrideBw?: string[], overrideClr?: string[]) => {
+          const used = new Set<string>();
+          for (const br of allTenantBranches || []) {
+            const bwArr = br.id === overrideId && overrideBw !== undefined ? overrideBw : (Array.isArray(br.bw_printers) ? br.bw_printers : []);
+            const clrArr = br.id === overrideId && overrideClr !== undefined ? overrideClr : (Array.isArray(br.color_printers) ? br.color_printers : []);
+            for (const pName of [...bwArr, ...clrArr]) {
+              const nm = String(pName || "").trim();
+              if (nm && !isVirtualPrinter(nm)) used.add(`${br.id}\0${nm}`);
+            }
+          }
+          return used.size;
+        };
+        const currentUsed = countUsedAcrossTenant();
+        const nextBw = patch.bw_printers !== undefined ? (patch.bw_printers as string[]) : undefined;
+        const nextClr = patch.color_printers !== undefined ? (patch.color_printers as string[]) : undefined;
+        const nextUsed = countUsedAcrossTenant(branchId, nextBw, nextClr);
+        if (nextUsed > maxPrinters && nextUsed > currentUsed) {
+          return json({
+            error: `Printer limit reached (${currentUsed}/${maxPrinters} allowed on ${planName} plan). Unselect a printer or upgrade your plan to configure more.`,
+            code: "PRINTER_LIMIT_REACHED",
+            used_printers: currentUsed,
+            max_printers: maxPrinters,
+            plan_name: planName,
+          }, 402);
+        }
+        printerQuotaOut = { used: nextUsed, max: maxPrinters, plan_name: planName };
+      }
+
       const { data: branch, error: bErr } = await admin.from("ps_branches").update(patch)
         .eq("id", branchId).eq("tenant_id", auth.membership.tenant_id).select("*").single();
       if (bErr || !branch) return json({ error: bErr?.message || "Branch not found." }, 404);
@@ -1166,7 +1220,7 @@ Deno.serve(async (req) => {
         }
       }
       await audit(auth.membership.tenant_id, auth.user.id, "BRANCH_SETTINGS_UPDATED", "branch", branchId, patch);
-      return json({ ok: true, branch });
+      return json({ ok: true, branch, ...(printerQuotaOut ? { printer_quota: printerQuotaOut } : {}) });
     }
 
     if (action === "my-invoices") {
@@ -1254,10 +1308,28 @@ Deno.serve(async (req) => {
           .eq("id", scopedBranchId).eq("tenant_id", tid).maybeSingle();
         if (br) branchRouting = br;
       }
+      const [{ data: qTenantPlan }, { data: qAllBranches }] = await Promise.all([
+        admin.from("ps_tenants").select("plan_id,ps_plans(name,max_printers)").eq("id", tid).maybeSingle(),
+        admin.from("ps_branches").select("id,bw_printers,color_printers").eq("tenant_id", tid),
+      ]);
+      const qPlanMeta = (qTenantPlan as Record<string, unknown> | null)?.ps_plans as { name?: string; max_printers?: number } | null;
+      const qUsedSet = new Set<string>();
+      for (const br of qAllBranches || []) {
+        for (const pName of [...(Array.isArray(br.bw_printers) ? br.bw_printers : []), ...(Array.isArray(br.color_printers) ? br.color_printers : [])]) {
+          const nm = String(pName || "").trim();
+          if (nm && !isVirtualPrinter(nm)) qUsedSet.add(`${br.id}\0${nm}`);
+        }
+      }
+      const printerQuota = {
+        used: qUsedSet.size,
+        max: Math.max(1, Number(qPlanMeta?.max_printers || 2)),
+        plan_name: String(qPlanMeta?.name || (qTenantPlan as Record<string, unknown> | null)?.plan_id || "current"),
+      };
       return json({
         orders: orders || [],
         printers: (printers || []).filter((p) => !isVirtualPrinter(p.printer_name)),
         branch_routing: branchRouting,
+        printer_quota: printerQuota,
         agents: (agents || []).map((a) => ({
           ...a,
           last_printers: Array.isArray(a.last_printers) ? a.last_printers.filter((n) => !isVirtualPrinter(n)) : [],

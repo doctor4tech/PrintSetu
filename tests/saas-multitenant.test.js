@@ -498,3 +498,23 @@ test("Color and B&W printer routing configuration strictly routes customer print
   assert.match(shop, /res\.branch_routing/);
 });
 
+test("Active subscription plan max_printers limit is enforced across API, agent-poll fallback, and shop portal UI", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+
+  // branch-update-settings enforces tenant-wide unique assigned printers <= plan.max_printers
+  assert.match(api, /PRINTER_LIMIT_REACHED/);
+  assert.match(api, /if \(nextUsed > maxPrinters && nextUsed > currentUsed\)/);
+  assert.match(api, /printer_quota:\s*printerQuota/);
+  assert.match(api, /const agMaxPrinters = Math\.max\(1, Number\(agPlanObj\?\.max_printers \|\| 2\)\)/);
+  assert.match(api, /installed:\s*eligibleInstalled/);
+
+  // Shop portal shows live X/Y quota pill, locks unassigned printers when full, and offers Upgrade button
+  assert.match(shop, /function getEffectivePrinterQuota\(/);
+  assert.match(shop, /Plan limit: \$\{q\.used\}\/\$\{q\.max\}/);
+  assert.match(shop, /is-locked/);
+  assert.match(shop, /Printer limit reached/);
+  assert.match(shop, /id="pr-quota-upg-btn"/);
+  assert.match(shop, /res\.printer_quota/);
+});
+
