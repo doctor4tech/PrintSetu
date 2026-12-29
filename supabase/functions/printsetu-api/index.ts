@@ -93,6 +93,11 @@ function safeFileName(raw: string): string {
   return String(raw || "document.pdf").replace(/[^a-zA-Z0-9._\- ]/g, "_").slice(0, 120) || "document.pdf";
 }
 
+const VIRTUAL_PRINTER_RE = /(?:^fax(?:\s*\(copy\s*\d+\))?$|\bmicrosoft print to pdf\b|\bmicrosoft xps document writer\b|\bxps document writer\b|\bsend to onenote\b|\bonenote(?:\s*\(desktop\)|\s*for windows(?:\s*\d+)?|\s*\d+)?\b|\bmicrosoft shared fax\b|\bpc[-\s]?fax\b|\blan[-\s]?fax\b|\badobe pdf\b|\bfoxit.*pdf\b|\bcutepdf\b|\bpdfcreator\b|\bbullzip\b|\bdopdf\b|\bprimopdf\b|\bnitro pdf\b|\banydesk printer\b|\bteamviewer printer\b|\bsnagit\b|\bwebex document loader\b|\bevernote\b|\bpdf writer\b|\bpdf printer\b|\bvirtual printer\b)/i;
+function isVirtualPrinter(name: unknown): boolean {
+  return VIRTUAL_PRINTER_RE.test(String(name || "").trim());
+}
+
 const FEATURE_KEYS = [
   "live_queue",
   "qr_poster",
@@ -466,8 +471,22 @@ Deno.serve(async (req) => {
       const { data: branch } = await admin.from("ps_branches").select("*").eq("id", keyRow.branch_id).single();
       if (!tenant || !branch) return json({ error: "Branch not found." }, 404);
 
-      const installed = Array.isArray(input.printers) ? input.printers.map(String) : [];
-      const statusRows = Array.isArray(input.printer_status) ? input.printer_status : [];
+      const rawInstalled = Array.isArray(input.printers) ? input.printers.map(String) : [];
+      const rawStatusRows = Array.isArray(input.printer_status) ? input.printer_status : [];
+      const installed = rawInstalled.filter((n) => n && !isVirtualPrinter(n));
+      const statusRows = rawStatusRows.filter((r) => {
+        const nm = String(r?.printer_name || r?.name || "").trim();
+        return nm && !isVirtualPrinter(nm);
+      });
+      const virtualSeen = [
+        ...rawInstalled.filter((n) => isVirtualPrinter(n)),
+        ...rawStatusRows.map((r) => String(r?.printer_name || r?.name || "").trim()).filter((n) => isVirtualPrinter(n)),
+      ];
+      if (virtualSeen.length) {
+        const uniqVirt = [...new Set(virtualSeen)];
+        await admin.from("ps_printers").delete().eq("branch_id", branch.id).in("printer_name", uniqVirt);
+      }
+
       const { error: agUpdErr } = await admin.from("ps_agent_keys").update({
         last_seen_at: new Date().toISOString(),
         last_version: input.agent_version ? String(input.agent_version).slice(0, 30) : null,
@@ -477,7 +496,7 @@ Deno.serve(async (req) => {
 
       for (const r of statusRows) {
         const pName = String(r.printer_name || r.name || "").trim().slice(0, 120);
-        if (!pName) continue;
+        if (!pName || isVirtualPrinter(pName)) continue;
         const st = ["READY", "PRINTING", "WARNING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(r.state)) ? String(r.state) : "UNKNOWN";
         const { error: prUpdErr } = await admin.from("ps_printers").upsert({
           branch_id: branch.id, tenant_id: tenant.id, printer_name: pName,
@@ -735,7 +754,14 @@ Deno.serve(async (req) => {
         .select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers")
         .eq("tenant_id", auth.membership.tenant_id)
         .is("revoked_at", null);
-      return json({ orders: orders || [], printers: printers || [], agents: agents || [] });
+      return json({
+        orders: orders || [],
+        printers: (printers || []).filter((p) => !isVirtualPrinter(p.printer_name)),
+        agents: (agents || []).map((a) => ({
+          ...a,
+          last_printers: Array.isArray(a.last_printers) ? a.last_printers.filter((n) => !isVirtualPrinter(n)) : [],
+        })),
+      });
     }
 
     if (action === "job-approve" || action === "job-retry" || action === "job-cancel") {

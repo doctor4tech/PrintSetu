@@ -23,6 +23,7 @@ import {
   WindowsPrintDriver,
   choosePrinterForJob,
   isPrinterCompatible,
+  isVirtualPrinter,
 } from "@printsetu/print-engine";
 import {
   assertDelegationAllowed,
@@ -264,8 +265,14 @@ export function createPrintSetuServer(options = {}) {
   }
 
   async function discoverAndSyncPrinters(branch) {
-    const discovered = await printDriver.discoverPrinters();
+    const discovered = (await printDriver.discoverPrinters()).filter((p) => p && !isVirtualPrinter(p));
     const now = new Date().toISOString();
+    const existingRows = db.prepare("SELECT id, name, model FROM printers WHERE branch_id = ?").all(branch.id);
+    for (const row of existingRows) {
+      if (isVirtualPrinter({ name: row.name, model: row.model })) {
+        db.prepare("DELETE FROM printers WHERE id = ?").run(row.id);
+      }
+    }
     const upsert = db.prepare(
       `INSERT INTO printers (id, business_id, branch_id, name, model, driver_type, supports_color, supports_duplex, supported_paper_sizes_json, priority, enabled, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -289,11 +296,11 @@ export function createPrintSetuServer(options = {}) {
       );
     }
     await refreshPrinterTelemetry(branch.id);
-    return db.prepare("SELECT * FROM printers WHERE branch_id = ? ORDER BY priority ASC, name ASC").all(branch.id).map(parsePrinterRow);
+    return db.prepare("SELECT * FROM printers WHERE branch_id = ? ORDER BY priority ASC, name ASC").all(branch.id).map(parsePrinterRow).filter((p) => !isVirtualPrinter(p));
   }
 
   async function refreshPrinterTelemetry(branchId) {
-    const rows = db.prepare("SELECT * FROM printers WHERE branch_id = ?").all(branchId);
+    const rows = db.prepare("SELECT * FROM printers WHERE branch_id = ?").all(branchId).filter((r) => !isVirtualPrinter({ name: r.name, model: r.model }));
     if (!rows.length) return [];
     const telemetry = await printDriver.readTelemetry(rows.map((r) => r.name));
     const now = new Date().toISOString();
@@ -317,7 +324,7 @@ export function createPrintSetuServer(options = {}) {
         t.printer_name,
       );
     }
-    return db.prepare("SELECT * FROM printers WHERE branch_id = ? ORDER BY priority ASC, name ASC").all(branchId).map(parsePrinterRow);
+    return db.prepare("SELECT * FROM printers WHERE branch_id = ? ORDER BY priority ASC, name ASC").all(branchId).map(parsePrinterRow).filter((p) => !isVirtualPrinter(p));
   }
 
   function recordOrderEvent(orderId, actorUserId, eventType, fromStatus, toStatus, detail = {}) {

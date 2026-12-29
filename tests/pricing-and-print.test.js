@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 import { calculateOrderPrice, countDocumentPages, DEFAULT_PRICING_CONFIG } from "@printsetu/pricing-engine";
-import { choosePrinterForJob, isPrinterCompatible, normalizePrinterTelemetry, buildSumatraPrintArgs } from "@printsetu/print-engine";
+import { choosePrinterForJob, isPrinterCompatible, isVirtualPrinter, normalizePrinterTelemetry, buildSumatraPrintArgs } from "@printsetu/print-engine";
 import { canTransitionOrderState, normalizeIndianPhone } from "@printsetu/shared-types";
 
 test("server-side PDF page counting returns actual pages", async () => {
@@ -147,4 +147,43 @@ test("SumatraPDF argument builder applies all real print settings safely without
     "-silent",
     "/tmp/doc.pdf",
   ]);
+});
+
+test("isVirtualPrinter excludes software/PDF/OneNote/XPS/Fax queues and keeps real connected printers", () => {
+  // Software / virtual queues that must be hidden
+  for (const name of [
+    "Microsoft Print to PDF",
+    "Send To OneNote 16",
+    "OneNote (Desktop)",
+    "OneNote for Windows 10",
+    "Microsoft XPS Document Writer",
+    "Fax",
+    "Fax (Copy 1)",
+    "Adobe PDF",
+    "Foxit Reader PDF Printer",
+    "CutePDF Writer",
+    "AnyDesk Printer",
+    "Brother PC-FAX v.3.2",
+  ]) {
+    assert.equal(isVirtualPrinter(name), true, `Expected virtual: ${name}`);
+  }
+  assert.equal(isVirtualPrinter({ name: "Custom Name", driver: "Microsoft Print To PDF", port: "PORTPROMPT:" }), true);
+  assert.equal(isVirtualPrinter({ name: "Office Export", driver: "Generic", port: "FILE:" }), true);
+  assert.equal(isVirtualPrinter({ name: "Fax Queue", driver: "Microsoft Shared Fax Driver", port: "SHRFAX:" }), true);
+
+  // Real physical printers that must stay visible
+  for (const name of [
+    "iR3320",
+    "Brother HL-3150CDN series",
+    "My Printer 2",
+    "HP LaserJet Pro M404dn",
+    "Canon LBP2900",
+    "Epson L3250 Series",
+    "HP LaserJet MFP M227fdw",
+    "Canon imageRUNNER 2206",
+  ]) {
+    assert.equal(isVirtualPrinter(name), false, `Expected real printer: ${name}`);
+  }
+  assert.equal(isVirtualPrinter({ name: "iR3320", driver: "Canon iR3320 UFR II", port: "IP_192.168.1.50" }), false);
+  assert.equal(isVirtualPrinter({ name: "Brother HL-3150CDN series", driver: "Brother HL-3150CDN series", port: "USB001" }), false);
 });

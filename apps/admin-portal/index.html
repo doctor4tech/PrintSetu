@@ -731,9 +731,11 @@
       try { const res = await api(`/api/orders/${id}/invoice`); alert(`Invoice ${res.invoice.invoice_number}\nTotal: ${fmt(res.invoice.snapshot.order.total_paise)}`); } catch (e) { toast(e.message, "err"); }
     };
 
+    const VIRTUAL_PRINTER_RE = /(?:^fax(?:\s*\(copy\s*\d+\))?$|\bmicrosoft print to pdf\b|\bmicrosoft xps document writer\b|\bxps document writer\b|\bsend to onenote\b|\bonenote(?:\s*\(desktop\)|\s*for windows(?:\s*\d+)?|\s*\d+)?\b|\bmicrosoft shared fax\b|\bpc[-\s]?fax\b|\blan[-\s]?fax\b|\badobe pdf\b|\bfoxit.*pdf\b|\bcutepdf\b|\bpdfcreator\b|\bbullzip\b|\bdopdf\b|\bprimopdf\b|\bnitro pdf\b|\banydesk printer\b|\bteamviewer printer\b|\bsnagit\b|\bwebex document loader\b|\bevernote\b|\bpdf writer\b|\bpdf printer\b|\bvirtual printer\b)/i;
     async function loadPrinters() {
       const res = await api("/api/printers");
-      $("pr-body").innerHTML = res.printers.map((p) => `
+      const real = (res.printers || []).filter((p) => !VIRTUAL_PRINTER_RE.test(String(p.name || "").trim()));
+      $("pr-body").innerHTML = real.map((p) => `
         <tr>
           <td><b>${p.name}</b><div class="muted">${p.model || ""}</div></td>
           <td>${p.supports_color ? "Color" : "B&W"} · ${p.supports_duplex ? "Duplex" : "Simplex"} · ${p.supported_paper_sizes.join(", ")}</td>
@@ -741,7 +743,7 @@
           <td>${p.queue_length}</td>
           <td>${p.supplies_status}${p.toner_level_percent !== null ? ` (Toner ${p.toner_level_percent}%)` : ""}</td>
           <td>${p.alerts.length ? p.alerts.join(", ") : "None"}</td>
-        </tr>`).join("") || '<tr><td colspan="6" class="muted">No printers discovered yet.</td></tr>';
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">No physical printers discovered yet.</td></tr>';
     }
     $("pr-discover").onclick = async () => { await api("/api/printers/discover", { method: "POST", body: "{}" }); toast("Printers refreshed."); loadPrinters(); };
     $("pr-telemetry").onclick = async () => { await api("/api/printers/refresh-telemetry", { method: "POST", body: "{}" }); toast("Telemetry refreshed."); loadPrinters(); };

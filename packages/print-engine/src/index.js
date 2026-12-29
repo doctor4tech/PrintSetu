@@ -268,6 +268,26 @@ export class MockPrintDriver {
   }
 }
 
+const VIRTUAL_PRINTER_NAME_RE = /(?:^fax(?:\s*\(copy\s*\d+\))?$|\bmicrosoft print to pdf\b|\bmicrosoft xps document writer\b|\bxps document writer\b|\bsend to onenote\b|\bonenote(?:\s*\(desktop\)|\s*for windows(?:\s*\d+)?|\s*\d+)?\b|\bmicrosoft shared fax\b|\bpc[-\s]?fax\b|\blan[-\s]?fax\b|\badobe pdf\b|\bfoxit.*pdf\b|\bcutepdf\b|\bpdfcreator\b|\bbullzip\b|\bdopdf\b|\bprimopdf\b|\bnitro pdf\b|\banydesk printer\b|\bteamviewer printer\b|\bsnagit\b|\bwebex document loader\b|\bevernote\b|\bpdf writer\b|\bpdf printer\b|\bvirtual printer\b)/i;
+const VIRTUAL_PRINTER_PORT_RE = /^(?:PORTPROMPT:|FILE:|SHRFAX:|XPSPORT:|NUL:|ADOBEPDF:|FOXIT|PDFCREATOR|ONENOTE|MICROSOFT\.OFFICE\.ONENOTE)/i;
+
+/**
+ * Returns true for software/virtual printers (e.g. Microsoft Print to PDF,
+ * Send To OneNote 16, XPS Document Writer, Fax, PDF writers) so only real
+ * connected physical printers are shown and routed jobs.
+ */
+export function isVirtualPrinter(printer) {
+  if (!printer) return false;
+  if (typeof printer === "string") return VIRTUAL_PRINTER_NAME_RE.test(printer.trim());
+  const name = String(printer.name || printer.Name || printer.printer_name || "").trim();
+  const driver = String(printer.model || printer.driver || printer.DriverName || "").trim();
+  const port = String(printer.port || printer.port_name || printer.PortName || "").trim();
+  if (name && VIRTUAL_PRINTER_NAME_RE.test(name)) return true;
+  if (driver && VIRTUAL_PRINTER_NAME_RE.test(driver)) return true;
+  if (port && VIRTUAL_PRINTER_PORT_RE.test(port)) return true;
+  return false;
+}
+
 export class WindowsPrintDriver {
   constructor({ sumatraPath = "SumatraPDF.exe" } = {}) {
     this.sumatraPath = sumatraPath;
@@ -281,29 +301,33 @@ export class WindowsPrintDriver {
     const out = await runExec("powershell.exe", ["-NoProfile", "-Command", ps], 20000);
     const parsed = out.trim() ? JSON.parse(out) : [];
     const rows = Array.isArray(parsed) ? parsed : [parsed];
-    return rows.map((r, idx) => ({
-      name: String(r.Name),
-      model: String(r.DriverName || "Windows Printer"),
-      supports_color: /color|colour|inkjet|pixma|ecotank|laserjet pro.*c/i.test(`${r.Name} ${r.DriverName}`),
-      supports_duplex: /duplex|d\b/i.test(`${r.Name} ${r.DriverName}`),
-      supported_paper_sizes: ["A4", "LETTER", "LEGAL"],
-      priority: (idx + 1) * 10,
-      enabled: true,
-    }));
+    return rows
+      .filter((r) => r && r.Name && !isVirtualPrinter({ name: r.Name, driver: r.DriverName, port: r.PortName }))
+      .map((r, idx) => ({
+        name: String(r.Name),
+        model: String(r.DriverName || "Windows Printer"),
+        supports_color: /color|colour|inkjet|pixma|ecotank|laserjet pro.*c/i.test(`${r.Name} ${r.DriverName}`),
+        supports_duplex: /duplex|d\b/i.test(`${r.Name} ${r.DriverName}`),
+        supported_paper_sizes: ["A4", "LETTER", "LEGAL"],
+        priority: (idx + 1) * 10,
+        enabled: true,
+      }));
   }
 
   async readTelemetry(printerNames) {
     if (process.platform !== "win32") return [];
+    const realNames = (printerNames || []).filter((n) => n && !isVirtualPrinter(n));
+    if (!realNames.length) return [];
     const script = "$wmi = Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue; Get-Printer | ForEach-Object { $p = $_; $n = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue).Count; $w = $wmi | Where-Object { $_.Name -eq $p.Name } | Select-Object -First 1; $err = [int]($w.DetectedErrorState); $detail = @{ 3 = 'Low paper'; 4 = 'Out of paper'; 5 = 'Low toner'; 6 = 'Out of toner'; 7 = 'Door open'; 8 = 'Paper jam'; 9 = 'Offline'; 10 = 'Service requested'; 11 = 'Output bin full' }[$err]; $printerStatus = 'Unknown'; if ($w) { $wmiStatus = [int]$w.PrinterStatus; $mappedStatus = @{ 3 = 'Idle'; 4 = 'Printing'; 5 = 'Warmup'; 6 = 'Stopped Printing'; 7 = 'Offline' }[$wmiStatus]; if (-not $mappedStatus) { $mappedStatus = 'Unknown' }; $printerStatus = $mappedStatus }; [pscustomobject]@{ name = $p.Name; printer_status = $printerStatus; work_offline = [bool]$p.WorkOffline; detected_error = [string]$detail; queue_length = [int]$n } } | ConvertTo-Json -Compress";
     try {
       const out = await runExec("powershell.exe", ["-NoProfile", "-Command", script], 20000);
       const parsed = out.trim() ? JSON.parse(out) : [];
       const rows = Array.isArray(parsed) ? parsed : [parsed];
       return rows
-        .filter((r) => printerNames.includes(String(r.name)))
+        .filter((r) => realNames.includes(String(r.name)))
         .map((r) => normalizePrinterTelemetry(r));
     } catch {
-      return printerNames.map((name) =>
+      return realNames.map((name) =>
         normalizePrinterTelemetry({ name, printer_status: "Unknown", detected_error: "" }),
       );
     }

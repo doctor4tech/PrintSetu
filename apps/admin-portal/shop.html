@@ -940,6 +940,11 @@
       return { state: online ? "ONLINE" : "OFFLINE", pill: online ? "ONLINE" : "OFFLINE", ag };
     }
 
+    const VIRTUAL_PRINTER_RE = /(?:^fax(?:\s*\(copy\s*\d+\))?$|\bmicrosoft print to pdf\b|\bmicrosoft xps document writer\b|\bxps document writer\b|\bsend to onenote\b|\bonenote(?:\s*\(desktop\)|\s*for windows(?:\s*\d+)?|\s*\d+)?\b|\bmicrosoft shared fax\b|\bpc[-\s]?fax\b|\blan[-\s]?fax\b|\badobe pdf\b|\bfoxit.*pdf\b|\bcutepdf\b|\bpdfcreator\b|\bbullzip\b|\bdopdf\b|\bprimopdf\b|\bnitro pdf\b|\banydesk printer\b|\bteamviewer printer\b|\bsnagit\b|\bwebex document loader\b|\bevernote\b|\bpdf writer\b|\bpdf printer\b|\bvirtual printer\b)/i;
+    function isVirtualPrinterName(name) {
+      return VIRTUAL_PRINTER_RE.test(String(name || "").trim());
+    }
+
     function renderAgentStatusUi() {
       if (!activeTenant || !activeBranch) return;
       const agInfo = agentOnlineStatus();
@@ -959,12 +964,13 @@
       if ($("agent-status-box")) {
         if (agInfo.ag) {
           $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
+          const realPrinters = (agInfo.ag.last_printers || []).filter((n) => !isVirtualPrinterName(n));
           const detail = agInfo.ag.last_seen_at
             ? ` · Last seen ${new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN")}`
             : ` · Never connected yet — open PrintSetu PC Agent → paste key → Connect Now`;
           $("agent-status-box").textContent = `${agInfo.ag.label} (${agInfo.ag.key_prefix}…) is ${agInfo.state}` +
             (agInfo.ag.last_version ? ` · v${agInfo.ag.last_version}` : "") +
-            (agInfo.ag.last_printers?.length ? ` · Printers: ${agInfo.ag.last_printers.join(", ")}` : "") +
+            (realPrinters.length ? ` · Printers: ${realPrinters.join(", ")}` : "") +
             detail;
         } else {
           $("agent-status-box").className = "msg warn";
@@ -1130,7 +1136,8 @@
         }).join("");
       }
 
-      $("pr-grid").innerHTML = printersCache.map((p) => {
+      const realPrinters = printersCache.filter((p) => !isVirtualPrinterName(p.printer_name));
+      $("pr-grid").innerHTML = realPrinters.map((p) => {
         const lvl = (v) => (v === null || v === undefined ? "—" : v + "%");
         const supplies = (p.paper_level_percent == null && p.toner_level_percent == null && p.ink_level_percent == null)
           ? "Status unavailable"
@@ -1143,14 +1150,14 @@
           <div class="mut">Queue: <b>${p.queue_length || 0}</b> · ${esc(supplies)}</div>
           ${p.alerts?.length ? `<div class="mut" style="color:#b91c1c;margin-top:3px">${esc(p.alerts.join(", "))}</div>` : ""}
         </div>`;
-      }).join("") || `<div class="mut">No printer telemetry yet — pair your Windows PC Agent to see live printers.</div>`;
+      }).join("") || `<div class="mut">No physical printers detected yet — connect a real printer on your Windows PC.</div>`;
     }
 
     async function loadQueue(quiet = false) {
       try {
         const res = await callFn("queue-list", { tenant_id: activeTenant.id });
         ordersCache = res.orders || [];
-        printersCache = res.printers || [];
+        printersCache = (res.printers || []).filter((p) => !isVirtualPrinterName(p.printer_name));
         if (Array.isArray(res.agents) && session) {
           session.agents = res.agents;
           renderAgentStatusUi();

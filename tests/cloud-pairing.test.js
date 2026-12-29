@@ -174,8 +174,9 @@ test("Live agent status refresh and remember-me persistence are wired without pl
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const local = readFileSync("apps/admin-portal/index.html", "utf8");
 
-  // queue-list returns active agents and agent-poll uses explicit conflict target
-  assert.match(api, /return json\(\{ orders: orders \|\| \[\], printers: printers \|\| \[\], agents: agents \|\| \[\] \}\)/);
+  // queue-list returns active agents (with virtual printers filtered) and agent-poll uses explicit conflict target
+  assert.match(api, /printers:\s*\(printers \|\| \[\]\)\.filter\(\(p\) => !isVirtualPrinter\(p\.printer_name\)\)/);
+  assert.match(api, /agents:\s*\(agents \|\| \[\]\)\.map/);
   assert.match(api, /onConflict: "branch_id,printer_name"/);
 
   // shop.html refreshes agents inside loadQueue and uses 120s window
