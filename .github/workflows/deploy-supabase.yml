@@ -49,7 +49,7 @@ jobs:
       - name: Deploy printsetu-api Edge Function (verify_jwt=false)
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: v3.8.0
 
       - name: Push Edge Function
         run: |
