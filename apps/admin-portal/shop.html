@@ -125,6 +125,10 @@
     .feat-badge{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
     .feat-badge.live{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
     .feat-badge.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+    .feat-badge.lock{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
+    .feat-btn.locked{opacity:.72;background:#f8fafc;border-style:dashed}
+    .feat-btn.locked:hover{border-color:#94a3b8}
+    .chip.locked{opacity:.68;background:#f8fafc;border-style:dashed;color:#64748b}
     .feat-name{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25}
     .feat-desc{font-size:11.8px;color:var(--mut);line-height:1.35}
 
@@ -428,6 +432,12 @@
           <span class="mut" id="tools-target-badge" style="font-weight:600;color:var(--brand)">🖨 Direct print to counter</span>
         </div>
         <div style="padding:10px">
+          <div id="tools-locked-box" class="msg warn hidden" style="text-align:center;padding:24px 16px;margin-bottom:10px">
+            <div style="font-size:28px;margin-bottom:6px">🔒</div>
+            <b id="tools-locked-title" style="font-size:15px">Tool Not Included in Current Plan</b>
+            <p class="mut" style="margin:6px 0 12px" id="tools-locked-desc">Upgrade your subscription plan to unlock this feature.</p>
+            <button type="button" class="btn sm ok" onclick="window.__openUpgradeFromLock()">View Plans &amp; Upgrade</button>
+          </div>
           <iframe id="shop-tools-frame" title="PrintSetu Print Tools" style="width:100%;min-height:820px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
         </div>
       </section>
@@ -941,6 +951,7 @@
         $("fb-agent").textContent = agInfo.state === "ONLINE" ? "Online" : agInfo.ag ? "Offline" : "Not paired";
         $("fb-agent").className = "feat-badge " + (agInfo.state === "ONLINE" ? "live" : "warn");
       }
+      applyShopFeatureEntitlements();
 
       if (agInfo.ag) {
         $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
@@ -1287,6 +1298,73 @@
       } catch (err) { toast(err.message, "err"); }
     };
 
+    const SHOP_FEAT_LABELS = [
+      ["live_queue", "Live Queue"],
+      ["qr_poster", "QR Poster"],
+      ["print_tools_doc", "Doc / Photo"],
+      ["print_tools_id", "ID Card"],
+      ["print_tools_pp", "Passport"],
+      ["print_tools_tpl", "Templates"],
+      ["print_tools_pdf", "PDF Tools"],
+      ["pc_agent", "PC Agent"],
+      ["custom_branding", "Custom Logo"],
+      ["loyalty", "Loyalty"],
+    ];
+    const TOOL_FKEY = {
+      doc: "print_tools_doc",
+      id: "print_tools_id",
+      pp: "print_tools_pp",
+      tpl: "print_tools_tpl",
+      pdf: "print_tools_pdf",
+    };
+    function hasFeature(key) {
+      const f = activeTenant?.effective_features;
+      if (f && typeof f[key] === "boolean") return f[key];
+      const pf = activeTenant?.ps_plans?.features;
+      if (pf && typeof pf[key] === "boolean") return pf[key];
+      return key !== "loyalty";
+    }
+    function applyShopFeatureEntitlements() {
+      const tileMap = {
+        queue: ["live_queue"],
+        qr: ["qr_poster"],
+        agent: ["pc_agent"],
+        tools: ["print_tools_doc", "print_tools_id", "print_tools_pp", "print_tools_tpl", "print_tools_pdf"],
+      };
+      for (const [openKey, reqKeys] of Object.entries(tileMap)) {
+        const btn = document.querySelector(`#shop-feat-grid .feat-btn[data-open="${openKey}"]`);
+        if (!btn) continue;
+        const allowedCnt = reqKeys.filter(hasFeature).length;
+        const unlocked = allowedCnt > 0;
+        btn.classList.toggle("locked", !unlocked);
+        const badge = btn.querySelector(".feat-badge");
+        if (openKey === "tools" && badge) {
+          badge.textContent = unlocked ? `${allowedCnt}/${reqKeys.length} tools` : "🔒 Plan";
+          badge.className = "feat-badge " + (unlocked ? "" : "lock");
+        } else if (!unlocked && badge) {
+          badge.textContent = "🔒 Plan";
+          badge.className = "feat-badge lock";
+        }
+      }
+      document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
+        const t = c.dataset.tool;
+        const ok = hasFeature(TOOL_FKEY[t]);
+        c.classList.toggle("locked", !ok);
+        if (!c.dataset.baseLabel) c.dataset.baseLabel = c.textContent;
+        c.textContent = ok ? c.dataset.baseLabel : `🔒 ${c.dataset.baseLabel}`;
+      });
+      const canLogo = hasFeature("custom_branding");
+      const logoLbl = document.querySelector('label[for="s-logo-file"]');
+      const logoInp = $("s-logo-file");
+      if (logoInp) logoInp.disabled = !canLogo;
+      if (logoLbl) {
+        logoLbl.style.opacity = canLogo ? "1" : "0.5";
+        logoLbl.style.pointerEvents = canLogo ? "auto" : "none";
+        logoLbl.textContent = canLogo ? "Upload Logo" : "🔒 Logo (Upgrade)";
+      }
+    }
+    window.__openUpgradeFromLock = () => openShopFeature("billing");
+
     // Billing & Plan upgrades
     async function loadBilling() {
       try {
@@ -1297,6 +1375,10 @@
         const paidPlans = (pRes.plans || []).filter((p) => p.is_active && p.id !== "trial");
         $("plans-grid").innerHTML = paidPlans.map((p) => {
           const isCur = activeTenant.plan_id === p.id;
+          const fHtml = SHOP_FEAT_LABELS.map(([k, lbl]) => {
+            const on = p.features && typeof p.features[k] === "boolean" ? p.features[k] : (k !== "loyalty");
+            return `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:${on ? "var(--ok-bg)" : "#f1f5f9"};color:${on ? "var(--ok)" : "#64748b"};${on ? "" : "text-decoration:line-through"}">${on ? "✓" : "✕"} ${esc(lbl)}</span>`;
+          }).join("");
           return `<div class="plan-card ${isCur ? "current" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <b style="font-size:15px">${esc(p.name)}</b>
@@ -1304,7 +1386,8 @@
             </div>
             <div class="plan-price num">${fmt(p.price_monthly_paise)} <small>/ mo</small></div>
             <div class="mut num">${fmt(p.price_yearly_paise)}/yr · ${fmtInt(p.max_jobs_per_month)} jobs/mo · ${p.max_branches} branch(es) · ${p.max_printers} printers</div>
-            <div class="row" style="margin-top:8px">
+            <div style="margin-top:8px;line-height:1.6">${fHtml}</div>
+            <div class="row" style="margin-top:10px">
               <button type="button" class="btn sm" style="flex:1" onclick="window.__reqPlan('${esc(p.id)}','MONTHLY')">Monthly</button>
               <button type="button" class="btn sec sm" style="flex:1" onclick="window.__reqPlan('${esc(p.id)}','YEARLY')">Yearly</button>
             </div>
@@ -1346,6 +1429,22 @@
     // Embedded Print Tools switcher (explicit index.html so Capacitor Android WebView always loads it!)
     function openShopTool(tool) {
       const frame = $("shop-tools-frame");
+      const lockBox = $("tools-locked-box");
+      document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.tool === tool);
+      });
+      if (!hasFeature(TOOL_FKEY[tool])) {
+        frame.classList.add("hidden");
+        if (lockBox) {
+          lockBox.classList.remove("hidden");
+          const label = SHOP_FEAT_LABELS.find(([k]) => k === TOOL_FKEY[tool])?.[1] || "This tool";
+          $("tools-locked-title").textContent = `${label} is locked on your ${activeTenant?.ps_plans?.name || activeTenant?.plan_id || "current"} plan`;
+          $("tools-locked-desc").textContent = "Upgrade your subscription plan (or ask Admin) to unlock this print tool.";
+        }
+        return;
+      }
+      lockBox?.classList.add("hidden");
+      frame.classList.remove("hidden");
       const baseTools = isAndroidApp ? "../customer/index.html" : "../index.html";
       const sc = activeBranch?.short_code || "";
       const qSc = sc ? `&c=${encodeURIComponent(sc)}` : "";
@@ -1358,9 +1457,6 @@
         frame.dataset.tool = tool;
         frame.dataset.sc = sc;
       }
-      document.querySelectorAll("#tool-switcher .chip").forEach((c) => {
-        c.classList.toggle("active", c.dataset.tool === tool);
-      });
     }
     window.addEventListener("message", (ev) => {
       if (ev.data?.type === "printsetu-order-sent") {
@@ -1384,11 +1480,26 @@
     };
     const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "settings", "billing", "updates"];
     function openShopFeature(key) {
+      const tileReq = {
+        queue: ["live_queue"],
+        qr: ["qr_poster"],
+        agent: ["pc_agent"],
+        tools: ["print_tools_doc", "print_tools_id", "print_tools_pp", "print_tools_tpl", "print_tools_pdf"],
+      };
+      if (tileReq[key] && !tileReq[key].some(hasFeature)) {
+        toast(`"${SHOP_FEAT_TITLES[key] || key}" is locked on your current plan. Upgrade below to unlock!`, "err");
+        key = "billing";
+      }
       $("shop-home").classList.add("hidden");
       $("shop-back-bar").classList.remove("hidden");
       $("shop-feat-title").textContent = SHOP_FEAT_TITLES[key] || "Feature";
       ALL_SHOP_TABS.forEach((t) => $("tab-" + t)?.classList.toggle("hidden", t !== key));
-      if (key === "tools" && !$("shop-tools-frame").dataset.tool) openShopTool("doc");
+      if (key === "tools") {
+        const firstOk = ["doc", "pdf", "id", "pp", "tpl"].find((t) => hasFeature(TOOL_FKEY[t])) || "doc";
+        if (!$("shop-tools-frame").dataset.tool || !hasFeature(TOOL_FKEY[$("shop-tools-frame").dataset.tool])) {
+          openShopTool(firstOk);
+        }
+      }
       if (key === "qr") renderPoster();
       if (key === "billing") loadBilling();
       if (key === "updates") {

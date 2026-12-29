@@ -171,6 +171,21 @@
       .tab-btn{flex:1 0 auto;justify-content:center;padding:8px 12px}
     }
 
+    /* ── Feature Entitlement Chips & Editor ── */
+    .fchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+    .fchip{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
+    .fchip.on{background:var(--ok-bg);color:var(--ok)}
+    .fchip.off{background:#f1f5f9;color:#64748b;text-decoration:line-through}
+    .fchip.ovr{background:#ede9fe;color:#5b21b6}
+    .feat-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;margin-top:6px}
+    .feat-check{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;margin:0}
+    .feat-check input{width:auto;margin:0;accent-color:var(--brand)}
+    .ovr-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;padding-right:2px;margin-top:6px}
+    .ovr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);flex-wrap:wrap}
+    .ovr-row b{font-size:12.5px;display:block}
+    .ovr-row small{font-size:11px;color:var(--mut)}
+    .ovr-row select{width:auto;min-width:130px;padding:6px 8px;font-size:12px}
+
     /* ── Plans Grid ── */
     .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:16px}
     .plan-card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--surface);display:flex;flex-direction:column;gap:10px;transition:box-shadow .15s,border-color .15s}
@@ -358,9 +373,34 @@
           <div><label for="pm-st">Max Staff</label><input id="pm-st" type="number" min="1" required></div>
           <div><label for="pm-pr">Max Printers</label><input id="pm-pr" type="number" min="1" required></div>
         </div>
+        <label style="margin-top:14px">Allowed Features for This Plan</label>
+        <div class="mut" style="font-size:11.5px">Toggle which tools &amp; features shops on this plan can access (e.g. limit Trial to core features).</div>
+        <div class="feat-check-grid" id="pm-features"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
           <button type="button" class="btn sec" id="pm-cancel">Cancel</button>
           <button type="submit" class="btn">Save Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PER-SHOP FEATURE OVERRIDES MODAL -->
+  <div id="feat-modal" class="modal-bg hidden">
+    <div class="modal" style="max-width:540px">
+      <div class="modal-head">
+        <h3 id="fm-title">Shop Features</h3>
+        <button type="button" class="btn sec sm icon" id="fm-close" aria-label="Close">✕</button>
+      </div>
+      <div class="mut" id="fm-sub" style="margin-bottom:6px">—</div>
+      <form id="fm-form">
+        <input type="hidden" id="fm-id">
+        <div class="ovr-list" id="fm-list"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:16px">
+          <button type="button" class="btn sec sm" id="fm-reset">Reset All to Plan</button>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn sec" id="fm-cancel">Cancel</button>
+            <button type="submit" class="btn ok" id="fm-save">Save Overrides</button>
+          </div>
         </div>
       </form>
     </div>
@@ -522,6 +562,24 @@
       return `<span class="pill ${online ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${label}</span>`;
     }
 
+    const FEATURE_DEFS = [
+      { key: "live_queue", label: "Live Queue", short: "Queue", def: true },
+      { key: "qr_poster", label: "QR Standee Poster", short: "QR Poster", def: true },
+      { key: "print_tools_doc", label: "Tool: Document / Photo", short: "Doc/Photo", def: true },
+      { key: "print_tools_id", label: "Tool: ID Card Scanner", short: "ID Card", def: true },
+      { key: "print_tools_pp", label: "Tool: Passport Photo", short: "Passport", def: true },
+      { key: "print_tools_tpl", label: "Tool: Templates", short: "Templates", def: true },
+      { key: "print_tools_pdf", label: "Tool: PDF Tools", short: "PDF Tools", def: true },
+      { key: "pc_agent", label: "Windows PC Agent", short: "PC Agent", def: true },
+      { key: "custom_branding", label: "Custom Shop Logo", short: "Logo", def: true },
+      { key: "loyalty", label: "Loyalty Rewards", short: "Loyalty", def: false },
+    ];
+    function planFeatVal(planFeatures, key) {
+      if (planFeatures && typeof planFeatures[key] === "boolean") return planFeatures[key];
+      const d = FEATURE_DEFS.find((x) => x.key === key);
+      return d ? d.def : true;
+    }
+
     function planSelectHtml(t) {
       return `<select aria-label="Change plan" style="min-width:130px;padding:6px 8px;font-size:12px" onchange="window.updateTenant('${esc(t.id)}',{plan_id:this.value})">
         ${plans.map((p) => `<option value="${esc(p.id)}" ${t.plan_id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
@@ -529,8 +587,12 @@
     }
 
     function tenantActionsHtml(t) {
+      const ovrCount = t.feature_overrides && typeof t.feature_overrides === "object"
+        ? Object.keys(t.feature_overrides).filter((k) => typeof t.feature_overrides[k] === "boolean").length
+        : 0;
       return `
         <button type="button" class="btn sm ok" onclick="window.openRenew('${esc(t.id)}')">↻ Renew</button>
+        <button type="button" class="btn sm sec" onclick="window.openTenantFeatures('${esc(t.id)}')">⚙ Features${ovrCount ? ` (${ovrCount})` : ""}</button>
         <button type="button" class="btn sm sec" onclick="window.updateTenant('${esc(t.id)}',{extend_days:14})">+14d</button>
         ${t.status !== "SUSPENDED"
           ? `<button type="button" class="btn sm danger" onclick="window.updateTenant('${esc(t.id)}',{status:'SUSPENDED'})">Suspend</button>`
@@ -561,12 +623,15 @@
         const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
         const barCls = pct >= 100 ? "full" : pct >= 80 ? "high" : "";
         const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
+        const ovrCount = t.feature_overrides && typeof t.feature_overrides === "object"
+          ? Object.keys(t.feature_overrides).filter((k) => typeof t.feature_overrides[k] === "boolean").length : 0;
         return `<tr>
           <td>
             <div class="shop-name">${esc(t.name)}</div>
             <div class="shop-meta">
               ${qr ? `<a class="qr-chip" href="../?c=${encodeURIComponent(qr)}" target="_blank" rel="noopener">QR: ${esc(qr)} ↗</a>` : ""}
               <span>${esc(t.slug)}</span>
+              ${ovrCount ? `<span class="fchip ovr">${ovrCount} custom</span>` : ""}
             </div>
           </td>
           <td>${planSelectHtml(t)}</td>
@@ -584,6 +649,8 @@
         const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
         const barCls = pct >= 100 ? "full" : pct >= 80 ? "high" : "";
         const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
+        const ovrCount = t.feature_overrides && typeof t.feature_overrides === "object"
+          ? Object.keys(t.feature_overrides).filter((k) => typeof t.feature_overrides[k] === "boolean").length : 0;
         return `<article class="m-card">
           <div class="m-card-head">
             <div style="min-width:0">
@@ -591,6 +658,7 @@
               <div class="shop-meta">
                 ${qr ? `<a class="qr-chip" href="../?c=${encodeURIComponent(qr)}" target="_blank" rel="noopener">QR: ${esc(qr)} ↗</a>` : ""}
                 <span>${esc(t.slug)}</span>
+                ${ovrCount ? `<span class="fchip ovr">${ovrCount} custom</span>` : ""}
               </div>
             </div>
             <span class="pill ${esc(t.status)}"><span class="dot"></span>${esc(t.status)}</span>
@@ -624,6 +692,12 @@
             <div><b>${fmtInt(p.max_branches)}</b> branch(es)</div>
             <div><b>${fmtInt(p.max_staff)}</b> staff</div>
             <div><b>${fmtInt(p.max_printers)}</b> printers</div>
+          </div>
+          <div class="fchips">
+            ${FEATURE_DEFS.map((f) => {
+              const on = planFeatVal(p.features, f.key);
+              return `<span class="fchip ${on ? "on" : "off"}">${on ? "✓" : "✕"} ${esc(f.short)}</span>`;
+            }).join("")}
           </div>
         </div>`).join("") || `<div class="empty"><b>No plans found</b></div>`;
     }
@@ -780,11 +854,19 @@
       $("pm-br").value = p.max_branches;
       $("pm-st").value = p.max_staff;
       $("pm-pr").value = p.max_printers;
+      $("pm-features").innerHTML = FEATURE_DEFS.map((f) => {
+        const checked = planFeatVal(p.features, f.key) ? "checked" : "";
+        return `<label class="feat-check"><input type="checkbox" data-fkey="${esc(f.key)}" ${checked}> <span>${esc(f.label)}</span></label>`;
+      }).join("");
       $("plan-modal").classList.remove("hidden");
     };
     $("pm-close").onclick = $("pm-cancel").onclick = () => $("plan-modal").classList.add("hidden");
     $("pm-form").onsubmit = async (e) => {
       e.preventDefault();
+      const features = {};
+      $("pm-features").querySelectorAll("input[data-fkey]").forEach((cb) => {
+        features[cb.dataset.fkey] = Boolean(cb.checked);
+      });
       try {
         await callFn("admin-plan-upsert", {
           plan: {
@@ -796,12 +878,66 @@
             max_branches: Number($("pm-br").value),
             max_staff: Number($("pm-st").value),
             max_printers: Number($("pm-pr").value),
+            features,
           },
         });
         $("plan-modal").classList.add("hidden");
-        toast("Plan updated!");
+        toast("Plan & features updated!");
         loadAll();
       } catch (err) { toast(err.message, "err"); }
+    };
+
+    window.openTenantFeatures = (id) => {
+      const t = tenants.find((x) => x.id === id);
+      if (!t) return;
+      const plan = plans.find((p) => p.id === t.plan_id) || t.ps_plans || {};
+      const ovr = (t.feature_overrides && typeof t.feature_overrides === "object") ? t.feature_overrides : {};
+      $("fm-id").value = t.id;
+      $("fm-title").textContent = "Features — " + (t.name || "Shop");
+      $("fm-sub").textContent = `Plan: ${plan.name || t.plan_id} (${t.status}). Choose "Inherit plan" to follow the plan, or override for this shop only.`;
+      $("fm-list").innerHTML = FEATURE_DEFS.map((f) => {
+        const pVal = planFeatVal(plan.features, f.key);
+        const cur = typeof ovr[f.key] === "boolean" ? (ovr[f.key] ? "allow" : "block") : "inherit";
+        return `<div class="ovr-row">
+          <div>
+            <b>${esc(f.label)}</b>
+            <small>Plan default: <strong style="color:${pVal ? "var(--ok)" : "var(--mut)"}">${pVal ? "Allowed" : "Locked"}</strong></small>
+          </div>
+          <select data-okey="${esc(f.key)}" aria-label="${esc(f.label)}">
+            <option value="inherit" ${cur === "inherit" ? "selected" : ""}>Inherit plan</option>
+            <option value="allow" ${cur === "allow" ? "selected" : ""}>✓ Always allow</option>
+            <option value="block" ${cur === "block" ? "selected" : ""}>🔒 Block</option>
+          </select>
+        </div>`;
+      }).join("");
+      $("feat-modal").classList.remove("hidden");
+    };
+    $("fm-close").onclick = $("fm-cancel").onclick = () => $("feat-modal").classList.add("hidden");
+    $("fm-reset").onclick = () => {
+      $("fm-list").querySelectorAll("select[data-okey]").forEach((s) => { s.value = "inherit"; });
+    };
+    $("fm-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $("fm-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      const overrides = {};
+      $("fm-list").querySelectorAll("select[data-okey]").forEach((s) => {
+        if (s.value === "allow") overrides[s.dataset.okey] = true;
+        else if (s.value === "block") overrides[s.dataset.okey] = false;
+      });
+      try {
+        await callFn("admin-tenant-update", {
+          tenant_id: $("fm-id").value,
+          feature_overrides: overrides,
+        });
+        $("feat-modal").classList.add("hidden");
+        toast("Shop feature overrides saved!");
+        await loadAll();
+      } catch (err) {
+        toast(err.message, "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "Save Overrides";
+      }
     };
 
     $("t-search").addEventListener("input", renderTenants);

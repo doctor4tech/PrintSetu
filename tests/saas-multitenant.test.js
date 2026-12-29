@@ -172,3 +172,36 @@ test("Windows cloud-polling agent claims a job over HTTPS, downloads signed file
   assert.equal(mockDriver.history.length, 1);
   assert.deepEqual(calls.map((c) => c.action), ["agent-poll", "agent-report"]);
 });
+
+test("Subscription plan feature controls and per-shop overrides are wired across DB, API, Admin, Shop, and Customer portals", () => {
+  const mig = readFileSync("supabase/migrations/20261229000500_printsetu_plan_features.sql", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+
+  assert.match(mig, /feature_overrides/);
+  assert.match(mig, /"print_tools_id":\s*false/);
+  assert.match(mig, /"print_tools_pp":\s*false/);
+  assert.match(mig, /"print_tools_tpl":\s*false/);
+
+  assert.match(api, /function sanitizeFeatureMap/);
+  assert.match(api, /function resolveEffectiveFeatures/);
+  assert.match(api, /effective_features:/);
+  assert.match(api, /patch\.feature_overrides/);
+  assert.match(api, /Custom Shop Logo is not included in your current plan/);
+  assert.match(api, /Windows PC Agent pairing is not included in your current plan/);
+
+  assert.match(sa, /id="pm-features"/);
+  assert.match(sa, /id="feat-modal"/);
+  assert.match(sa, /window\.openTenantFeatures/);
+  assert.match(sa, /feature_overrides:/);
+
+  assert.match(shop, /function applyShopFeatureEntitlements/);
+  assert.match(shop, /id="tools-locked-box"/);
+  assert.match(shop, /hasFeature/);
+
+  assert.match(cust, /function applyShopFeatures/);
+  assert.match(cust, /TOOL_FEATURE_MAP/);
+});
+

@@ -93,6 +93,51 @@ function safeFileName(raw: string): string {
   return String(raw || "document.pdf").replace(/[^a-zA-Z0-9._\- ]/g, "_").slice(0, 120) || "document.pdf";
 }
 
+const FEATURE_KEYS = [
+  "live_queue",
+  "qr_poster",
+  "print_tools_doc",
+  "print_tools_id",
+  "print_tools_pp",
+  "print_tools_tpl",
+  "print_tools_pdf",
+  "pc_agent",
+  "custom_branding",
+  "loyalty",
+] as const;
+
+const DEFAULT_FEATURES: Record<string, boolean> = {
+  live_queue: true,
+  qr_poster: true,
+  print_tools_doc: true,
+  print_tools_id: true,
+  print_tools_pp: true,
+  print_tools_tpl: true,
+  print_tools_pdf: true,
+  pc_agent: true,
+  custom_branding: true,
+  loyalty: false,
+};
+
+function sanitizeFeatureMap(raw: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const obj = raw as Record<string, unknown>;
+  for (const k of FEATURE_KEYS) {
+    if (typeof obj[k] === "boolean") out[k] = obj[k] as boolean;
+  }
+  return out;
+}
+
+function resolveEffectiveFeatures(planFeatures: unknown, tenantOverrides: unknown): Record<string, boolean> {
+  const merged: Record<string, boolean> = { ...DEFAULT_FEATURES };
+  const pf = sanitizeFeatureMap(planFeatures);
+  const to = sanitizeFeatureMap(tenantOverrides);
+  for (const [k, v] of Object.entries(pf)) merged[k] = v;
+  for (const [k, v] of Object.entries(to)) merged[k] = v;
+  return merged;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "POST required." }, 405);
@@ -184,22 +229,27 @@ Deno.serve(async (req) => {
       if (!code) return json({ error: "Shop QR short_code is required." }, 400);
       const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
       if (!branch) return json({ error: "Print shop counter not found." }, 404);
-      const { data: tenant } = await admin.from("ps_tenants").select("id,name,slug,status,trial_ends_at,subscription_ends_at,brand_color,logo_path,address,contact_phone,loyalty_enabled,currency").eq("id", branch.tenant_id).single();
+      const { data: tenant } = await admin.from("ps_tenants")
+        .select("id,name,slug,status,plan_id,trial_ends_at,subscription_ends_at,brand_color,logo_path,address,contact_phone,loyalty_enabled,currency,feature_overrides,ps_plans(features)")
+        .eq("id", branch.tenant_id).single();
       if (!tenant) return json({ error: "Shop not found." }, 404);
       const sub = isSubscriptionActive(tenant);
+      const planObj = (tenant as Record<string, unknown>).ps_plans as { features?: unknown } | null;
+      const effectiveFeatures = resolveEffectiveFeatures(planObj?.features, (tenant as Record<string, unknown>).feature_overrides);
       const { data: services } = await admin.from("ps_extra_services").select("service_key,label,price_paise,price_unit").eq("branch_id", branch.id).eq("enabled", true).order("sort_order");
       return json({
         shop: {
           name: tenant.name,
           brand_color: tenant.brand_color,
-          logo_url: tenant.logo_path || null,
+          logo_url: effectiveFeatures.custom_branding ? (tenant.logo_path || null) : null,
           address: tenant.address,
           contact_phone: tenant.contact_phone,
-          loyalty_enabled: tenant.loyalty_enabled,
+          loyalty_enabled: Boolean(tenant.loyalty_enabled) && Boolean(effectiveFeatures.loyalty),
           currency: tenant.currency,
           accepting_orders: sub.ok && branch.is_open,
           closed_reason: !sub.ok ? sub.reason : !branch.is_open ? "This counter is currently closed." : null,
         },
+        features: effectiveFeatures,
         branch: { id: branch.id, short_code: branch.short_code, name: branch.name, is_open: branch.is_open, default_expire_minutes: branch.default_expire_minutes },
         pricing: { rates_paise: branch.pricing_config?.rates_paise || DEFAULT_RATES_PAISE, tax_rate_bps: branch.pricing_config?.tax_rate_bps || 0, minimum_order_paise: branch.pricing_config?.minimum_order_paise || 0 },
         services: services || [],
@@ -542,12 +592,24 @@ Deno.serve(async (req) => {
       if (!user) return json({ error: "Authentication required." }, 401);
       const { data: pa } = await admin.from("ps_platform_admins").select("role_code,full_name").eq("user_id", user.id).eq("is_active", true).maybeSingle();
       const { data: memberships } = await admin.from("ps_tenant_users").select("*, ps_tenants(*, ps_plans(*))").eq("user_id", user.id).eq("is_active", true);
-      const tenantIds = (memberships || []).map((m) => m.tenant_id);
+      const enrichedMemberships = (memberships || []).map((m) => {
+        const t = (m as Record<string, unknown>).ps_tenants as Record<string, unknown> | null;
+        if (!t) return m;
+        const p = t.ps_plans as { features?: unknown } | null;
+        return {
+          ...m,
+          ps_tenants: {
+            ...t,
+            effective_features: resolveEffectiveFeatures(p?.features, t.feature_overrides),
+          },
+        };
+      });
+      const tenantIds = enrichedMemberships.map((m) => m.tenant_id);
       const { data: branches } = tenantIds.length ? await admin.from("ps_branches").select("*").in("tenant_id", tenantIds) : { data: [] };
       const { data: agents } = tenantIds.length
         ? await admin.from("ps_agent_keys").select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers").in("tenant_id", tenantIds).is("revoked_at", null)
         : { data: [] };
-      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: memberships || [], branches: branches || [], agents: agents || [] });
+      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: enrichedMemberships, branches: branches || [], agents: agents || [] });
     }
 
     if (action === "branch-update-settings") {
@@ -595,6 +657,12 @@ Deno.serve(async (req) => {
         if (input.logo_url === null || input.logo_url === "") {
           tenantPatch.logo_path = null;
         } else if (typeof input.logo_url === "string") {
+          const { data: tFeat } = await admin.from("ps_tenants").select("feature_overrides, ps_plans(features)").eq("id", auth.membership.tenant_id).single();
+          const tPlan = (tFeat as Record<string, unknown> | null)?.ps_plans as { features?: unknown } | null;
+          const eff = resolveEffectiveFeatures(tPlan?.features, (tFeat as Record<string, unknown> | null)?.feature_overrides);
+          if (!eff.custom_branding) {
+            return json({ error: "Custom Shop Logo is not included in your current plan. Upgrade to unlock branding." }, 403);
+          }
           if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(input.logo_url) && input.logo_url.length <= 200000) {
             tenantPatch.logo_path = input.logo_url;
           } else {
@@ -633,6 +701,12 @@ Deno.serve(async (req) => {
     if (action === "agent-key-create") {
       const auth = await requireTenantMember(String(input.tenant_id || ""), ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
       if ("error" in auth) return auth.error;
+      const { data: tFeat } = await admin.from("ps_tenants").select("feature_overrides, ps_plans(features)").eq("id", auth.membership.tenant_id).single();
+      const tPlan = (tFeat as Record<string, unknown> | null)?.ps_plans as { features?: unknown } | null;
+      const eff = resolveEffectiveFeatures(tPlan?.features, (tFeat as Record<string, unknown> | null)?.feature_overrides);
+      if (!eff.pc_agent) {
+        return json({ error: "Windows PC Agent pairing is not included in your current plan. Upgrade to unlock." }, 403);
+      }
       const rawKey = randomToken("pst_");
       const keyHash = await sha256Hex(rawKey);
       const branchId = String(input.branch_id || "");
@@ -730,11 +804,20 @@ Deno.serve(async (req) => {
     if (action === "admin-tenants-list") {
       const sa = await requirePlatformAdmin(true);
       if ("error" in sa) return sa.error;
-      const { data: tenants } = await admin.from("ps_tenants").select("*, ps_plans(name,max_jobs_per_month,max_branches,max_staff), ps_branches(id,name,short_code,is_open)").order("created_at", { ascending: false }).limit(200);
+      const { data: tenants } = await admin.from("ps_tenants").select("*, ps_plans(name,max_jobs_per_month,max_branches,max_staff,features), ps_branches(id,name,short_code,is_open)").order("created_at", { ascending: false }).limit(200);
       const { data: agents } = await admin.from("ps_agent_keys").select("tenant_id,last_seen_at,last_version").is("revoked_at", null);
       const lastSeenMap = new Map<string, { last_seen_at: string; last_version: string }>();
       for (const a of agents || []) if (a.last_seen_at) lastSeenMap.set(a.tenant_id, { last_seen_at: a.last_seen_at, last_version: a.last_version });
-      return json({ tenants: (tenants || []).map((t) => ({ ...t, agent: lastSeenMap.get(t.id) || null })) });
+      return json({
+        tenants: (tenants || []).map((t) => {
+          const p = (t as Record<string, unknown>).ps_plans as { features?: unknown } | null;
+          return {
+            ...t,
+            effective_features: resolveEffectiveFeatures(p?.features, (t as Record<string, unknown>).feature_overrides),
+            agent: lastSeenMap.get(t.id) || null,
+          };
+        }),
+      });
     }
 
     if (action === "admin-tenant-renew") {
@@ -798,6 +881,9 @@ Deno.serve(async (req) => {
       if (input.status) patch.status = String(input.status).toUpperCase();
       if (input.plan_id) patch.plan_id = String(input.plan_id);
       if (input.custom_job_quota !== undefined) patch.custom_job_quota = input.custom_job_quota === null ? null : Math.max(1, Number(input.custom_job_quota));
+      if (input.feature_overrides !== undefined) {
+        patch.feature_overrides = input.feature_overrides === null ? {} : sanitizeFeatureMap(input.feature_overrides);
+      }
       if (input.extend_days) {
         const { data: cur } = await admin.from("ps_tenants").select("status,trial_ends_at,subscription_ends_at").eq("id", tenantId).single();
         const baseMs = Math.max(Date.now(), Date.parse(String(cur?.status === "TRIAL" ? cur?.trial_ends_at : cur?.subscription_ends_at || 0)) || Date.now());
@@ -821,14 +907,23 @@ Deno.serve(async (req) => {
       const sa = await requirePlatformAdmin(false);
       if ("error" in sa) return sa.error;
       const p = input.plan as Record<string, unknown>;
+      const planId = String(p.id);
+      const { data: existingPlan } = await admin.from("ps_plans").select("features").eq("id", planId).maybeSingle();
+      const prevFeatures = (existingPlan?.features && typeof existingPlan.features === "object")
+        ? existingPlan.features as Record<string, unknown>
+        : {};
+      const nextFeatures = p.features !== undefined
+        ? { ...prevFeatures, ...sanitizeFeatureMap(p.features) }
+        : prevFeatures;
       const { data, error } = await admin.from("ps_plans").upsert({
-        id: String(p.id), name: String(p.name), description: p.description || null,
+        id: planId, name: String(p.name), description: p.description || null,
         price_monthly_paise: Math.max(0, Number(p.price_monthly_paise) || 0),
         price_yearly_paise: Math.max(0, Number(p.price_yearly_paise) || 0),
         max_branches: Math.max(1, Number(p.max_branches) || 1),
         max_staff: Math.max(1, Number(p.max_staff) || 2),
         max_printers: Math.max(1, Number(p.max_printers) || 2),
         max_jobs_per_month: Math.max(1, Number(p.max_jobs_per_month) || 500),
+        features: nextFeatures,
         is_public: p.is_public !== false, is_active: p.is_active !== false, updated_at: new Date().toISOString(),
       }).select("*").single();
       if (error) return json({ error: error.message }, 400);

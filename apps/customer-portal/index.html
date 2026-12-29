@@ -843,6 +843,34 @@
       trackPollTimer = setInterval(poll, 4000);
     }
 
+    const TOOL_FEATURE_MAP = {
+      doc: "print_tools_doc",
+      id: "print_tools_id",
+      pp: "print_tools_pp",
+      tpl: "print_tools_tpl",
+      pdf: "print_tools_pdf",
+      loyalty: "loyalty",
+    };
+    function applyShopFeatures(feats) {
+      if (!feats || typeof feats !== "object") return;
+      let firstEnabled = null;
+      for (const [tab, fkey] of Object.entries(TOOL_FEATURE_MAP)) {
+        const allowed = feats[fkey] !== false;
+        const btn = document.querySelector(`.tabs .tab[data-tab="${tab}"]`);
+        if (btn) btn.classList.toggle("hide", !allowed);
+        if (allowed && !firstEnabled && tab !== "loyalty") firstEnabled = tab;
+      }
+      if (TOOL && TOOL_FEATURE_MAP[TOOL] && feats[TOOL_FEATURE_MAP[TOOL]] === false) {
+        const pane = $("pane-" + TOOL);
+        if (pane) {
+          pane.innerHTML = `<div class="msg warn" style="margin:12px 0;text-align:center"><b>🔒 Feature Locked</b><br>This tool is not included in this shop's current subscription plan. Upgrade the shop plan to unlock it.</div>`;
+        }
+        $("commonSendBox")?.classList.add("hide");
+      } else if (!TOOL && TOOL_FEATURE_MAP[activeTab] && feats[TOOL_FEATURE_MAP[activeTab]] === false && firstEnabled) {
+        switchTab(firstEnabled);
+      }
+    }
+
     async function loadBranch() {
       if (TOOL && !shortCode) return;
       if (shortCode && cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey) {
@@ -850,7 +878,8 @@
           const info = await cloudCall("shop-info", { short_code: shortCode });
           cloudMode = true;
           previewMode = !info.shop.accepting_orders;
-          branchInfo = { business: info.shop, branch: info.branch, extra_services: info.services || [], pricing: info.pricing };
+          branchInfo = { business: info.shop, branch: info.branch, extra_services: info.services || [], pricing: info.pricing, features: info.features || {} };
+          applyShopFeatures(info.features || {});
           applyShopBranding(info.shop.name, info.shop.logo_url, info.shop.brand_color);
           $("shop-name").textContent = info.shop.name;
           $("shop-sub").textContent = `${info.branch.name} (${info.branch.short_code}) · ${info.shop.accepting_orders ? "Open" : "Closed"}`;
