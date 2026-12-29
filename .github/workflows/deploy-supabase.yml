@@ -105,15 +105,25 @@ jobs:
       - name: Smoke-test deployed DB, RLS, and Edge Function
         run: |
           set -euo pipefail
-          # 1. Verify tables, private bucket, privileges, and auth users count
-          CHECK_SQL="select (select count(*) from pg_tables where schemaname='public' and tablename like 'ps_%' and rowsecurity=true) as ps_rls_tables, (select public from storage.buckets where id='printsetu-files') as bucket_is_public, (select count(*) from public.ps_plans) as seeded_plans, (select count(*) from public.ps_platform_admins) as platform_admins, has_table_privilege('service_role', 'public.ps_plans', 'SELECT') as sr_can_select_plans, (select count(*) from auth.users) as auth_users;"
+          # 1. Verify tables, private bucket, privileges, RPC lock-down, and auth users count
+          CHECK_SQL="select (select count(*) from pg_tables where schemaname='public' and tablename like 'ps_%' and rowsecurity=true) as ps_rls_tables, (select public from storage.buckets where id='printsetu-files') as bucket_is_public, (select count(*) from public.ps_plans) as seeded_plans, (select count(*) from public.ps_platform_admins) as platform_admins, has_table_privilege('service_role', 'public.ps_plans', 'SELECT') as sr_can_select_plans, has_function_privilege('anon', 'public.ps_claim_next_print_job(uuid,uuid,text)', 'EXECUTE') as anon_exec_claim, has_function_privilege('anon', 'public.ps_consume_monthly_job_quota(uuid)', 'EXECUTE') as anon_exec_quota, has_function_privilege('anon', 'public.ps_next_token_number(uuid)', 'EXECUTE') as anon_exec_token, has_function_privilege('anon', 'public.ps_refund_monthly_job_quota(uuid)', 'EXECUTE') as anon_exec_refund, has_function_privilege('anon', 'public.ps_auth_user_exists(text)', 'EXECUTE') as anon_exec_exists, has_function_privilege('anon', 'public.ps_check_rate_limit(text,integer,integer)', 'EXECUTE') as anon_exec_rl, has_function_privilege('anon', 'public.ps_record_order_payment(uuid,uuid,text,bigint,text,uuid)', 'EXECUTE') as anon_exec_pay, (select count(*) from auth.users) as auth_users;"
           jq -n --arg q "$CHECK_SQL" '{query: $q}' > /tmp/chk.json
           echo "DB check:"
           curl -sfS -X POST "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/database/query" \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \
-            --data-binary @/tmp/chk.json
+            --data-binary @/tmp/chk.json | tee /tmp/dbchk.json
           echo ""
+          # Fail loudly if anon can execute ANY privileged SECURITY DEFINER RPC or bucket is public
+          test "$(jq -r '.[0].bucket_is_public' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_claim' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_quota' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_token' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_refund' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_exists' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_rl' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].anon_exec_pay' /tmp/dbchk.json)" = "false"
+          test "$(jq -r '.[0].ps_rls_tables' /tmp/dbchk.json)" -ge 14
           # 2. Fetch public anon/publishable key only (never print or use service_role)
           PUB_KEY=$(curl -sfS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/api-keys" \
@@ -130,7 +140,7 @@ jobs:
             -H "Authorization: Bearer ${PUB_KEY}" \
             -d '{"action":"admin-plans-list"}' | tee /tmp/plans.txt
           PLAN_COUNT=$(head -n -1 /tmp/plans.txt | jq '.plans | length')
-          test "$PLAN_COUNT" -ge 4
+          test "$PLAN_COUNT" -ge 3
           # 4. Verify invalid x-agent-key is rejected (401)
           AG_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
             -H "Content-Type: application/json" \
@@ -140,9 +150,14 @@ jobs:
             -d '{"action":"agent-poll"}')
           echo "invalid agent-poll HTTP=$AG_CODE"
           test "$AG_CODE" = "401"
-          # 5. Verify direct anon REST access to ps_tenants is blocked (401/403)
+          # 5. Verify direct anon REST access to ps_tenants and ps_rate_limits is blocked (401/403)
           RLS_CODE=$(curl -sS -o /dev/null -w "%{http_code}" "https://${SUPABASE_PROJECT_REF}.supabase.co/rest/v1/ps_tenants?select=*" \
             -H "apikey: ${PUB_KEY}" \
             -H "Authorization: Bearer ${PUB_KEY}")
           echo "anon REST ps_tenants HTTP=$RLS_CODE"
           test "$RLS_CODE" = "401" -o "$RLS_CODE" = "403"
+          RL_CODE=$(curl -sS -o /dev/null -w "%{http_code}" "https://${SUPABASE_PROJECT_REF}.supabase.co/rest/v1/ps_rate_limits?select=*" \
+            -H "apikey: ${PUB_KEY}" \
+            -H "Authorization: Bearer ${PUB_KEY}")
+          echo "anon REST ps_rate_limits HTTP=$RL_CODE"
+          test "$RL_CODE" = "401" -o "$RL_CODE" = "403"

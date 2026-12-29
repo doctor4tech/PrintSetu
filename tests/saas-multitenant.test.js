@@ -205,3 +205,57 @@ test("Subscription plan feature controls and per-shop overrides are wired across
   assert.match(cust, /TOOL_FEATURE_MAP/);
 });
 
+test("Security hardening enforces branch ownership, PUBLIC revokes, magic-byte checks, expiry, rate limits, and atomic payments", () => {
+  const mig = readFileSync("supabase/migrations/20261229000600_printsetu_security_hardening.sql", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const pricing = readFileSync("supabase/functions/printsetu-api/pricing.ts", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+  const wf = readFileSync(".github/workflows/deploy-supabase.yml", "utf8");
+
+  // 1. All SECURITY DEFINER RPCs revoked from PUBLIC, anon, authenticated
+  for (const fnSig of [
+    "ps_next_token_number(uuid)",
+    "ps_consume_monthly_job_quota(uuid)",
+    "ps_refund_monthly_job_quota(uuid)",
+    "ps_claim_next_print_job(uuid, uuid, text)",
+    "ps_auth_user_exists(text)",
+    "ps_check_rate_limit(text, integer, integer)",
+    "ps_record_order_payment(uuid, uuid, text, bigint, text, uuid)",
+  ]) {
+    assert.ok(mig.includes(`revoke all on function public.${fnSig} from public, anon, authenticated;`), `Missing PUBLIC revoke for ${fnSig}`);
+  }
+  assert.match(mig, /alter table public\.ps_rate_limits enable row level security/);
+  assert.match(mig, /for update;/);
+
+  // 2. Cross-tenant branch_id IDOR fixes
+  assert.match(api, /Branch not found for this shop/);
+  assert.match(api, /\.eq\("id", keyRow\.branch_id\)\.eq\("tenant_id", keyRow\.tenant_id\)/);
+
+  // 3. Rate limits, trial cap, tracking expiry, upload magic bytes, cleanup, state guards, atomic payments, public plans scoping
+  assert.match(api, /checkRateLimit\(`upload:ip:/);
+  assert.match(api, /checkRateLimit\(`reset:ip:/);
+  assert.match(api, /checkRateLimit\(`signup:user:/);
+  assert.match(api, /Maximum of 3 shops allowed per account/);
+  assert.match(api, /isTrackingExpired\(order\)/);
+  assert.match(api, /validateUploadedMagicBytes\(order\.mime_type, bytes, MAX_BYTES\)/);
+  assert.match(pricing, /export function validateUploadedMagicBytes/);
+  assert.match(api, /action === "cleanup-expired-files"/);
+  assert.match(api, /purgeExpiredFiles\(\{ branchId: branch\.id, limit: 5 \}\)/);
+  assert.match(api, /Cannot approve order in status/);
+  assert.match(api, /Cannot retry order in status/);
+  assert.match(api, /Cannot cancel order in status/);
+  assert.match(api, /admin\.rpc\("ps_record_order_payment"/);
+  assert.match(api, /\.eq\("is_active", true\)\.eq\("is_public", true\)/);
+
+  // 4. Customer portal origin-scoped postMessage and escaped loyalty messages
+  assert.doesNotMatch(cust, /postMessage\(\{ type: "printsetu-order-sent", order: last\.order \}, "\*"\)/);
+  assert.match(cust, /\$\{esc\(res\.message\)\}/);
+  assert.match(cust, /\$\{esc\(e\.message\)\}/);
+
+  // 5. Live deploy workflow verifies anon cannot execute any privileged RPC
+  assert.match(wf, /anon_exec_claim/);
+  assert.match(wf, /anon_exec_quota/);
+  assert.match(wf, /anon_exec_pay/);
+  assert.match(wf, /anon REST ps_rate_limits/);
+});
+

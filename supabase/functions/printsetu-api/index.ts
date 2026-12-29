@@ -4,7 +4,7 @@
 // Optional secret:  PRINTSETU_PAYMENT_WEBHOOK_SECRET
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-import { calculateTrustedPrice, countPdfOrImagePages, DEFAULT_RATES_PAISE } from "./pricing.ts";
+import { calculateTrustedPrice, countPdfOrImagePages, DEFAULT_RATES_PAISE, validateUploadedMagicBytes } from "./pricing.ts";
 import { choosePrinterForJob } from "./balancing.ts";
 
 const BUCKET = "printsetu-files";
@@ -150,9 +150,79 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const webhookSecret = Deno.env.get("PRINTSETU_PAYMENT_WEBHOOK_SECRET") || "";
+  const cleanupSecret = Deno.env.get("PRINTSETU_CLEANUP_SECRET") || "";
   if (!supabaseUrl || !serviceKey) return json({ error: "Server not configured." }, 500);
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const clientIp = (
+    req.headers.get("cf-connecting-ip") ||
+    (req.headers.get("x-forwarded-for") || "").split(",")[0] ||
+    req.headers.get("x-real-ip") ||
+    "unknown"
+  ).trim().slice(0, 64);
+
+  async function checkRateLimit(bucket: string, max: number, windowSeconds: number) {
+    const { data, error } = await admin.rpc("ps_check_rate_limit", {
+      p_bucket: bucket,
+      p_max: max,
+      p_window_seconds: windowSeconds,
+    });
+    if (error) {
+      // Fail open only if migration isn't applied yet, never crash legitimate traffic
+      console.error("rate limit check error:", error.message);
+      return { allowed: true };
+    }
+    return (data || { allowed: true }) as { allowed: boolean; retry_after_seconds?: number };
+  }
+
+  function isTrackingExpired(order: { tracking_expires_at?: string | null }): boolean {
+    if (!order?.tracking_expires_at) return false;
+    const expMs = Date.parse(String(order.tracking_expires_at));
+    return Number.isFinite(expMs) && expMs <= Date.now();
+  }
+
+  async function purgeExpiredFiles(opts: { branchId?: string; limit?: number } = {}) {
+    const nowIso = new Date().toISOString();
+    const limit = Math.max(1, Math.min(200, opts.limit ?? 50));
+    let q = admin
+      .from("ps_orders")
+      .select("id,storage_path")
+      .is("file_deleted_at", null)
+      .not("storage_path", "is", null)
+      .not("file_expires_at", "is", null)
+      .lte("file_expires_at", nowIso)
+      .limit(limit);
+    if (opts.branchId) q = q.eq("branch_id", opts.branchId);
+    const { data: expired } = await q;
+
+    const abandonedCutoff = new Date(Date.now() - 2 * 3600000).toISOString();
+    let aq = admin
+      .from("ps_orders")
+      .select("id,storage_path")
+      .eq("status", "UPLOADED")
+      .is("file_deleted_at", null)
+      .not("storage_path", "is", null)
+      .lte("created_at", abandonedCutoff)
+      .limit(Math.max(1, Math.min(50, limit)));
+    if (opts.branchId) aq = aq.eq("branch_id", opts.branchId);
+    const { data: abandoned } = await aq;
+
+    const targets = [...(expired || []), ...(abandoned || [])];
+    const seenIds = new Set<string>();
+    const uniqueTargets = targets.filter((t) => {
+      if (!t?.id || !t?.storage_path || seenIds.has(t.id)) return false;
+      seenIds.add(t.id);
+      return true;
+    });
+    if (!uniqueTargets.length) return 0;
+
+    const paths = uniqueTargets.map((t) => String(t.storage_path));
+    await admin.storage.from(BUCKET).remove(paths).catch(() => {});
+    const ids = uniqueTargets.map((t) => String(t.id));
+    await admin.from("ps_orders").update({ file_deleted_at: nowIso }).in("id", ids);
+    return uniqueTargets.length;
+  }
 
   const rawBody = await req.text();
   let input: Record<string, unknown> = {};
@@ -266,6 +336,11 @@ Deno.serve(async (req) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({ error: "Please enter a valid email address." }, 400);
       }
+      const ipRl = await checkRateLimit(`reset:ip:${clientIp}`, 5, 900);
+      if (!ipRl.allowed) return json({ error: "Too many reset requests. Please try again shortly." }, 429);
+      const emRl = await checkRateLimit(`reset:email:${await sha256Hex(email)}`, 3, 900);
+      if (!emRl.allowed) return json({ error: "Reset link already sent recently. Check your inbox or wait 15 minutes." }, 429);
+
       const { data: exists, error: exErr } = await admin.rpc("ps_auth_user_exists", { p_email: email });
       if (exErr) return json({ error: "Could not verify account right now: " + exErr.message }, 500);
       if (!exists) {
@@ -315,9 +390,13 @@ Deno.serve(async (req) => {
 
     if (action === "create-upload") {
       const code = String(input.short_code || "").trim().toUpperCase();
+      const ipRl = await checkRateLimit(`upload:ip:${clientIp}`, 30, 600);
+      if (!ipRl.allowed) return json({ error: "Too many uploads from this network. Please wait a few minutes." }, 429);
       const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
       if (!branch) return json({ error: "Print shop counter not found." }, 404);
       if (!branch.is_open) return json({ error: "This counter is currently closed." }, 403);
+      const brRl = await checkRateLimit(`upload:branch:${branch.id}`, 60, 600);
+      if (!brRl.allowed) return json({ error: "This counter is busy right now. Please try again in a few minutes." }, 429);
 
       const { data: tenant } = await admin.from("ps_tenants").select("*").eq("id", branch.tenant_id).single();
       if (!tenant) return json({ error: "Shop not found." }, 404);
@@ -398,13 +477,29 @@ Deno.serve(async (req) => {
       const hash = await sha256Hex(trackingToken);
       const { data: order } = await admin.from("ps_orders").select("*").eq("id", orderId).eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found or invalid token." }, 404);
+      if (isTrackingExpired(order)) return json({ error: "Upload token expired. Please submit again." }, 410);
       if (order.status !== "UPLOADED") return json({ already_finalized: true, order: { id: order.id, token_number: order.token_number, status: order.status, total_paise: order.total_paise } });
 
       const { data: branch } = await admin.from("ps_branches").select("*").eq("id", order.branch_id).single();
       const { data: fileBlob, error: dlErr } = await admin.storage.from(BUCKET).download(order.storage_path);
       if (dlErr || !fileBlob) return json({ error: "File upload not found in storage yet." }, 400);
 
+      if (fileBlob.size < 1 || fileBlob.size > MAX_BYTES) {
+        await admin.storage.from(BUCKET).remove([order.storage_path]).catch(() => {});
+        await admin.from("ps_orders").update({ status: "FAILED", file_deleted_at: new Date().toISOString(), last_error: "Uploaded file size invalid." }).eq("id", order.id);
+        await admin.rpc("ps_refund_monthly_job_quota", { p_tenant_id: order.tenant_id });
+        return json({ error: "Uploaded file size must be between 1 byte and 50 MB." }, 413);
+      }
+
       const bytes = new Uint8Array(await fileBlob.arrayBuffer());
+      const sigCheck = validateUploadedMagicBytes(order.mime_type, bytes, MAX_BYTES);
+      if (!sigCheck.ok) {
+        await admin.storage.from(BUCKET).remove([order.storage_path]).catch(() => {});
+        await admin.from("ps_orders").update({ status: "FAILED", file_deleted_at: new Date().toISOString(), last_error: sigCheck.reason || "Invalid file content." }).eq("id", order.id);
+        await admin.rpc("ps_refund_monthly_job_quota", { p_tenant_id: order.tenant_id });
+        return json({ error: sigCheck.reason || "Uploaded file content does not match its declared type." }, 400);
+      }
+
       let pageCount = 1;
       try {
         const counted = await countPdfOrImagePages(order.mime_type, bytes);
@@ -425,7 +520,7 @@ Deno.serve(async (req) => {
 
       const nextStatus = branch?.auto_print ? "QUEUED" : "AWAITING_PAYMENT";
       const { error: updErr } = await admin.from("ps_orders").update({
-        page_count: pageCount, subtotal_paise: snapshot.subtotal_paise,
+        page_count: pageCount, byte_size: bytes.byteLength, subtotal_paise: snapshot.subtotal_paise,
         tax_paise: snapshot.tax_paise, total_paise: snapshot.total_paise,
         pricing_snapshot: snapshot, status: nextStatus, updated_at: new Date().toISOString(),
       }).eq("id", order.id);
@@ -441,9 +536,10 @@ Deno.serve(async (req) => {
     if (action === "track-status") {
       const hash = await sha256Hex(String(input.tracking_token || ""));
       const { data: order } = await admin.from("ps_orders")
-        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id")
+        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id,tracking_expires_at")
         .eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found." }, 404);
+      if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
       const { data: branch } = await admin.from("ps_branches").select("name").eq("id", order.branch_id).single();
       const { data: events } = await admin.from("ps_order_events").select("event_type,to_status,created_at").eq("order_id", order.id).order("created_at");
       return json({ order: { ...order, counter_name: branch?.name || "Counter" }, events: events || [] });
@@ -453,8 +549,9 @@ Deno.serve(async (req) => {
       const hash = await sha256Hex(String(input.tracking_token || ""));
       const rating = Math.floor(Number(input.rating));
       if (rating < 1 || rating > 5) return json({ error: "Rating must be 1–5." }, 400);
-      const { data: order } = await admin.from("ps_orders").select("id,status").eq("tracking_token_hash", hash).maybeSingle();
+      const { data: order } = await admin.from("ps_orders").select("id,status,tracking_expires_at").eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found." }, 404);
+      if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
       await admin.from("ps_orders").update({ rating, rating_comment: input.comment ? String(input.comment).slice(0, 300) : null }).eq("id", order.id);
       return json({ ok: true });
     }
@@ -468,8 +565,11 @@ Deno.serve(async (req) => {
       const { keyRow } = ag;
 
       const { data: tenant } = await admin.from("ps_tenants").select("id,name,status,trial_ends_at,subscription_ends_at").eq("id", keyRow.tenant_id).single();
-      const { data: branch } = await admin.from("ps_branches").select("*").eq("id", keyRow.branch_id).single();
+      const { data: branch } = await admin.from("ps_branches").select("*").eq("id", keyRow.branch_id).eq("tenant_id", keyRow.tenant_id).single();
       if (!tenant || !branch) return json({ error: "Branch not found." }, 404);
+
+      // Opportunistically purge up to 5 expired/abandoned files for this branch
+      await purgeExpiredFiles({ branchId: branch.id, limit: 5 }).catch(() => {});
 
       const rawInstalled = Array.isArray(input.printers) ? input.printers.map(String) : [];
       const rawStatusRows = Array.isArray(input.printer_status) ? input.printer_status : [];
@@ -581,6 +681,15 @@ Deno.serve(async (req) => {
     if (action === "tenant-signup") {
       const user = await getAuthUser();
       if (!user) return json({ error: "Sign in first to register your print shop." }, 401);
+      const rl = await checkRateLimit(`signup:user:${user.id}`, 3, 3600);
+      if (!rl.allowed) return json({ error: "Too many shop creation attempts. Please try again later." }, 429);
+      const { data: pa } = await admin.from("ps_platform_admins").select("role_code").eq("user_id", user.id).eq("is_active", true).maybeSingle();
+      if (!pa) {
+        const { count } = await admin.from("ps_tenants").select("id", { count: "exact", head: true }).eq("owner_user_id", user.id);
+        if ((count || 0) >= 3) {
+          return json({ error: "Maximum of 3 shops allowed per account. Contact Super Admin for more branches." }, 403);
+        }
+      }
       const name = String(input.shop_name || "").trim();
       if (name.length < 2) return json({ error: "Shop name is required." }, 400);
       const slug = (name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "shop") + "-" + Math.random().toString(36).slice(2, 6);
@@ -730,16 +839,25 @@ Deno.serve(async (req) => {
       if (!eff.pc_agent) {
         return json({ error: "Windows PC Agent pairing is not included in your current plan. Upgrade to unlock." }, 403);
       }
+      const branchId = String(input.branch_id || "").trim();
+      if (!branchId) return json({ error: "Branch ID is required." }, 400);
+      const { data: ownedBranch } = await admin
+        .from("ps_branches")
+        .select("id")
+        .eq("id", branchId)
+        .eq("tenant_id", auth.membership.tenant_id)
+        .maybeSingle();
+      if (!ownedBranch) return json({ error: "Branch not found for this shop." }, 404);
+
       const rawKey = randomToken("pst_");
       const keyHash = await sha256Hex(rawKey);
-      const branchId = String(input.branch_id || "");
-      await admin.from("ps_agent_keys").update({ revoked_at: new Date().toISOString() }).eq("branch_id", branchId).eq("tenant_id", auth.membership.tenant_id).is("revoked_at", null);
+      await admin.from("ps_agent_keys").update({ revoked_at: new Date().toISOString() }).eq("branch_id", ownedBranch.id).eq("tenant_id", auth.membership.tenant_id).is("revoked_at", null);
       await admin.from("ps_agent_keys").insert({
-        tenant_id: auth.membership.tenant_id, branch_id: branchId,
+        tenant_id: auth.membership.tenant_id, branch_id: ownedBranch.id,
         label: String(input.label || "Counter PC").slice(0, 60),
         key_prefix: rawKey.slice(0, 10), key_hash: keyHash, created_by: auth.user.id,
       });
-      await audit(auth.membership.tenant_id, auth.user.id, "AGENT_KEY_ROTATED", "branch", branchId, { key_prefix: rawKey.slice(0, 10) });
+      await audit(auth.membership.tenant_id, auth.user.id, "AGENT_KEY_ROTATED", "branch", ownedBranch.id, { key_prefix: rawKey.slice(0, 10) });
       return json({ agent_key: rawKey, note: "Copy this key now — it is stored hashed and will not be shown again." }, 201);
     }
 
@@ -767,11 +885,23 @@ Deno.serve(async (req) => {
     if (action === "job-approve" || action === "job-retry" || action === "job-cancel") {
       const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
       if ("error" in auth) return auth.error;
+      const orderId = String(input.order_id || "");
+      const { data: curOrder } = await admin.from("ps_orders").select("id,status,reconcile_required").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
+      if (!curOrder) return json({ error: "Order not found." }, 404);
+      if (action === "job-approve" && curOrder.status !== "AWAITING_PAYMENT") {
+        return json({ error: `Cannot approve order in status ${curOrder.status}.` }, 409);
+      }
+      if (action === "job-retry" && !(curOrder.status === "FAILED" || curOrder.reconcile_required)) {
+        return json({ error: `Cannot retry order in status ${curOrder.status}.` }, 409);
+      }
+      if (action === "job-cancel" && ["COMPLETED", "COLLECTED", "CANCELLED"].includes(curOrder.status)) {
+        return json({ error: `Cannot cancel order in status ${curOrder.status}.` }, 409);
+      }
       const nextStatus = action === "job-cancel" ? "CANCELLED" : "QUEUED";
       const { data: updated, error } = await admin.from("ps_orders").update({
         status: nextStatus, last_error: null, reconcile_required: false, updated_at: new Date().toISOString(),
-      }).eq("id", String(input.order_id || "")).eq("tenant_id", auth.membership.tenant_id).select("*").single();
-      if (error || !updated) return json({ error: "Order not found." }, 404);
+      }).eq("id", curOrder.id).eq("tenant_id", auth.membership.tenant_id).select("*").single();
+      if (error || !updated) return json({ error: "Order update failed." }, 500);
       return json({ ok: true, order: updated });
     }
 
@@ -781,18 +911,18 @@ Deno.serve(async (req) => {
       const orderId = String(input.order_id || "");
       const amount = Math.floor(Number(input.amount_paise));
       const method = String(input.method || "CASH").toUpperCase();
-      if (!["CASH", "UPI"].includes(method) || amount <= 0) return json({ error: "Invalid payment." }, 400);
-      const { data: order } = await admin.from("ps_orders").select("*").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).single();
-      if (!order) return json({ error: "Order not found." }, 404);
-      await admin.from("ps_order_payments").insert({
-        tenant_id: order.tenant_id, branch_id: order.branch_id, order_id: order.id,
-        method, amount_paise: amount, idempotency_key: input.idempotency_key || null, recorded_by: auth.user.id,
+      if (!["CASH", "UPI"].includes(method) || !Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid payment." }, 400);
+      const { data: payRes, error: payErr } = await admin.rpc("ps_record_order_payment", {
+        p_tenant_id: auth.membership.tenant_id,
+        p_order_id: orderId,
+        p_method: method,
+        p_amount_paise: amount,
+        p_idempotency_key: input.idempotency_key ? String(input.idempotency_key).slice(0, 120) : null,
+        p_recorded_by: auth.user.id,
       });
-      const paid = Number(order.paid_paise) + amount;
-      const payStatus = paid >= Number(order.total_paise) ? "PAID" : "PARTIALLY_PAID";
-      const nextStatus = payStatus === "PAID" && order.status === "AWAITING_PAYMENT" ? "QUEUED" : order.status;
-      await admin.from("ps_orders").update({ paid_paise: paid, payment_status: payStatus, status: nextStatus, updated_at: new Date().toISOString() }).eq("id", order.id);
-      return json({ ok: true, payment_status: payStatus, status: nextStatus });
+      if (payErr) return json({ error: payErr.message }, 500);
+      if (!payRes?.ok) return json({ error: payRes?.error || "Payment failed." }, Number(payRes?.code) || 400);
+      return json({ ok: true, duplicate: Boolean(payRes.duplicate), payment_status: payRes.payment_status, status: payRes.status });
     }
 
     if (action === "subscription-request-upgrade") {
@@ -932,7 +1062,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === "admin-plans-list") {
-      const { data: plans, error } = await admin.from("ps_plans").select("*").order("sort_order");
+      const sa = await requirePlatformAdmin(true);
+      let q = admin.from("ps_plans").select("*").order("sort_order");
+      if ("error" in sa) {
+        q = q.eq("is_active", true).eq("is_public", true);
+      }
+      const { data: plans, error } = await q;
       if (error) return json({ error: error.message }, 500);
       return json({ plans: plans || [] });
     }
@@ -1009,6 +1144,24 @@ Deno.serve(async (req) => {
       if (tenErr) return json({ error: tenErr.message }, 500);
       await audit(inv.tenant_id, actorId, "SUBSCRIPTION_ACTIVATED", "subscription_invoice", inv.id, { plan_id: inv.plan_id, period_end: end.toISOString(), provider_ref: providerRef });
       return json({ ok: true, activated_until: end.toISOString() });
+    }
+
+    if (action === "cleanup-expired-files") {
+      const provided = (req.headers.get("x-cleanup-secret") || "").trim();
+      let authorized = false;
+      if (cleanupSecret && provided) {
+        const a = await sha256Hex(provided);
+        const b = await sha256Hex(cleanupSecret);
+        let diff = 0;
+        for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+        authorized = diff === 0;
+      }
+      if (!authorized) {
+        const sa = await requirePlatformAdmin(false);
+        if ("error" in sa) return sa.error;
+      }
+      const deleted = await purgeExpiredFiles({ limit: Number(input.limit) || 100 });
+      return json({ ok: true, deleted_count: deleted });
     }
 
     return json({ error: `Unknown action: ${action}` }, 400);
