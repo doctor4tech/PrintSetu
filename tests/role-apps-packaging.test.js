@@ -59,4 +59,32 @@ test("Separate PrintSetu Shop and PrintSetu Admin Android APKs and PWA manifests
   assert.match(pagesWf, /"admin":\s*pack/);
   assert.match(dlHtml, /PrintSetu-Shop\.apk/);
   assert.match(dlHtml, /PrintSetu-Admin\.apk/);
+  assert.doesNotMatch(dlHtml, /PrintSetu-Counter\.apk/);
+  assert.doesNotMatch(dlHtml, /PrintSetu-Setup\.exe/);
 });
+
+test("PrintSetu marketing website includes features, live plans, install guide, downloads, purchase builder, and white-label hygiene", () => {
+  const siteHtml = readFileSync("apps/customer-portal/site/index.html", "utf8");
+  const siteCss = readFileSync("apps/customer-portal/site/site.css", "utf8");
+  const siteJs = readFileSync("apps/customer-portal/site/site.js", "utf8");
+  assert.equal(existsSync("apps/customer-portal/assets/brand/printsetu-hero.jpg"), true);
+
+  for (const sec of ['id="features"', 'id="tools"', 'id="pricing"', 'id="install"', 'id="downloads"', 'id="purchase"', 'id="faq"']) {
+    assert.match(siteHtml, new RegExp(sec), `Missing section ${sec}`);
+  }
+  assert.match(siteHtml, /PrintSetu-Shop-Setup\.exe/);
+  assert.match(siteHtml, /PrintSetu-Admin-Setup\.exe/);
+  assert.match(siteHtml, /PrintSetu-Shop\.apk/);
+  assert.match(siteHtml, /PrintSetu-Admin\.apk/);
+  assert.doesNotMatch(siteHtml, /PrintSetu-Counter\.apk/);
+  assert.doesNotMatch(siteHtml, /PrintSetu-Setup\.exe/);
+  assert.match(siteJs, /admin-plans-list/);
+  assert.match(siteJs, /latest-version\.json/);
+  assert.match(siteJs, /buildQuoteText/);
+  assert.ok(siteCss.length > 1000);
+
+  // White-label hygiene (only runtime cloud-config.js references supabaseUrl/AnonKey in JS)
+  assert.doesNotMatch(siteHtml, /aentgtjbgwhjksjcjuio|supabase/i);
+  assert.doesNotMatch(siteJs, /aentgtjbgwhjksjcjuio/i);
+});
+

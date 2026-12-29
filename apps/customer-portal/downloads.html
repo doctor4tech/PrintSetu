@@ -4,128 +4,217 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>PrintSetu · Downloads &amp; Apps</title>
+  <meta name="description" content="Download official PrintSetu Shop and Super Admin apps for Windows PC and Android, plus direct web portal links.">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/printsetu-favicon-32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;line-height:1.5}
-    header{background:linear-gradient(135deg,#087ab7,#0f172a);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:12px}
-    header img{width:40px;height:40px;border-radius:10px;background:#fff;padding:3px}
-    main{max-width:780px;margin:22px auto;padding:0 14px 48px}
-    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:14px;display:flex;gap:14px;align-items:flex-start}
-    .card .ic{width:54px;height:54px;border-radius:13px;flex-shrink:0}
-    .card .body{flex:1;min-width:0}
-    .btn{display:inline-block;background:#087ab7;color:#fff;text-decoration:none;font-weight:700;padding:10px 15px;border-radius:10px;margin:8px 6px 0 0;font-size:14px}
-    .btn.ok{background:#16a34a}
-    .btn.dark{background:#0f172a}
-    .btn.sec{background:#e2e8f0;color:#0f172a}
-    .muted{color:#64748b;font-size:13.5px}
-    code{background:#f1f5f9;padding:2px 6px;border-radius:6px;font-size:12.5px}
-    @media(max-width:520px){.card{flex-direction:column}}
+    :root{
+      --bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;--line:#e2e8f0;--line-2:#cbd5e1;
+      --ink:#0f172a;--ink-2:#334155;--mut:#64748b;--brand:#087ab7;--brand-d:#065f90;
+      --ok:#15803d;--ok-bg:#dcfce7;--nav:#0c1726;
+      --shadow:0 10px 30px rgba(15,23,42,.06);--shadow-sm:0 1px 3px rgba(15,23,42,.05);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+    h1,h2,h3{font-family:"Plus Jakarta Sans","Inter",system-ui,sans-serif;letter-spacing:-.02em}
+    .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+    .topbar-in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+    .brand img{width:34px;height:34px;border-radius:9px}
+    .brand strong{font-family:"Plus Jakarta Sans",sans-serif;font-size:18px;font-weight:800;letter-spacing:-.03em}
+    nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+    nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:500}
+    nav a:hover{color:var(--brand)}
+    .hero{background:var(--nav);color:#fff;padding:42px 20px 38px}
+    .hero-in{max-width:1040px;margin:0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .hero h1{margin:0 0 6px;font-size:clamp(26px,4vw,34px);line-height:1.15}
+    .hero p{margin:0;color:#cbd5e1;font-size:15px;max-width:600px}
+    main{max-width:1040px;margin:0 auto;padding:28px 20px 64px}
+    .dl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+    @media(max-width:780px){.dl-grid{grid-template-columns:1fr}}
+    .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:14px}
+    .card-head{display:flex;align-items:center;gap:14px}
+    .card-head img{width:54px;height:54px;border-radius:14px;border:1px solid var(--line);flex-shrink:0;background:#fff}
+    .card-head h2{margin:0;font-size:19px;line-height:1.25}
+    .tag{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:#e0f2fe;color:#075985}
+    .tag.admin{background:#f1f5f9;color:#334155}
+    .muted{color:var(--mut);font-size:13.5px;margin:0}
+    .dl-block{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+    .dl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+    .dl-row-meta{min-width:0;flex:1 1 200px}
+    .dl-row-meta b{display:block;font-size:14px;color:var(--ink)}
+    .dl-row-meta small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;text-decoration:none;font-weight:600;padding:9px 14px;border-radius:10px;font-size:13.5px;border:1px solid transparent;white-space:nowrap;transition:background .15s}
+    .btn:hover{background:var(--brand-d)}
+    .btn.ok{background:var(--ok)}
+    .btn.ok:hover{background:#166534}
+    .btn.dark{background:var(--nav)}
+    .btn.dark:hover{background:#1e293b}
+    .btn.sec{background:#fff;color:var(--ink);border-color:var(--line-2)}
+    .btn.sec:hover{background:var(--surface-2)}
+    .btn.sm{padding:6px 10px;font-size:12.5px}
+    code{background:#e2e8f0;padding:1px 6px;border-radius:6px;font-size:12px;color:var(--ink)}
+    .info-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:18px}
+    @media(max-width:780px){.info-grid{grid-template-columns:1fr}}
+    .info-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow-sm)}
+    .info-card h3{margin:0 0 10px;font-size:16.5px}
+    .info-card ul{margin:0;padding-left:18px;color:var(--ink-2);font-size:13.5px;display:flex;flex-direction:column;gap:7px}
+    .actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    footer{border-top:1px solid var(--line);background:#fff;padding:20px;text-align:center;color:var(--mut);font-size:13px}
+    footer a{color:var(--brand);text-decoration:none;font-weight:600}
   </style>
 </head>
 <body>
-  <header>
-    <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
-    <div>
-      <h1 style="margin:0;font-size:20px">PrintSetu Apps &amp; Downloads</h1>
-      <p style="margin:0;font-size:13px;opacity:.92">Separate Apps for Shop Owners, Super Admin, Windows PC &amp; Customers</p>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="./site/">
+        <img src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu">
+        <strong>PrintSetu</strong>
+      </a>
+      <nav aria-label="Primary">
+        <a href="./site/">Website</a>
+        <a href="./site/#features">Features</a>
+        <a href="./site/#pricing">Plans</a>
+        <a href="./site/#install">Install Guide</a>
+        <a href="./admin/shop.html">Shop Portal</a>
+        <a class="btn sm" href="./admin/shop.html">Sign In</a>
+      </nav>
     </div>
   </header>
+
+  <section class="hero">
+    <div class="hero-in">
+      <div>
+        <h1>PrintSetu Apps &amp; Downloads</h1>
+        <p>Official installers for Windows PCs and Android devices. Customers never need to install any app — they simply scan your shop's QR code.</p>
+      </div>
+      <a class="btn sec" id="dl-notes" href="https://github.com/doctor4tech/PrintSetu/releases" target="_blank" rel="noopener">Release Notes ↗</a>
+    </div>
+  </section>
+
   <main>
-    <div class="card">
-      <img class="ic" src="./admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop">
-      <div class="body">
-        <h2 style="margin:0 0 4px">PrintSetu Shop — Owner &amp; Counter PC</h2>
-        <p class="muted" style="margin:0 0 6px">Dedicated apps for <b>Shop Owners</b> — Live Print Queue, Print Tools (ID/Passport/PDF), QR Poster, PC Agent pairing, Shop Logo &amp; Rates, and Billing.</p>
-        <div style="margin-top:6px">
-          <a class="btn ok" id="dl-win-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Shop-Setup.exe (Windows)</a>
-          <a class="btn sec" id="dl-win-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+    <div class="dl-grid">
+      <!-- SHOP OWNER & COUNTER PC -->
+      <article class="card">
+        <div class="card-head">
+          <img src="./admin/assets/brand/shop-icon-192.png" alt="PrintSetu Shop">
+          <div>
+            <h2>PrintSetu Shop</h2>
+            <span class="tag">For Shop Owners &amp; Staff</span>
+          </div>
         </div>
-        <div>
-          <a class="btn ok" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Shop.apk (Android)</a>
-          <a class="btn sec" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-          <a class="btn sec" href="./admin/shop.html">Open Web / PWA</a>
+        <p class="muted">Manage your Live Print Queue, Built-in Print Tools (Document, ID Card, Passport Photo, Templates, PDF Tools), QR Poster, Multiple Counters, Staff RBAC, PC Agent pairing, Rates &amp; Logo, and Billing.</p>
+        <div class="dl-block">
+          <div class="dl-row">
+            <div class="dl-row-meta">
+              <b>PrintSetu-Shop-Setup.exe (Windows)</b>
+              <small id="dl-win-shop-meta">Bundles Node.js 22 LTS + SumatraPDF 3.6.1. Preserves <code>PrintSetuData</code>.</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn ok sm" id="dl-win-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download .exe</a>
+              <a class="btn sec sm" id="dl-win-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+            </div>
+          </div>
+          <div class="dl-row">
+            <div class="dl-row-meta">
+              <b>PrintSetu-Shop.apk (Android)</b>
+              <small id="dl-shop-meta">Package <code>com.printsetu.shop</code> · Persistently signed (v2/v3).</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn ok sm" id="dl-shop" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download .apk</a>
+              <a class="btn sec sm" id="dl-shop-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+            </div>
+          </div>
         </div>
-        <p class="muted" id="dl-win-shop-meta" style="margin:8px 0 0">Windows Shop Installer bundles Node.js 22 LTS + SumatraPDF 3.6.1. Preserves <code>%LOCALAPPDATA%\PrintSetuData</code>.</p>
-        <p class="muted" id="dl-shop-meta" style="margin:4px 0 0">Android APK (<code>com.printsetu.shop</code>) · Persistently signed (v2/v3).</p>
-      </div>
+        <div class="actions-row" style="margin-top:auto">
+          <a class="btn sec" href="./admin/shop.html">Open Shop Web / PWA ↗</a>
+        </div>
+      </article>
+
+      <!-- SUPER ADMIN -->
+      <article class="card">
+        <div class="card-head">
+          <img src="./admin/assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
+          <div>
+            <h2>PrintSetu Super Admin</h2>
+            <span class="tag admin">For Platform Operator</span>
+          </div>
+        </div>
+        <p class="muted">Lightweight console to manage all print shops, monitor active counters &amp; staff seats, toggle per-shop feature overrides, edit plans &amp; pricing, approve invoices, and renew subscriptions.</p>
+        <div class="dl-block">
+          <div class="dl-row">
+            <div class="dl-row-meta">
+              <b>PrintSetu-Admin-Setup.exe (Windows)</b>
+              <small id="dl-win-admin-meta">Lightweight desktop launcher. No local agent or port 4780.</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn dark sm" id="dl-win-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download .exe</a>
+              <a class="btn sec sm" id="dl-win-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+            </div>
+          </div>
+          <div class="dl-row">
+            <div class="dl-row-meta">
+              <b>PrintSetu-Admin.apk (Android)</b>
+              <small id="dl-admin-meta">Package <code>com.printsetu.admin</code> · Persistently signed (v2/v3).</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn dark sm" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ Download .apk</a>
+              <a class="btn sec sm" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
+            </div>
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:auto">
+          <a class="btn sec" href="./admin/super-admin.html">Open Admin Web / PWA ↗</a>
+        </div>
+      </article>
     </div>
 
-    <div class="card">
-      <img class="ic" src="./admin/assets/brand/admin-icon-192.png" alt="PrintSetu Admin">
-      <div class="body">
-        <h2 style="margin:0 0 4px">PrintSetu Super Admin — Platform Console</h2>
-        <p class="muted" style="margin:0 0 6px">Dedicated lightweight apps for <b>Super Admin</b> — All Print Shops, KPIs, <b>Renew Subscription</b> modal, Feature Controls, Plan Editor, and Invoices. <b>No local PC agent or port 4780 required.</b></p>
-        <div style="margin-top:6px">
-          <a class="btn dark" id="dl-win-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Admin-Setup.exe (Windows)</a>
-          <a class="btn sec" id="dl-win-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        </div>
-        <div>
-          <a class="btn dark" id="dl-admin" href="https://github.com/doctor4tech/PrintSetu/releases/latest">⬇ PrintSetu-Admin.apk (Android)</a>
-          <a class="btn sec" id="dl-admin-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-          <a class="btn sec" href="./admin/super-admin.html">Open Web / PWA</a>
-        </div>
-        <p class="muted" id="dl-win-admin-meta" style="margin:8px 0 0">Lightweight desktop launcher — coexists cleanly alongside PrintSetu Shop.</p>
-        <p class="muted" id="dl-admin-meta" style="margin:4px 0 0">Android APK (<code>com.printsetu.admin</code>) · Persistently signed (v2/v3).</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Legacy">
-      <div class="body">
-        <h2 style="margin:0 0 4px">Legacy Combined Windows Agent</h2>
-        <p class="muted" style="margin:0 0 6px">Combined agent installer kept for compatibility with older in-app updaters. New installs should use <b>PrintSetu Shop Windows Installer</b> above.</p>
-        <a class="btn sec" id="dl-win" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Setup.exe</a>
-        <a class="btn sec" id="dl-win-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        <p class="muted" id="dl-win-meta" style="margin:8px 0 0">Pre-release (unsigned). Physical Windows printer tests are still pending.</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <img class="ic" src="./assets/brand/printsetu-favicon-192.png" alt="PrintSetu Counter">
-      <div class="body">
-        <h2 style="margin:0 0 4px">All-in-One / Local Wi-Fi Counter APK (<code>com.printsetu.counter</code>)</h2>
-        <p class="muted" style="margin:0 0 6px">Combined app supporting Shop Portal, Super Admin, and direct local Wi-Fi Windows Agent counter connection.</p>
-        <a class="btn sec" id="dl-apk" href="https://github.com/doctor4tech/PrintSetu/releases/latest">Download PrintSetu-Counter.apk</a>
-        <a class="btn sec" id="dl-apk-sha" href="https://github.com/doctor4tech/PrintSetu/releases">SHA-256</a>
-        <p class="muted" id="dl-apk-meta" style="margin:8px 0 0">Persistently signed release APK (v2/v3).</p>
-      </div>
-    </div>
-
-    <div class="card" style="background:#eff6ff;border-color:#bfdbfe">
-      <div class="body">
-        <h2 style="margin:0 0 4px;font-size:16px">Install Tips</h2>
-        <ul class="muted" style="margin:6px 0 0;padding-left:18px;font-size:13px">
-          <li><b>Windows SmartScreen:</b> Because installers are unsigned pre-releases, click <i>More info → Run anyway</i> if SmartScreen prompts.</li>
-          <li><b>Google Play Protect warning:</b> Because sideloaded APKs with an in-app updater are not yet on Google Play, Play Protect may show <i>"Harmful app blocked"</i> — tap <b>Install anyway</b> to install, or use <b>Open Web / PWA</b> above for zero warnings.</li>
-          <li><b>Upgrading from older test builds:</b> If coming from a pre-<code>alpha.7</code> debug-signed Android build, uninstall it once first. All future updates install directly inside the app with zero conflicts.</li>
+    <div class="info-grid">
+      <div class="info-card">
+        <h3>Installation Tips</h3>
+        <ul>
+          <li><b>Windows SmartScreen:</b> Because pre-release installers are unsigned, click <i>More info → Run anyway</i> if Windows SmartScreen prompts.</li>
+          <li><b>Android Play Protect:</b> Sideloaded APKs with in-app updates are not on Google Play yet. If warned, tap <b>More details → Install anyway</b>, or use the Web / PWA buttons above with zero warnings.</li>
+          <li><b>In-App Updates:</b> Both Shop and Admin APKs verify SHA-256 checksums and install future updates directly inside the app with zero conflicts.</li>
+          <li><b>Shop PC Pairing:</b> After installing <code>PrintSetu-Shop-Setup.exe</code>, open <b>Shop Portal → PC Agent</b>, generate a <code>pst_…</code> key, paste it into <code>http://127.0.0.1:4780/admin</code>, and click <b>Connect Now</b>.</li>
         </ul>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="body">
-        <h2 style="margin:0 0 6px">Customer Portal &amp; Release Notes</h2>
-        <a class="btn" href="./">Open Customer Portal PWA</a>
-        <a class="btn sec" id="dl-notes" href="https://github.com/doctor4tech/PrintSetu/releases">View Release Notes</a>
+      <div class="info-card">
+        <h3>Quick Links</h3>
+        <p class="muted" style="margin-bottom:10px">Explore the full PrintSetu platform guide, pricing plans, or launch the customer print page directly.</p>
+        <div class="actions-row">
+          <a class="btn" href="./site/">Explore Website</a>
+          <a class="btn sec" href="./site/#install">Step-by-Step Guide</a>
+          <a class="btn sec" href="./site/#pricing">View Plans</a>
+          <a class="btn sec" href="./">Customer Portal</a>
+        </div>
       </div>
     </div>
   </main>
+
+  <footer>
+    PrintSetu · QR-se-Print Platform for Digital Print Shops · <a href="./site/">Website</a> · <a href="./admin/shop.html">Shop Portal</a> · <a href="./admin/super-admin.html">Super Admin</a>
+  </footer>
+
   <script>
     fetch("./latest-version.json?t=" + Date.now()).then((r) => r.ok ? r.json() : null).then((m) => {
       if (!m) return;
       const setItem = (obj, dlId, shaId, metaId, note) => {
         if (!obj) return;
-        if (obj.url) document.getElementById(dlId).href = obj.url;
-        if (obj.sha256_url) document.getElementById(shaId).href = obj.sha256_url;
+        const dlEl = document.getElementById(dlId);
+        const shaEl = document.getElementById(shaId);
+        const metaEl = document.getElementById(metaId);
+        if (dlEl && obj.url) dlEl.href = obj.url;
+        if (shaEl && obj.sha256_url) shaEl.href = obj.sha256_url;
         const mb = obj.size_bytes ? " · " + (obj.size_bytes / 1048576).toFixed(1) + " MB" : "";
-        document.getElementById(metaId).textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
+        if (metaEl) metaEl.textContent = "Latest: v" + (obj.version || "—") + " (" + (m.release_tag || "") + ")" + mb + " · " + note;
       };
-      setItem(m.windows_shop || m.windows, "dl-win-shop", "dl-win-shop-sha", "dl-win-shop-meta", "Windows Shop Installer (unsigned, preserves PrintSetuData).");
-      setItem(m.windows_admin, "dl-win-admin", "dl-win-admin-sha", "dl-win-admin-meta", "Windows Super Admin Installer (unsigned, lightweight launcher).");
+      setItem(m.windows_shop, "dl-win-shop", "dl-win-shop-sha", "dl-win-shop-meta", "Windows Shop Installer (unsigned, preserves PrintSetuData).");
+      setItem(m.windows_admin, "dl-win-admin", "dl-win-admin-sha", "dl-win-admin-meta", "Windows Super Admin Installer (lightweight launcher).");
       setItem(m.shop, "dl-shop", "dl-shop-sha", "dl-shop-meta", "Shop APK (com.printsetu.shop, v2/v3 signed).");
       setItem(m.admin, "dl-admin", "dl-admin-sha", "dl-admin-meta", "Admin APK (com.printsetu.admin, v2/v3 signed).");
-      setItem(m.windows, "dl-win", "dl-win-sha", "dl-win-meta", "Legacy combined installer (unsigned).");
-      setItem(m.android, "dl-apk", "dl-apk-sha", "dl-apk-meta", "Counter APK (com.printsetu.counter, v2/v3 signed).");
       if (m.release_url) document.getElementById("dl-notes").href = m.release_url;
     }).catch(() => {});
   </script>

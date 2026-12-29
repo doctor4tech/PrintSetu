@@ -1,0 +1,269 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtInr = (paise) => {
+    const val = Math.round((Number(paise) || 0) / 100);
+    return val === 0 ? "₹0" : "₹" + val.toLocaleString("en-IN");
+  };
+  const fmtInt = (n) => (Number(n) || 0).toLocaleString("en-IN");
+
+  // Mobile menu toggle
+  const menuBtn = $("menu-btn");
+  const mobileNav = $("mobile-nav");
+  if (menuBtn && mobileNav) {
+    menuBtn.addEventListener("click", () => {
+      const open = mobileNav.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+      menuBtn.textContent = open ? "✕" : "☰";
+    });
+    mobileNav.querySelectorAll("a").forEach((a) => {
+      a.addEventListener("click", () => {
+        mobileNav.classList.remove("open");
+        menuBtn.setAttribute("aria-expanded", "false");
+        menuBtn.textContent = "☰";
+      });
+    });
+  }
+
+  // Fallback seeded plans (used immediately before live plan fetch resolves)
+  const FALLBACK_PLANS = [
+    {
+      id: "trial",
+      name: "14-Day Free Trial",
+      description: "Full QR-se-Print setup to test with your counter PC and walk-in customers.",
+      price_monthly_paise: 0,
+      price_yearly_paise: 0,
+      max_branches: 1,
+      max_staff: 2,
+      max_printers: 2,
+      max_jobs_per_month: 150,
+      features: { live_queue: true, qr_poster: true, print_tools_doc: true, print_tools_id: false, print_tools_pp: false, print_tools_tpl: false, print_tools_pdf: true, pc_agent: true, custom_branding: true, loyalty: false },
+    },
+    {
+      id: "starter",
+      name: "Starter Shop",
+      description: "Ideal for single-counter print, photocopy, and cyber cafe shops.",
+      price_monthly_paise: 29900,
+      price_yearly_paise: 299900,
+      max_branches: 1,
+      max_staff: 3,
+      max_printers: 2,
+      max_jobs_per_month: 1500,
+      features: { live_queue: true, qr_poster: true, print_tools_doc: true, print_tools_id: true, print_tools_pp: true, print_tools_tpl: true, print_tools_pdf: true, pc_agent: true, custom_branding: true, loyalty: false },
+    },
+    {
+      id: "pro",
+      name: "Pro Print Hub",
+      description: "High-volume shops with dual counters, color printers, and loyalty tools.",
+      price_monthly_paise: 69900,
+      price_yearly_paise: 699900,
+      max_branches: 2,
+      max_staff: 10,
+      max_printers: 6,
+      max_jobs_per_month: 8000,
+      features: { live_queue: true, qr_poster: true, print_tools_doc: true, print_tools_id: true, print_tools_pp: true, print_tools_tpl: true, print_tools_pdf: true, pc_agent: true, custom_branding: true, loyalty: true },
+    },
+    {
+      id: "enterprise",
+      name: "Enterprise / Multi-Branch",
+      description: "Multi-branch print centers needing large staff RBAC and custom quotas.",
+      price_monthly_paise: 149900,
+      price_yearly_paise: 1499900,
+      max_branches: 10,
+      max_staff: 50,
+      max_printers: 25,
+      max_jobs_per_month: 50000,
+      features: { live_queue: true, qr_poster: true, print_tools_doc: true, print_tools_id: true, print_tools_pp: true, print_tools_tpl: true, print_tools_pdf: true, pc_agent: true, custom_branding: true, loyalty: true },
+    },
+  ];
+
+  const PLAN_FEATS = [
+    ["live_queue", "Live Print Queue & Tokens"],
+    ["qr_poster", "Printable A4 QR Poster"],
+    ["print_tools_doc", "Document & Photo Printing"],
+    ["print_tools_id", "ID Card Auto-Crop Tool"],
+    ["print_tools_pp", "Passport Photo Sheet"],
+    ["print_tools_tpl", "Ready Print Templates"],
+    ["print_tools_pdf", "PDF Merge / Split / Rotate"],
+    ["pc_agent", "Windows Counter PC Agent"],
+    ["custom_branding", "Custom Shop Logo & Color"],
+    ["loyalty", "Customer Loyalty Rewards"],
+  ];
+
+  let plans = FALLBACK_PLANS.slice();
+  let cycle = "MONTHLY";
+
+  function renderPricing() {
+    const grid = $("pricing-grid");
+    if (!grid) return;
+    grid.innerHTML = plans.map((p) => {
+      const isPro = p.id === "pro";
+      const isTrial = p.id === "trial" || (Number(p.price_monthly_paise) === 0 && Number(p.price_yearly_paise) === 0);
+      const price = cycle === "YEARLY" ? Number(p.price_yearly_paise) : Number(p.price_monthly_paise);
+      const period = isTrial ? "for 14 days" : (cycle === "YEARLY" ? "/ year" : "/ month");
+      const alt = isTrial
+        ? "No credit card required"
+        : cycle === "YEARLY"
+          ? `~${fmtInr(Math.round(price / 12))}/month billed yearly`
+          : `or ${fmtInr(p.price_yearly_paise)} / year`;
+      const fList = PLAN_FEATS.map(([k, label]) => {
+        const on = p.features && typeof p.features[k] === "boolean" ? p.features[k] : (k !== "loyalty");
+        return `<li class="${on ? "on" : "off"}">${esc(label)}</li>`;
+      }).join("");
+      const ctaHref = isTrial ? "../admin/shop.html" : "#purchase";
+      const ctaLabel = isTrial ? "Start Free Trial" : `Choose ${p.name}`;
+      const ctaClick = isTrial ? "" : ` onclick="window.__pickPlan('${esc(p.id)}')"`;
+      return `<article class="price-card${isPro ? " featured" : ""}">
+        ${isPro ? '<span class="plan-badge">Most Popular</span>' : (isTrial ? '<span class="plan-badge">Try Free</span>' : "")}
+        <div>
+          <h3>${esc(p.name)}</h3>
+          <p class="plan-desc">${esc(p.description || "")}</p>
+        </div>
+        <div>
+          <div class="price-num">${fmtInr(price)} <small>${period}</small></div>
+          <div class="price-alt">${esc(alt)}</div>
+        </div>
+        <div class="limits-box">
+          <div><b>${fmtInt(p.max_jobs_per_month)}</b> jobs/mo</div>
+          <div><b>${fmtInt(p.max_branches)}</b> counter(s)</div>
+          <div><b>${fmtInt(p.max_staff)}</b> staff seats</div>
+          <div><b>${fmtInt(p.max_printers)}</b> printers</div>
+        </div>
+        <ul class="plan-feats">${fList}</ul>
+        <a class="btn ${isPro ? "btn-primary" : (isTrial ? "btn-ok" : "btn-sec")}" href="${ctaHref}"${ctaClick}>${esc(ctaLabel)}</a>
+      </article>`;
+    }).join("");
+
+    // Keep quote builder plan select synced
+    const sel = $("q-plan");
+    if (sel) {
+      const prev = sel.value;
+      const paid = plans.filter((p) => p.id !== "trial" && (Number(p.price_monthly_paise) > 0 || Number(p.price_yearly_paise) > 0));
+      sel.innerHTML = paid.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${fmtInr(p.price_monthly_paise)}/mo · ${fmtInr(p.price_yearly_paise)}/yr)</option>`).join("");
+      if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      else if (paid.some((p) => p.id === "pro")) sel.value = "pro";
+    }
+  }
+
+  window.__pickPlan = (planId) => {
+    const sel = $("q-plan");
+    const cyc = $("q-cycle");
+    if (sel) sel.value = planId;
+    if (cyc) cyc.value = cycle;
+    updateQuotePreview();
+  };
+
+  document.querySelectorAll("#billing-toggle button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#billing-toggle button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      cycle = btn.dataset.cycle === "YEARLY" ? "YEARLY" : "MONTHLY";
+      if ($("q-cycle")) $("q-cycle").value = cycle;
+      renderPricing();
+      updateQuotePreview();
+    });
+  });
+
+  // Load live public plans from backend if cloud-config.js is injected
+  async function loadLivePlans() {
+    const cfg = window.PRINTSETU_CLOUD_CONFIG || {};
+    const url = (cfg.supabaseUrl || "").replace(/\/+$/, "");
+    const key = (cfg.supabaseAnonKey || "").trim();
+    if (!url || !key) return;
+    try {
+      const r = await fetch(url + "/functions/v1/printsetu-api", {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: key, authorization: "Bearer " + key },
+        body: JSON.stringify({ action: "admin-plans-list" }),
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      const live = (data.plans || []).filter((p) => p.is_active);
+      if (!live.length) return;
+      const hasTrial = live.some((p) => p.id === "trial");
+      plans = hasTrial ? live : [FALLBACK_PLANS[0], ...live];
+      renderPricing();
+      updateQuotePreview();
+    } catch {
+      // Keep fallback plans silently
+    }
+  }
+
+  // Install Guide tabs
+  document.querySelectorAll("#install-tabs .tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll("#install-tabs .tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".install-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "guide-" + target));
+    });
+  });
+
+  // Live download links & sizes from latest-version.json (4 current apps only)
+  fetch("../latest-version.json?t=" + Date.now()).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m) return;
+    const bind = (obj, btnId, metaId, label) => {
+      if (!obj) return;
+      const a = $(btnId);
+      const meta = $(metaId);
+      if (a && obj.url) a.href = obj.url;
+      const mb = obj.size_bytes ? ` · ${(obj.size_bytes / 1048576).toFixed(1)} MB` : "";
+      if (meta) meta.textContent = `v${obj.version || "—"}${mb} · ${label}`;
+    };
+    bind(m.windows_shop, "site-dl-win-shop", "site-meta-win-shop", "Windows Installer");
+    bind(m.shop, "site-dl-shop", "site-meta-shop", "Android APK");
+    bind(m.windows_admin, "site-dl-win-admin", "site-meta-win-admin", "Lightweight Windows Launcher");
+    bind(m.admin, "site-dl-admin", "site-meta-admin", "Android APK");
+    const rel = $("site-rel-badge");
+    if (rel && m.release_tag) rel.textContent = `Latest release: ${m.release_tag}`;
+  }).catch(() => {});
+
+  // Purchase request builder (copies structured message for WhatsApp/support)
+  function buildQuoteText() {
+    const shop = ($("q-shop")?.value || "").trim() || "[Your Shop Name]";
+    const city = ($("q-city")?.value || "").trim() || "[City]";
+    const phone = ($("q-phone")?.value || "").trim() || "[Phone]";
+    const cyc = $("q-cycle")?.value || "MONTHLY";
+    const planId = $("q-plan")?.value || "pro";
+    const p = plans.find((x) => x.id === planId) || plans[2] || plans[0];
+    const amt = cyc === "YEARLY" ? fmtInr(p.price_yearly_paise) + "/year" : fmtInr(p.price_monthly_paise) + "/month";
+    const counters = ($("q-counters")?.value || "1").trim();
+    return [
+      "PrintSetu Subscription Request",
+      `Shop: ${shop}`,
+      `City: ${city}`,
+      `Phone: ${phone}`,
+      `Plan: ${p.name} (${cyc} — ${amt})`,
+      `Counters needed: ${counters}`,
+      "Please share payment details / activate after invoice confirmation.",
+    ].join("\n");
+  }
+  function updateQuotePreview() {
+    const out = $("quote-out");
+    if (!out) return;
+    out.textContent = buildQuoteText();
+    out.classList.remove("hidden");
+  }
+  ["q-shop", "q-city", "q-phone", "q-plan", "q-cycle", "q-counters"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("input", updateQuotePreview);
+  });
+  const copyBtn = $("quote-copy");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      updateQuotePreview();
+      try {
+        await navigator.clipboard.writeText(buildQuoteText());
+        copyBtn.textContent = "✓ Request Copied!";
+        setTimeout(() => { copyBtn.textContent = "📋 Copy Purchase Request"; }, 2400);
+      } catch {
+        copyBtn.textContent = "Select text below to copy";
+      }
+    });
+  }
+
+  renderPricing();
+  updateQuotePreview();
+  loadLivePlans();
+})();
