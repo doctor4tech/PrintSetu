@@ -470,3 +470,31 @@ test("Shop/Counter portal shows floating popup notifications for queue jobs with
   assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
 });
 
+test("Color and B&W printer routing configuration strictly routes customer print jobs to matching printers", () => {
+  const bal = readFileSync("supabase/functions/printsetu-api/balancing.ts", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+
+  // Strict pool isolation: never fall back to wrong printer when explicit pool is configured
+  assert.match(bal, /if \(configuredPool\.length > 0 && validPool\.length === 0\) return null;/);
+  assert.match(api, /\.limit\(10\)/);
+  assert.match(api, /Configured Color printer is offline or unavailable/);
+  assert.match(api, /Configured B&W printer is offline or unavailable/);
+
+  // API saves pools and syncs supports_color + returns branch_routing in queue-list
+  assert.match(api, /if \(input\.bw_printers !== undefined\) patch\.bw_printers = cleanPrinterList/);
+  assert.match(api, /if \(input\.color_printers !== undefined\) patch\.color_printers = cleanPrinterList/);
+  assert.match(api, /supports_color:\s*isClr/);
+  assert.match(api, /branch_routing:\s*branchRouting/);
+
+  // Shop/Counter UI exposes 1-tap B&W/Color toggles, Settings routing card, auto-balance, and assigned printer display
+  assert.match(shop, /id="home-pr-config"/);
+  assert.match(shop, /id="s-printer-routing-card"/);
+  assert.match(shop, /id="s-autobalance"/);
+  assert.match(shop, /id="pr-route-list"/);
+  assert.match(shop, /function savePrinterRoleToggle\(/);
+  assert.match(shop, /data-pr-toggle="1"/);
+  assert.match(shop, /o\.assigned_printer/);
+  assert.match(shop, /res\.branch_routing/);
+});
+

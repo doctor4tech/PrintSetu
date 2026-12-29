@@ -228,6 +228,24 @@
     .pr-name{font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
     .pr-sub{font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .home-pr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line)}
+    .pr-card-col{flex-direction:column;align-items:stretch;gap:7px}
+    .pr-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+    .pr-roles{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    .pr-role-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;border:1px solid var(--line-2);background:#fff;color:var(--mut);white-space:nowrap}
+    .pr-role-tag.bw{background:#0f172a;border-color:#0f172a;color:#fff}
+    .pr-role-tag.clr{background:linear-gradient(135deg,#087ab7,#9333ea,#ec4899);border-color:transparent;color:#fff}
+    .pr-role-btn{border:1px solid var(--line-2);background:#fff;color:#475569;border-radius:999px;padding:3px 9px;font:inherit;font-size:10.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:transform .1s,background .15s}
+    .pr-role-btn:hover{border-color:#94a3b8}
+    .pr-role-btn:active{transform:scale(.95)}
+    .pr-role-btn.bw.on{background:#0f172a;border-color:#0f172a;color:#fff}
+    .pr-role-btn.clr.on{background:linear-gradient(135deg,#087ab7,#9333ea,#ec4899);border-color:transparent;color:#fff}
+    .pr-role-btn:disabled{opacity:.55;cursor:not-allowed}
+    .pr-route-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+    .pr-route-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:#fff}
+    .pr-route-summary{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+    .pr-sum-pill{font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid var(--line)}
+    .pr-sum-pill.clr{background:#fdf2f8;border-color:#f5d0fe;color:#86198f}
+    .pr-sum-pill.bw{background:#e2e8f0;border-color:#cbd5e1;color:#0f172a}
 
     /* ── Active Counter & Signed-in User Strip ── */
     .status-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -521,9 +539,11 @@
             </div>
             <div class="row" style="gap:6px">
               <span class="mut" id="home-pr-updated" style="font-size:11px">—</span>
+              <button type="button" class="btn sec sm" id="home-pr-config" style="padding:4px 9px;font-size:11px">Color / B&amp;W</button>
               <button type="button" class="btn sec sm" id="home-pr-pair" style="padding:4px 9px;font-size:11px">Pair PC</button>
             </div>
           </div>
+          <div id="home-pr-route-summary" class="pr-route-summary" style="padding:8px 12px 0;margin:0"></div>
           <div class="printers-grid" id="home-pr-grid">
             <div class="mut">Loading connected printers…</div>
           </div>
@@ -849,6 +869,18 @@
                 </div>
               </div>
               <div class="mut" id="s-upi-owner-note" style="font-size:11.5px;margin-top:6px">Leave UPI ID blank if you only want cash/manual counter payments.</div>
+            </div>
+            <div class="sub-card" style="margin-top:12px" id="s-printer-routing-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                <h4 style="margin:0">Printer Routing — Color &amp; Black &amp; White</h4>
+                <span class="pill NEUTRAL" id="s-route-branch">Active Counter</span>
+              </div>
+              <p class="mut" style="font-size:12.5px;margin:0 0 8px">Assign which physical printer handles <b>B&amp;W</b> and <b>Color</b> jobs for this counter. When a customer selects Color or B&amp;W on the QR portal, the print goes strictly to the matching configured printer (it will wait safely if that printer is offline instead of printing on the wrong printer). Leave a mode unassigned to allow any connected printer.</p>
+              <div id="pr-route-summary" class="pr-route-summary"></div>
+              <label class="chk" style="margin:4px 0 8px"><input type="checkbox" id="s-autobalance"> Auto-balance across multiple healthy printers in the same pool</label>
+              <div id="pr-route-list" class="pr-route-list">
+                <div class="mut">No physical printers detected yet — pair your Windows PC Agent to configure Color &amp; B&amp;W routing.</div>
+              </div>
             </div>
             <div style="margin-top:14px;display:flex;justify-content:flex-end">
               <button type="submit" class="btn" style="padding:10px 20px">Save Rates &amp; Settings</button>
@@ -1203,6 +1235,7 @@
     function canToggleCounterOpen() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER", "BRANCH_MANAGER"].includes(currentRole()); }
     function canRecordPayment() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "ACCOUNTANT", "BRANCH_MANAGER"].includes(currentRole()); }
     function canApprovePrint() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"].includes(currentRole()); }
+    function canConfigurePrinters() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER", "BRANCH_MANAGER"].includes(currentRole()); }
     let countersMeta = { used: 0, max: 1 };
     let staffMeta = { used: 0, max: 2 };
     let staffCache = [];
@@ -1407,6 +1440,8 @@
       if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
       if ($("fb-counters")) $("fb-counters").textContent = `${countersMeta.used}/${maxBranches}`;
       if ($("fb-staff")) $("fb-staff").textContent = staffMeta.used ? `${staffMeta.used}/${maxStaff}` : `Max ${maxStaff}`;
+      if ($("home-pr-config")) $("home-pr-config").classList.toggle("hidden", !isOwnerOrManager());
+      if ($("s-route-branch")) $("s-route-branch").textContent = `${b.name} (${b.short_code})`;
       renderAgentStatusUi();
       renderConnectedPrinters();
       applyShopFeatureEntitlements();
@@ -1418,6 +1453,7 @@
       $("s-open").checked = Boolean(b.is_open);
       $("s-autoprint").checked = Boolean(b.auto_print);
       $("s-paused").checked = Boolean(b.queue_paused);
+      if ($("s-autobalance")) $("s-autobalance").checked = Boolean(b.auto_balance);
       $("s-exp").value = String(b.default_expire_minutes ?? 1440);
       $("s-color").value = t.brand_color || "#087ab7";
       $("s-phone").value = t.contact_phone || "";
@@ -1488,9 +1524,10 @@
       } else {
         $("q-body").innerHTML = rows.map((o) => {
           const specs = `${esc(o.paper_size)} · ${o.is_color ? "Color" : "B&W"} · ${o.is_duplex ? "Duplex" : "Single"} · ${o.copies}×${o.page_count ? " (" + o.page_count + "p)" : ""}`;
+          const routed = o.assigned_printer ? `<div class="spec-line" style="color:#0369a1;font-weight:600">→ ${esc(o.assigned_printer)}</div>` : "";
           return `<tr>
             <td><b>${esc(o.token_number)}</b><div class="spec-line">${esc(o.customer_name || "Guest")}${o.customer_phone ? " · " + esc(o.customer_phone) : ""}</div></td>
-            <td><div style="font-weight:500;max-width:240px;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div><div class="spec-line">${specs}</div></td>
+            <td><div style="font-weight:500;max-width:240px;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div><div class="spec-line">${specs}</div>${routed}</td>
             <td><span class="pill ${esc(o.status)}"><span class="dot"></span>${esc(o.status)}</span>${o.last_error ? `<div class="spec-line" style="color:#b91c1c">${esc(o.last_error)}</div>` : ""}</td>
             <td><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span>${upiClaimBadgeHtml(o)}</td>
             <td class="num"><b>${fmt(o.total_paise)}</b><div class="spec-line">Paid ${fmt(o.paid_paise)}</div></td>
@@ -1500,6 +1537,7 @@
 
         $("q-cards").innerHTML = rows.map((o) => {
           const specs = `${esc(o.paper_size)} · ${o.is_color ? "Color" : "B&W"} · ${o.is_duplex ? "Duplex" : "Single"} · ${o.copies}×${o.page_count ? " (" + o.page_count + "p)" : ""}`;
+          const routed = o.assigned_printer ? `<div class="spec-line" style="color:#0369a1;font-weight:600;margin:-4px 0 8px">→ ${esc(o.assigned_printer)}</div>` : "";
           return `<article class="m-card">
             <div class="m-card-head">
               <div style="min-width:0">
@@ -1509,7 +1547,7 @@
               <span class="pill ${esc(o.status)}"><span class="dot"></span>${esc(o.status)}</span>
             </div>
             <div style="font-size:13px;font-weight:500;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div>
-            <div class="spec-line" style="margin-bottom:8px">${specs}</div>
+            <div class="spec-line" style="margin-bottom:8px">${specs}</div>${routed}
             <div class="m-grid">
               <div class="m-kv"><span>Payment</span><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span>${upiClaimBadgeHtml(o)}</div>
               <div class="m-kv"><span>Total / Paid</span><b class="num">${fmt(o.total_paise)}</b> <span class="mut">(${fmt(o.paid_paise)})</span></div>
@@ -1523,28 +1561,135 @@
       renderConnectedPrinters();
     }
 
+    function getBranchPrinterPools() {
+      const bw = Array.isArray(activeBranch?.bw_printers) ? activeBranch.bw_printers.filter((n) => n && !isVirtualPrinterName(n)) : [];
+      const clr = Array.isArray(activeBranch?.color_printers) ? activeBranch.color_printers.filter((n) => n && !isVirtualPrinterName(n)) : [];
+      return { bw, clr };
+    }
+
+    function renderPrinterRouteSummaryHtml() {
+      const { bw, clr } = getBranchPrinterPools();
+      const bwTxt = bw.length ? bw.join(", ") : "Any printer (auto)";
+      const clrTxt = clr.length ? clr.join(", ") : "Any printer (auto)";
+      return `<span class="pr-sum-pill bw">B&amp;W: ${esc(bwTxt)}</span>`
+        + `<span class="pr-sum-pill clr">Color: ${esc(clrTxt)}</span>`;
+    }
+
+    async function savePrinterRoleToggle(printerName, mode, btn) {
+      if (!canConfigurePrinters()) return toast("Only Shop Owner or Manager can configure printers.", "err");
+      if (!activeTenant?.id || !activeBranch?.id) return;
+      const { bw, clr } = getBranchPrinterPools();
+      const nextBw = new Set(bw);
+      const nextClr = new Set(clr);
+      if (mode === "bw") {
+        if (nextBw.has(printerName)) nextBw.delete(printerName);
+        else nextBw.add(printerName);
+      } else if (mode === "color") {
+        if (nextClr.has(printerName)) nextClr.delete(printerName);
+        else nextClr.add(printerName);
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await callFn("branch-update-settings", {
+          tenant_id: activeTenant.id,
+          branch_id: activeBranch.id,
+          bw_printers: [...nextBw],
+          color_printers: [...nextClr],
+        });
+        if (res.branch) {
+          activeBranch = res.branch;
+          if (session?.branches) {
+            session.branches = session.branches.map((x) => (x.id === activeBranch.id ? activeBranch : x));
+          }
+        }
+        renderConnectedPrinters();
+        const modeLbl = mode === "color" ? "Color" : "B&W";
+        const enabled = mode === "color" ? nextClr.has(printerName) : nextBw.has(printerName);
+        toast(`${printerName} ${enabled ? "assigned to" : "removed from"} ${modeLbl} prints.`);
+      } catch (e) {
+        toast(e.message, "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function bindPrinterRoleClicks(root) {
+      if (!root || root.dataset.prBound === "1") return;
+      root.dataset.prBound = "1";
+      root.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-pr-toggle]");
+        if (!btn) return;
+        savePrinterRoleToggle(btn.dataset.printer, btn.dataset.mode, btn);
+      });
+    }
+
     function renderConnectedPrinters(updatedLabel = "") {
       const realPrinters = printersCache.filter((p) => !isVirtualPrinterName(p.printer_name));
+      const { bw, clr } = getBranchPrinterPools();
+      const bwSet = new Set(bw);
+      const clrSet = new Set(clr);
+      const editable = canConfigurePrinters();
+
+      const sumHtml = realPrinters.length ? renderPrinterRouteSummaryHtml() : "";
+      if ($("home-pr-route-summary")) {
+        $("home-pr-route-summary").innerHTML = sumHtml;
+        $("home-pr-route-summary").classList.toggle("hidden", !sumHtml);
+      }
+      if ($("pr-route-summary")) $("pr-route-summary").innerHTML = renderPrinterRouteSummaryHtml();
+
+      const roleChips = (name) => {
+        const isBw = bwSet.has(name);
+        const isClr = clrSet.has(name);
+        if (editable) {
+          return `<div class="pr-roles">
+            <button type="button" class="pr-role-btn bw${isBw ? " on" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="bw" title="Assign for Black &amp; White prints">${isBw ? "✓ " : ""}B&amp;W</button>
+            <button type="button" class="pr-role-btn clr${isClr ? " on" : ""}" data-pr-toggle="1" data-printer="${esc(name)}" data-mode="color" title="Assign for Color prints">${isClr ? "✓ " : ""}Color</button>
+          </div>`;
+        }
+        const tags = [];
+        if (isBw) tags.push(`<span class="pr-role-tag bw">B&amp;W</span>`);
+        if (isClr) tags.push(`<span class="pr-role-tag clr">Color</span>`);
+        if (!tags.length) tags.push(`<span class="pr-role-tag">Auto</span>`);
+        return `<div class="pr-roles">${tags.join("")}</div>`;
+      };
+
       const cardsHtml = realPrinters.map((p) => {
         const lvl = (v) => (v === null || v === undefined ? "—" : v + "%");
         const hasSupplies = p.paper_level_percent != null || p.toner_level_percent != null || p.ink_level_percent != null;
         const sub = hasSupplies
           ? `Q:${p.queue_length || 0} · P:${lvl(p.paper_level_percent)} T:${lvl(p.toner_level_percent)} I:${lvl(p.ink_level_percent)}`
           : `Queue: ${p.queue_length || 0}`;
-        return `<div class="pr-card">
-          <div class="pr-card-main">
-            <span class="pr-dot ${esc(p.state)}" aria-hidden="true"></span>
-            <div class="pr-meta">
-              <b class="pr-name">${esc(p.printer_name)}</b>
-              <div class="pr-sub">${esc(sub)}${p.alerts?.length ? ` · <span style="color:#b91c1c">${esc(p.alerts.join(", "))}</span>` : ""}</div>
+        return `<div class="pr-card pr-card-col">
+          <div class="pr-card-top">
+            <div class="pr-card-main">
+              <span class="pr-dot ${esc(p.state)}" aria-hidden="true"></span>
+              <div class="pr-meta">
+                <b class="pr-name">${esc(p.printer_name)}</b>
+                <div class="pr-sub">${esc(sub)}${p.alerts?.length ? ` · <span style="color:#b91c1c">${esc(p.alerts.join(", "))}</span>` : ""}</div>
+              </div>
             </div>
+            <span class="pill ${esc(p.state)}">${esc(p.state)}</span>
           </div>
-          <span class="pill ${esc(p.state)}">${esc(p.state)}</span>
+          ${roleChips(p.printer_name)}
         </div>`;
       }).join("") || `<div class="mut">No physical printers detected yet — pair your Windows PC Agent to see real printers.</div>`;
 
-      if ($("pr-grid")) $("pr-grid").innerHTML = cardsHtml;
-      if ($("home-pr-grid")) $("home-pr-grid").innerHTML = cardsHtml;
+      if ($("pr-grid")) { $("pr-grid").innerHTML = cardsHtml; bindPrinterRoleClicks($("pr-grid")); }
+      if ($("home-pr-grid")) { $("home-pr-grid").innerHTML = cardsHtml; bindPrinterRoleClicks($("home-pr-grid")); }
+      if ($("pr-route-list")) {
+        $("pr-route-list").innerHTML = realPrinters.map((p) => `
+          <div class="pr-route-row">
+            <div class="pr-card-main" style="min-width:160px">
+              <span class="pr-dot ${esc(p.state)}" aria-hidden="true"></span>
+              <div class="pr-meta">
+                <b class="pr-name">${esc(p.printer_name)}</b>
+                <div class="pr-sub">${esc(p.state)} · Queue ${p.queue_length || 0}</div>
+              </div>
+            </div>
+            ${roleChips(p.printer_name)}
+          </div>`).join("") || `<div class="mut">No physical printers detected yet — pair your Windows PC Agent to configure Color &amp; B&amp;W routing.</div>`;
+        bindPrinterRoleClicks($("pr-route-list"));
+      }
       const cntEl = $("home-pr-count");
       if (cntEl) {
         const readyCnt = realPrinters.filter((p) => p.state === "READY" || p.state === "PRINTING").length;
@@ -1787,6 +1932,18 @@
           session.agents = [...others, ...res.agents];
           renderAgentStatusUi();
         }
+        if (res.branch_routing && activeBranch && res.branch_routing.id === activeBranch.id) {
+          activeBranch = {
+            ...activeBranch,
+            bw_printers: Array.isArray(res.branch_routing.bw_printers) ? res.branch_routing.bw_printers : [],
+            color_printers: Array.isArray(res.branch_routing.color_printers) ? res.branch_routing.color_printers : [],
+            auto_balance: Boolean(res.branch_routing.auto_balance),
+          };
+          if (session?.branches) {
+            session.branches = session.branches.map((x) => (x.id === activeBranch.id ? activeBranch : x));
+          }
+          if ($("s-autobalance")) $("s-autobalance").checked = Boolean(activeBranch.auto_balance);
+        }
         const stamp = "Updated " + new Date().toLocaleTimeString("en-IN");
         $("q-updated").textContent = stamp;
         renderQueue();
@@ -1992,7 +2149,7 @@
         const payload = {
           tenant_id: activeTenant.id, branch_id: activeBranch.id,
           is_open: $("s-open").checked, auto_print: $("s-autoprint").checked,
-          queue_paused: $("s-paused").checked, default_expire_minutes: Number($("s-exp").value),
+          queue_paused: $("s-paused").checked, auto_balance: Boolean($("s-autobalance")?.checked), default_expire_minutes: Number($("s-exp").value),
           brand_color: $("s-color").value, contact_phone: $("s-phone").value.trim(), address: $("s-addr").value.trim(),
           pricing_config: {
             rates_paise: {
@@ -2536,6 +2693,10 @@
     };
     $("shop-back-btn").onclick = showShopHome;
     if ($("home-pr-pair")) $("home-pr-pair").onclick = () => openShopFeature("agent");
+    if ($("home-pr-config")) $("home-pr-config").onclick = () => {
+      openShopFeature("settings");
+      setTimeout(() => $("s-printer-routing-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    };
     document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((b) => {
       b.onclick = () => openShopFeature(b.dataset.open);
     });

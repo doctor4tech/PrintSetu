@@ -675,20 +675,33 @@ Deno.serve(async (req) => {
       const sub = isSubscriptionActive(tenant);
       if (!sub.ok || branch.queue_paused) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, paused: branch.queue_paused, subscription_ok: sub.ok });
 
-      const { data: candidate } = await admin.from("ps_orders")
+      const { data: candidates } = await admin.from("ps_orders")
         .select("*").eq("branch_id", branch.id).eq("status", "QUEUED").eq("reconcile_required", false)
-        .order("created_at", { ascending: true }).limit(1).maybeSingle();
-      if (!candidate) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, subscription_ok: true });
+        .order("created_at", { ascending: true }).limit(10);
+      if (!candidates?.length) return json({ job: null, shop: { name: tenant.name, short_code: branch.short_code }, subscription_ok: true });
 
-      const pool = candidate.is_color ? (branch.color_printers || []) : (branch.bw_printers || []);
-      const printer = choosePrinterForJob({
-        pool, installed, autoBalance: branch.auto_balance,
-        healthRows: statusRows, healthAvailable: statusRows.length > 0,
-        requestedPrinter: candidate.requested_printer,
-      });
-      if (!printer) return json({ job: null, waiting_reason: "No healthy compatible printer available." });
+      let chosenOrder = null;
+      let printer: string | null = null;
+      let waitingReason = "No healthy compatible printer available.";
+      for (const cand of candidates) {
+        const pool = cand.is_color ? (branch.color_printers || []) : (branch.bw_printers || []);
+        const picked = choosePrinterForJob({
+          pool, installed, autoBalance: branch.auto_balance,
+          healthRows: statusRows, healthAvailable: statusRows.length > 0,
+          requestedPrinter: cand.requested_printer,
+        });
+        if (picked) {
+          chosenOrder = cand;
+          printer = picked;
+          break;
+        }
+        waitingReason = cand.is_color
+          ? ((branch.color_printers || []).length ? "Configured Color printer is offline or unavailable." : "No healthy Color printer available.")
+          : ((branch.bw_printers || []).length ? "Configured B&W printer is offline or unavailable." : "No healthy B&W printer available.");
+      }
+      if (!chosenOrder || !printer) return json({ job: null, waiting_reason: waitingReason });
 
-      const { data: claimed } = await admin.rpc("ps_claim_next_print_job", { p_branch_id: branch.id, p_order_id: candidate.id, p_printer_name: printer });
+      const { data: claimed } = await admin.rpc("ps_claim_next_print_job", { p_branch_id: branch.id, p_order_id: chosenOrder.id, p_printer_name: printer });
       if (!claimed) return json({ job: null });
 
       const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(claimed.storage_path, 300);
@@ -1073,6 +1086,12 @@ Deno.serve(async (req) => {
         const em = Number(input.default_expire_minutes);
         if (Number.isFinite(em)) patch.default_expire_minutes = Math.max(0, Math.min(43200, Math.floor(em)));
       }
+      const cleanPrinterList = (val: unknown) => {
+        if (!Array.isArray(val)) return [];
+        return [...new Set(val.map((n) => String(n || "").trim().slice(0, 120)).filter((n) => n && !isVirtualPrinter(n)))].slice(0, 20);
+      };
+      if (input.bw_printers !== undefined) patch.bw_printers = cleanPrinterList(input.bw_printers);
+      if (input.color_printers !== undefined) patch.color_printers = cleanPrinterList(input.color_printers);
       if (input.pricing_config && typeof input.pricing_config === "object") {
         const pc = input.pricing_config as Record<string, unknown>;
         const cleanRates: Record<string, Record<string, number>> = {};
@@ -1096,6 +1115,15 @@ Deno.serve(async (req) => {
       const { data: branch, error: bErr } = await admin.from("ps_branches").update(patch)
         .eq("id", branchId).eq("tenant_id", auth.membership.tenant_id).select("*").single();
       if (bErr || !branch) return json({ error: bErr?.message || "Branch not found." }, 404);
+
+      if (input.bw_printers !== undefined || input.color_printers !== undefined) {
+        const colorSet = new Set<string>(Array.isArray(branch.color_printers) ? branch.color_printers : []);
+        const { data: brPrinters } = await admin.from("ps_printers").select("printer_name").eq("branch_id", branch.id);
+        for (const pRow of brPrinters || []) {
+          const isClr = colorSet.has(pRow.printer_name);
+          await admin.from("ps_printers").update({ supports_color: isClr }).eq("branch_id", branch.id).eq("printer_name", pRow.printer_name);
+        }
+      }
 
       if (auth.membership.role_code === "BUSINESS_OWNER") {
         const tenantPatch: Record<string, unknown> = {};
@@ -1219,9 +1247,17 @@ Deno.serve(async (req) => {
       const { data: orders } = await oq.order("created_at", { ascending: false }).limit(150);
       const { data: printers } = await pq;
       const { data: agents } = await aq;
+      let branchRouting: Record<string, unknown> | null = null;
+      if (scopedBranchId) {
+        const { data: br } = await admin.from("ps_branches")
+          .select("id,bw_printers,color_printers,auto_balance")
+          .eq("id", scopedBranchId).eq("tenant_id", tid).maybeSingle();
+        if (br) branchRouting = br;
+      }
       return json({
         orders: orders || [],
         printers: (printers || []).filter((p) => !isVirtualPrinter(p.printer_name)),
+        branch_routing: branchRouting,
         agents: (agents || []).map((a) => ({
           ...a,
           last_printers: Array.isArray(a.last_printers) ? a.last_printers.filter((n) => !isVirtualPrinter(n)) : [],
