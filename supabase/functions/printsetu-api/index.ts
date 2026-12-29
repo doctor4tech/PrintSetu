@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       const { data: branch } = await admin.from("ps_branches").select("*").eq("short_code", code).maybeSingle();
       if (!branch) return json({ error: "Print shop counter not found." }, 404);
       const { data: tenant } = await admin.from("ps_tenants")
-        .select("id,name,slug,status,plan_id,trial_ends_at,subscription_ends_at,brand_color,logo_path,address,contact_phone,loyalty_enabled,currency,feature_overrides,ps_plans(features)")
+        .select("id,name,slug,status,plan_id,trial_ends_at,subscription_ends_at,brand_color,logo_path,address,contact_phone,loyalty_enabled,currency,upi_id,upi_payee_name,feature_overrides,ps_plans(features)")
         .eq("id", branch.tenant_id).single();
       if (!tenant) return json({ error: "Shop not found." }, 404);
       const sub = isSubscriptionActive(tenant);
@@ -321,6 +321,8 @@ Deno.serve(async (req) => {
           contact_phone: tenant.contact_phone,
           loyalty_enabled: Boolean(tenant.loyalty_enabled) && Boolean(effectiveFeatures.loyalty),
           currency: tenant.currency,
+          upi_id: tenant.upi_id || null,
+          upi_payee_name: tenant.upi_payee_name || tenant.name || null,
           accepting_orders: sub.ok && branch.is_open,
           closed_reason: !sub.ok ? sub.reason : !branch.is_open ? "This counter is currently closed." : null,
         },
@@ -530,19 +532,78 @@ Deno.serve(async (req) => {
         from_status: "UPLOADED", to_status: nextStatus, detail: { page_count: pageCount, total_paise: snapshot.total_paise },
       });
 
-      return json({ success: true, status: nextStatus, token_number: order.token_number, pricing: snapshot });
+      const { data: tenantUpi } = await admin.from("ps_tenants").select("name,upi_id,upi_payee_name").eq("id", order.tenant_id).maybeSingle();
+
+      return json({
+        success: true,
+        status: nextStatus,
+        token_number: order.token_number,
+        pricing: snapshot,
+        upi_id: tenantUpi?.upi_id || null,
+        upi_payee_name: tenantUpi?.upi_payee_name || tenantUpi?.name || null,
+      });
     }
 
     if (action === "track-status") {
       const hash = await sha256Hex(String(input.tracking_token || ""));
       const { data: order } = await admin.from("ps_orders")
-        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id,tracking_expires_at")
+        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id,tracking_expires_at,customer_upi_ref,customer_paid_claimed_at")
         .eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found." }, 404);
       if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
       const { data: branch } = await admin.from("ps_branches").select("name").eq("id", order.branch_id).single();
+      const { data: tenantUpi } = await admin.from("ps_tenants").select("name,upi_id,upi_payee_name").eq("id", order.tenant_id).maybeSingle();
       const { data: events } = await admin.from("ps_order_events").select("event_type,to_status,created_at").eq("order_id", order.id).order("created_at");
-      return json({ order: { ...order, counter_name: branch?.name || "Counter" }, events: events || [] });
+      return json({
+        order: {
+          ...order,
+          counter_name: branch?.name || "Counter",
+          upi_id: tenantUpi?.upi_id || null,
+          upi_payee_name: tenantUpi?.upi_payee_name || tenantUpi?.name || null,
+        },
+        events: events || [],
+      });
+    }
+
+    if (action === "order-claim-upi-payment") {
+      const ipRl = await checkRateLimit(`upi_claim:ip:${clientIp}`, 15, 600);
+      if (!ipRl.allowed) return json({ error: "Too many payment confirmations. Please wait a moment and try again." }, 429);
+      const trackingToken = String(input.tracking_token || "").trim();
+      if (!trackingToken) return json({ error: "Tracking token is required." }, 400);
+      const hash = await sha256Hex(trackingToken);
+      const { data: order } = await admin.from("ps_orders")
+        .select("id,tenant_id,status,payment_status,total_paise,tracking_expires_at")
+        .eq("tracking_token_hash", hash).maybeSingle();
+      if (!order) return json({ error: "Order not found." }, 404);
+      if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
+      if (order.payment_status === "PAID") return json({ error: "This order is already marked PAID." }, 409);
+      if (["CANCELLED", "FAILED"].includes(String(order.status))) {
+        return json({ error: `Cannot submit payment for ${order.status} order.` }, 409);
+      }
+      const utr = String(input.utr || "").trim().slice(0, 32);
+      if (utr && !/^[A-Za-z0-9._-]{6,32}$/.test(utr)) {
+        return json({ error: "UTR / Reference number must be 6–32 letters or digits (no spaces)." }, 400);
+      }
+      const claimedAt = new Date().toISOString();
+      const { error: uErr } = await admin.from("ps_orders").update({
+        customer_upi_ref: utr || null,
+        customer_paid_claimed_at: claimedAt,
+        updated_at: claimedAt,
+      }).eq("id", order.id);
+      if (uErr) return json({ error: "Could not save payment confirmation." }, 500);
+      await admin.from("ps_order_events").insert({
+        tenant_id: order.tenant_id,
+        order_id: order.id,
+        event_type: "CUSTOMER_UPI_CLAIMED",
+        from_status: order.status,
+        to_status: order.status,
+        detail: { utr: utr || null },
+      });
+      return json({
+        ok: true,
+        customer_upi_ref: utr || null,
+        customer_paid_claimed_at: claimedAt,
+      });
     }
 
     if (action === "submit-rating") {
@@ -1041,6 +1102,20 @@ Deno.serve(async (req) => {
         if (input.brand_color && /^#[0-9a-f]{6}$/i.test(String(input.brand_color))) tenantPatch.brand_color = String(input.brand_color);
         if (input.address !== undefined) tenantPatch.address = String(input.address).slice(0, 200);
         if (input.contact_phone !== undefined) tenantPatch.contact_phone = String(input.contact_phone).slice(0, 20);
+        if (input.upi_id !== undefined) {
+          const rawUpi = input.upi_id === null ? "" : String(input.upi_id).trim();
+          if (!rawUpi) {
+            tenantPatch.upi_id = null;
+          } else if (/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawUpi)) {
+            tenantPatch.upi_id = rawUpi;
+          } else {
+            return json({ error: "Please enter a valid UPI ID (example: myshop@okaxis)." }, 400);
+          }
+        }
+        if (input.upi_payee_name !== undefined) {
+          const rawName = input.upi_payee_name === null ? "" : String(input.upi_payee_name).trim().slice(0, 60);
+          tenantPatch.upi_payee_name = rawName || null;
+        }
         if (input.logo_url === null || input.logo_url === "") {
           tenantPatch.logo_path = null;
         } else if (typeof input.logo_url === "string") {
@@ -1058,7 +1133,8 @@ Deno.serve(async (req) => {
         }
         if (Object.keys(tenantPatch).length) {
           tenantPatch.updated_at = new Date().toISOString();
-          await admin.from("ps_tenants").update(tenantPatch).eq("id", auth.membership.tenant_id);
+          const { error: tUpdErr } = await admin.from("ps_tenants").update(tenantPatch).eq("id", auth.membership.tenant_id);
+          if (tUpdErr) return json({ error: tUpdErr.message || "Could not update shop settings." }, 400);
         }
       }
       await audit(auth.membership.tenant_id, auth.user.id, "BRANCH_SETTINGS_UPDATED", "branch", branchId, patch);

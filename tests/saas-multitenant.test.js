@@ -384,4 +384,44 @@ test("Compact Super Admin quick cards and Super Admin-managed website Contact Us
   assert.doesNotMatch(siteHtml + siteJs, /super[\s-]?admin/i);
 });
 
+test("Free direct UPI payment gateway generates dynamic exact-amount QR and requires owner verification", () => {
+  const mig = readFileSync("supabase/migrations/20261229000900_printsetu_upi_payments.sql", "utf8");
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+  const sw = readFileSync("apps/customer-portal/sw.js", "utf8");
 
+  assert.match(mig, /add column if not exists upi_id text/);
+  assert.match(mig, /add column if not exists upi_payee_name text/);
+  assert.match(mig, /add column if not exists customer_upi_ref text/);
+  assert.match(mig, /add column if not exists customer_paid_claimed_at timestamptz/);
+  assert.match(mig, /ps_tenants_upi_id_format_chk/);
+
+  // API exposes shop UPI, validates format on save, and records claims without auto-marking PAID
+  assert.match(api, /upi_id:\s*tenant\.upi_id \|\| null/);
+  assert.match(api, /upi_id:\s*tenantUpi\?\.upi_id \|\| null/);
+  assert.match(api, /action === "order-claim-upi-payment"/);
+  assert.match(api, /checkRateLimit\(`upi_claim:ip:/);
+  assert.match(api, /event_type:\s*"CUSTOMER_UPI_CLAIMED"/);
+  const claimBlock = api.slice(api.indexOf('action === "order-claim-upi-payment"'), api.indexOf('action === "submit-rating"'));
+  assert.doesNotMatch(claimBlock, /payment_status:\s*"PAID"/);
+  assert.doesNotMatch(claimBlock, /status:\s*"QUEUED"/);
+
+  // Shop Owner portal configures UPI ID and highlights customer UPI claims
+  assert.match(shop, /id="s-upi-id"/);
+  assert.match(shop, /id="s-upi-name"/);
+  assert.match(shop, /payload\.upi_id = upiIdVal \|\| null/);
+  assert.match(shop, /UPI CLAIMED/);
+  assert.match(shop, /Confirm UPI/);
+  assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
+
+  // Customer portal loads local qrcode.min.js and builds exact-amount upi://pay dynamic QR
+  assert.match(cust, /src="\.\/assets\/vendor\/qrcode\.min\.js"/);
+  assert.match(sw, /assets\/vendor\/qrcode\.min\.js/);
+  assert.match(cust, /function buildUpiUri/);
+  assert.match(cust, /upi:\/\/pay\?pa=/);
+  assert.match(cust, /new window\.QRCode\(qrWrap/);
+  assert.match(cust, /order-claim-upi-payment/);
+  assert.match(cust, /id="upiClaimBtn"/);
+  assert.doesNotMatch(cust, /supabase\.co|aentgtjbgwhjksjcjuio/i);
+});

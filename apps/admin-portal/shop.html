@@ -186,6 +186,11 @@
     .pill.TRIAL,.pill.PENDING,.pill.AWAITING_PAYMENT,.pill.WARNING,.pill.PARTIALLY_PAID,.pill.PRINTING{background:var(--warn-bg);color:var(--warn)}
     .pill.SUSPENDED,.pill.CANCELLED,.pill.FAILED,.pill.OFFLINE,.pill.ERROR{background:var(--err-bg);color:var(--err)}
     .pill.NEUTRAL{background:#f1f5f9;color:#475569}
+    .pill.UPI_CLAIMED{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;margin-top:4px}
+    .upi-ref-line{font-size:11px;color:#92400e;font-weight:600;margin-top:3px;word-break:break-all}
+    .btn.upi-confirm{background:#15803d;color:#fff;border-color:#15803d;box-shadow:0 0 0 2px #fde68a}
+    .btn.upi-confirm:hover{background:#166534;border-color:#166534}
+    .upi-live-note{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#dcfce7;color:#15803d;border:1px solid #86efac}
 
     /* ── Desktop Table & Mobile Cards ── */
     .table-wrap{overflow-x:auto}
@@ -792,6 +797,24 @@
                 </div>
               </div>
             </div>
+            <div class="sub-card" style="margin-top:12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                <h4 style="margin:0">Free UPI Payment Gateway (0% Fee)</h4>
+                <span id="s-upi-status" class="pill NEUTRAL">Not Configured</span>
+              </div>
+              <p class="mut" style="font-size:12.5px;margin:0 0 10px">Customers automatically get a <b>dynamic UPI QR code</b> with the exact bill amount after uploading. Money goes directly to your UPI bank account with zero gateway fee. Verify credit in your UPI app and tap <b>Confirm UPI</b> in Live Queue to release printing.</p>
+              <div class="grid2" style="gap:10px">
+                <div>
+                  <label for="s-upi-id">Shop UPI ID (VPA)</label>
+                  <input id="s-upi-id" type="text" maxlength="98" placeholder="e.g. myprintshop@okaxis" autocomplete="off">
+                </div>
+                <div>
+                  <label for="s-upi-name">Payee Display Name (optional)</label>
+                  <input id="s-upi-name" type="text" maxlength="60" placeholder="Shown inside GPay / PhonePe / Paytm">
+                </div>
+              </div>
+              <div class="mut" id="s-upi-owner-note" style="font-size:11.5px;margin-top:6px">Leave UPI ID blank if you only want cash/manual counter payments.</div>
+            </div>
             <div style="margin-top:14px;display:flex;justify-content:flex-end">
               <button type="submit" class="btn" style="padding:10px 20px">Save Rates &amp; Settings</button>
             </div>
@@ -1357,6 +1380,21 @@
       $("s-color").value = t.brand_color || "#087ab7";
       $("s-phone").value = t.contact_phone || "";
       $("s-addr").value = t.address || "";
+      if ($("s-upi-id")) {
+        $("s-upi-id").value = t.upi_id || "";
+        $("s-upi-name").value = t.upi_payee_name || "";
+        const ownerEditable = isOwner();
+        $("s-upi-id").disabled = !ownerEditable;
+        $("s-upi-name").disabled = !ownerEditable;
+        $("s-upi-owner-note").textContent = ownerEditable
+          ? "Leave UPI ID blank if you only want cash/manual counter payments."
+          : "Only the Shop Owner can change the shop UPI ID and payee name.";
+        const upiSt = $("s-upi-status");
+        if (upiSt) {
+          upiSt.textContent = t.upi_id ? "UPI Active · 0% Fee" : "Not Configured";
+          upiSt.className = "pill " + (t.upi_id ? "ACTIVE" : "NEUTRAL");
+        }
+      }
       const a4 = b.pricing_config?.rates_paise?.A4 || {};
       $("r-a4-bw-s").value = ((a4.bw_simplex ?? 200) / 100);
       $("r-a4-bw-d").value = ((a4.bw_duplex ?? 300) / 100);
@@ -1366,13 +1404,21 @@
       $("r-tax").value = ((b.pricing_config?.tax_rate_bps ?? 0) / 100);
     }
 
+    function upiClaimBadgeHtml(o) {
+      if (!o.customer_paid_claimed_at || o.payment_status === "PAID") return "";
+      const tm = new Date(o.customer_paid_claimed_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return `<div><span class="pill UPI_CLAIMED"><span class="dot"></span>UPI CLAIMED · ${esc(tm)}</span></div>`
+        + (o.customer_upi_ref ? `<div class="upi-ref-line">UTR: ${esc(o.customer_upi_ref)}</div>` : "");
+    }
+
     function orderActionBtns(o) {
       const due = Math.max(0, Number(o.total_paise) - Number(o.paid_paise));
+      const claimed = Boolean(o.customer_paid_claimed_at) && o.payment_status !== "PAID";
       return (
         (!o.file_deleted_at && o.storage_path ? `<button type="button" class="btn sec sm" onclick="window.__dlJob('${esc(o.id)}')">File</button>` : "") +
         (o.payment_status !== "PAID" && due > 0 && o.status !== "CANCELLED"
           ? `<button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'CASH')">Cash</button>
-             <button type="button" class="btn ok sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">UPI</button>` : "") +
+             <button type="button" class="btn ${claimed ? "upi-confirm" : "ok"} sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">${claimed ? "✓ Confirm UPI" : "UPI"}</button>` : "") +
         (o.status === "AWAITING_PAYMENT" ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-approve','${esc(o.id)}')">Print</button>` : "") +
         (o.status === "FAILED" || o.reconcile_required ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-retry','${esc(o.id)}')">Retry</button>` : "") +
         (!["COMPLETED","CANCELLED","COLLECTED"].includes(o.status) ? `<button type="button" class="btn danger sm" onclick="window.__jobAct('job-cancel','${esc(o.id)}')">Cancel</button>` : "")
@@ -1381,15 +1427,16 @@
 
     function renderQueue() {
       const activeCnt = ordersCache.filter((o) => ["AWAITING_PAYMENT", "QUEUED", "PRINTING", "RECEIVED"].includes(o.status)).length;
+      const claimCnt = ordersCache.filter((o) => o.customer_paid_claimed_at && o.payment_status !== "PAID" && o.status !== "CANCELLED").length;
       if ($("fb-queue")) {
-        $("fb-queue").textContent = activeCnt ? `${activeCnt} live` : `${ordersCache.length}`;
-        $("fb-queue").className = "feat-badge " + (activeCnt ? "live" : "");
+        $("fb-queue").textContent = claimCnt ? `${claimCnt} UPI!` : activeCnt ? `${activeCnt} live` : `${ordersCache.length}`;
+        $("fb-queue").className = "feat-badge " + (claimCnt ? "warn" : activeCnt ? "live" : "");
       }
       const q = $("q-search").value.trim().toLowerCase();
       const rows = ordersCache.filter((o) => {
         if (orderFilter !== "ALL" && o.status !== orderFilter) return false;
         if (!q) return true;
-        return (o.token_number || "").toLowerCase().includes(q) || (o.customer_name || "").toLowerCase().includes(q) || (o.file_name || "").toLowerCase().includes(q);
+        return (o.token_number || "").toLowerCase().includes(q) || (o.customer_name || "").toLowerCase().includes(q) || (o.file_name || "").toLowerCase().includes(q) || (o.customer_upi_ref || "").toLowerCase().includes(q);
       });
 
       if (!rows.length) {
@@ -1403,7 +1450,7 @@
             <td><b>${esc(o.token_number)}</b><div class="spec-line">${esc(o.customer_name || "Guest")}${o.customer_phone ? " · " + esc(o.customer_phone) : ""}</div></td>
             <td><div style="font-weight:500;max-width:240px;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div><div class="spec-line">${specs}</div></td>
             <td><span class="pill ${esc(o.status)}"><span class="dot"></span>${esc(o.status)}</span>${o.last_error ? `<div class="spec-line" style="color:#b91c1c">${esc(o.last_error)}</div>` : ""}</td>
-            <td><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span></td>
+            <td><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span>${upiClaimBadgeHtml(o)}</td>
             <td class="num"><b>${fmt(o.total_paise)}</b><div class="spec-line">Paid ${fmt(o.paid_paise)}</div></td>
             <td><div class="row" style="gap:5px">${orderActionBtns(o)}</div></td>
           </tr>`;
@@ -1422,7 +1469,7 @@
             <div style="font-size:13px;font-weight:500;overflow-wrap:anywhere">${esc(o.file_name || "—")}</div>
             <div class="spec-line" style="margin-bottom:8px">${specs}</div>
             <div class="m-grid">
-              <div class="m-kv"><span>Payment</span><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span></div>
+              <div class="m-kv"><span>Payment</span><span class="pill ${esc(o.payment_status)}">${esc(o.payment_status)}</span>${upiClaimBadgeHtml(o)}</div>
               <div class="m-kv"><span>Total / Paid</span><b class="num">${fmt(o.total_paise)}</b> <span class="mut">(${fmt(o.paid_paise)})</span></div>
             </div>
             ${o.last_error ? `<div class="spec-line" style="color:#b91c1c;margin-top:6px">${esc(o.last_error)}</div>` : ""}
@@ -1698,19 +1745,32 @@
             tax_rate_bps: Math.round(Number($("r-tax").value) * 100),
           },
         };
+        if (isOwner() && $("s-upi-id")) {
+          const upiIdVal = $("s-upi-id").value.trim();
+          const upiNameVal = $("s-upi-name").value.trim();
+          if (upiIdVal && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(upiIdVal)) {
+            return toast("Enter a valid UPI ID (example: myshop@okaxis).", "err");
+          }
+          payload.upi_id = upiIdVal || null;
+          payload.upi_payee_name = upiNameVal || null;
+        }
         if (pendingLogoUrl !== undefined) payload.logo_url = pendingLogoUrl;
         const res = await callFn("branch-update-settings", payload);
         activeBranch = res.branch;
         activeTenant.brand_color = $("s-color").value;
         activeTenant.contact_phone = $("s-phone").value.trim();
         activeTenant.address = $("s-addr").value.trim();
+        if (isOwner() && $("s-upi-id")) {
+          activeTenant.upi_id = payload.upi_id;
+          activeTenant.upi_payee_name = payload.upi_payee_name;
+        }
         if (pendingLogoUrl !== undefined) {
           activeTenant.logo_path = pendingLogoUrl;
           pendingLogoUrl = undefined;
         }
         hydrateHeaderAndForms();
         renderPoster();
-        toast("Rates, branding & logo saved!");
+        toast("Rates, UPI & branding saved!");
       } catch (err) { toast(err.message, "err"); }
     };
 

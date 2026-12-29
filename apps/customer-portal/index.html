@@ -13,6 +13,7 @@
   <script src="./tools-id-scanner.js"></script>
   <script src="./tools-passport.js"></script>
   <script src="./tools-pdf.js"></script>
+  <script src="./assets/vendor/qrcode.min.js"></script>
   <script src="./cloud-config.js"></script>
   <script src="./tools-templates.js"></script>
   <style>
@@ -127,6 +128,23 @@
     .step::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:#cbd5e1;border:2px solid #fff;box-shadow:0 0 0 2px #cbd5e1}
     .step.on{color:var(--gd)}.step.on::before{background:var(--g);box-shadow:0 0 0 2px var(--g)}
     .step.done{color:#15803d}.step.done::before{background:#16a34a;box-shadow:0 0 0 2px #16a34a}
+    /* Dynamic Free UPI Payment Box */
+    .upi-box{margin:14px auto 4px;max-width:340px;background:#fff;border:1.5px solid #86efac;border-radius:14px;padding:14px 12px;text-align:center;box-shadow:0 2px 10px rgba(22,163,74,.08)}
+    .upi-head{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+    .upi-badge{background:#dcfce7;color:#15803d;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid #86efac}
+    .upi-amt{font-size:26px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:2px 0 8px}
+    .upi-qr-wrap{width:200px;height:200px;margin:0 auto 8px;padding:8px;background:#fff;border:1px solid #dbe6f2;border-radius:12px;display:grid;place-items:center}
+    .upi-qr-wrap img,.upi-qr-wrap canvas{display:block;max-width:100%;height:auto}
+    .upi-id-row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px 0 10px;font-size:12.5px}
+    .upi-id-row code{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;font-size:12px;color:#0f172a;word-break:break-all}
+    .upi-pay-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:#16a34a;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:11px 14px;font-size:14.5px;margin-bottom:8px}
+    .upi-pay-btn:hover{background:#15803d}
+    .upi-claim{border-top:1px dashed #cbd5e1;padding-top:10px;margin-top:8px;text-align:left}
+    .upi-claim label{font-size:11.5px;font-weight:600;color:#475569;margin:0 0 4px;display:block}
+    .upi-claim-row{display:flex;gap:6px;align-items:center}
+    .upi-claim-row input{flex:1;min-width:0;padding:8px 10px;font-size:13px;border:1px solid #cbd5e1;border-radius:8px;margin:0}
+    .upi-claimed-banner{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;text-align:left;line-height:1.4}
+    .upi-paid-pill{display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:#dcfce7;border:1px solid #86efac;color:#15803d;font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px}
   </style>
 </head>
 <body>
@@ -754,8 +772,20 @@
     }
 
     let trackPollTimer = null;
+    const upiDraftUtr = new Map();
+    const lastCardSig = new WeakMap();
     function stopTrackPoll() {
       if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+    }
+
+    function buildUpiUri({ upiId, payeeName, amountPaise, tokenNumber }) {
+      const pa = String(upiId || "").trim();
+      if (!/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(pa)) return "";
+      const am = (Math.max(0, Number(amountPaise) || 0) / 100).toFixed(2);
+      const pn = String(payeeName || "Print Shop").trim().slice(0, 50);
+      const tr = String(tokenNumber || "PRINT").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 35) || "PRINT";
+      const tn = `PrintSetu Order ${tr}`;
+      return `upi://pay?pa=${pa}&pn=${encodeURIComponent(pn)}&am=${encodeURIComponent(am)}&cu=INR&tr=${encodeURIComponent(tr)}&tn=${encodeURIComponent(tn)}`;
     }
 
     function renderLiveOrderCard(container, o, trackingToken, events = []) {
@@ -763,6 +793,15 @@
       const isDone = st === "COMPLETED" || st === "COLLECTED";
       const isErr = st === "FAILED" || st === "CANCELLED";
       const isPrinting = st === "PRINTING";
+      const isPaid = String(o.payment_status || "").toUpperCase() === "PAID";
+      const upiId = String(o.upi_id || branchInfo?.business?.upi_id || "").trim();
+      const upiPayee = String(o.upi_payee_name || branchInfo?.business?.upi_payee_name || branchInfo?.business?.name || "Print Shop").trim();
+      const totalPaise = Math.max(0, Number(o.total_paise) || 0);
+      const showUpi = !isPaid && !isDone && !isErr && totalPaise > 0 && Boolean(buildUpiUri({ upiId, payeeName: upiPayee, amountPaise: totalPaise, tokenNumber: o.token_number }));
+      const sig = JSON.stringify([st, o.payment_status, totalPaise, o.rating, o.customer_upi_ref, o.customer_paid_claimed_at, upiId, upiPayee, events?.length || 0, trackingToken]);
+      if (lastCardSig.get(container) === sig && container.querySelector(".live-card")) return;
+      lastCardSig.set(container, sig);
+
       const stepIdx = st === "UPLOADED" || st === "PROCESSING" || st === "AWAITING_PAYMENT" ? 0
         : st === "PAYMENT_CONFIRMED" || st === "QUEUED" ? 1
         : isPrinting ? 2
@@ -779,13 +818,49 @@
       const title = isDone ? "Completed — Ready to Collect!"
         : isPrinting ? "Printing Your Document…"
         : st === "QUEUED" ? "In Queue — Waiting for Printer"
-        : st === "AWAITING_PAYMENT" ? "Received — Pay at Counter to Print"
+        : st === "AWAITING_PAYMENT" ? (showUpi ? "Scan UPI QR Below to Pay & Print" : "Received — Pay at Counter to Print")
         : st === "FAILED" ? "Print Failed — Contact Counter"
         : st === "CANCELLED" ? "Order Cancelled"
         : "Order Received";
 
       const cls = isDone ? "live-card done" : isErr ? "live-card err" : "live-card";
       const sCls = (i) => isDone || i < stepIdx ? "step done" : i === stepIdx && !isErr ? "step on" : "step";
+      const upiUri = showUpi ? buildUpiUri({ upiId, payeeName: upiPayee, amountPaise: totalPaise, tokenNumber: o.token_number }) : "";
+      const draftUtr = upiDraftUtr.get(trackingToken) ?? (o.customer_upi_ref || "");
+      const isCloudCall = cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC);
+
+      const upiHtml = showUpi ? `
+        <div class="upi-box" id="upiPayBox">
+          <div class="upi-head">
+            <span class="upi-badge">0% Fee · Direct UPI</span>
+            <span class="mut" style="font-size:11.5px">Paid straight to shop</span>
+          </div>
+          <div class="upi-amt">${esc(fmt(totalPaise))}</div>
+          <div class="upi-qr-wrap" id="upiQrWrap" aria-label="Dynamic UPI QR Code"></div>
+          <div class="mut" style="font-size:11.5px;margin-bottom:6px">Scan with GPay, PhonePe, Paytm, BHIM or any UPI app</div>
+          <div class="upi-id-row">
+            <span><b>${esc(upiPayee)}</b></span>
+            <code>${esc(upiId)}</code>
+            <button type="button" class="btn sec sm" id="upiCopyBtn" style="padding:4px 8px;font-size:11.5px">Copy</button>
+          </div>
+          <a class="upi-pay-btn" href="${esc(upiUri)}">📲 Pay ${esc(fmt(totalPaise))} via UPI App</a>
+          ${o.customer_paid_claimed_at ? `
+            <div class="upi-claimed-banner">
+              <b>✓ Payment sent for shop verification</b>${o.customer_upi_ref ? `<br>UTR / Ref: <code>${esc(o.customer_upi_ref)}</code>` : ""}
+              <br>Your print starts automatically once the shop confirms receipt in their UPI app.
+            </div>
+          ` : ""}
+          ${isCloudCall && trackingToken ? `
+            <div class="upi-claim">
+              <label for="upiUtrInput">${o.customer_paid_claimed_at ? "Update UTR / Reference No. (optional)" : "Already paid? Enter UTR / Ref No. (optional)"}</label>
+              <div class="upi-claim-row">
+                <input id="upiUtrInput" type="text" maxlength="32" placeholder="12-digit UTR / Ref (optional)" value="${esc(draftUtr)}" autocomplete="off">
+                <button type="button" class="btn sm" id="upiClaimBtn">${o.customer_paid_claimed_at ? "Update" : "I Have Paid"}</button>
+              </div>
+              <div id="upiClaimMsg" class="mut" style="font-size:11.5px;margin-top:5px"></div>
+            </div>
+          ` : ""}
+        </div>` : (isPaid ? `<div class="upi-paid-pill">✓ Payment Verified (${esc(fmt(totalPaise))})</div>` : "");
 
       container.innerHTML = `
         <div class="${cls}">
@@ -800,10 +875,68 @@
             <div class="${sCls(2)}">Printing</div>
             <div class="${sCls(3)}">Completed</div>
           </div>
+          ${upiHtml}
           ${trackingToken ? `<div class="mut" style="margin-top:8px">Tracking: <code style="font-size:11px;word-break:break-all">${esc(trackingToken)}</code></div>` : ""}
           ${isDone && !o.rating && trackingToken ? `<div style="margin-top:12px" id="rateBox"><span class="mut">Rate your print:</span><div id="stars" style="font-size:28px;letter-spacing:5px;cursor:pointer">${[1,2,3,4,5].map((n) => `<span data-n="${n}" style="opacity:.35">★</span>`).join("")}</div></div>` : ""}
           ${events?.length ? `<ul class="timeline" style="text-align:left">${events.map((ev) => `<li><b>${esc(ev.to_status || ev.event_type)}</b> — <span class="mut">${new Date(ev.created_at).toLocaleString()}</span></li>`).join("")}</ul>` : ""}
         </div>`;
+
+      if (showUpi) {
+        const qrWrap = container.querySelector("#upiQrWrap");
+        if (qrWrap && window.QRCode) {
+          qrWrap.innerHTML = "";
+          try {
+            new window.QRCode(qrWrap, {
+              text: upiUri,
+              width: 180,
+              height: 180,
+              colorDark: "#0f172a",
+              colorLight: "#ffffff",
+              correctLevel: window.QRCode.CorrectLevel.M,
+            });
+          } catch {
+            qrWrap.innerHTML = `<span class="mut" style="font-size:11.5px">Use the Pay button below</span>`;
+          }
+        }
+        const copyBtn = container.querySelector("#upiCopyBtn");
+        if (copyBtn) {
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(upiId);
+              copyBtn.textContent = "Copied!";
+              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+            } catch {
+              say("UPI ID: " + upiId, "info");
+            }
+          };
+        }
+        const utrInp = container.querySelector("#upiUtrInput");
+        if (utrInp) {
+          utrInp.oninput = () => upiDraftUtr.set(trackingToken, utrInp.value);
+        }
+        const claimBtn = container.querySelector("#upiClaimBtn");
+        if (claimBtn) {
+          claimBtn.onclick = async () => {
+            const msgEl = container.querySelector("#upiClaimMsg");
+            const utrVal = (utrInp?.value || "").trim();
+            claimBtn.disabled = true;
+            try {
+              const res = await cloudCall("order-claim-upi-payment", { tracking_token: trackingToken, utr: utrVal });
+              upiDraftUtr.set(trackingToken, res.customer_upi_ref || "");
+              o.customer_upi_ref = res.customer_upi_ref;
+              o.customer_paid_claimed_at = res.customer_paid_claimed_at;
+              lastCardSig.delete(container);
+              renderLiveOrderCard(container, o, trackingToken, events);
+              say("Payment sent for shop verification!", "ok");
+            } catch (e) {
+              if (msgEl) { msgEl.style.color = "#b91c1c"; msgEl.textContent = e.message; }
+              else say(e.message, "err");
+            } finally {
+              claimBtn.disabled = false;
+            }
+          };
+        }
+      }
 
       const stars = container.querySelectorAll("#stars span");
       stars.forEach((star) => {
@@ -811,7 +944,7 @@
           const n = Number(star.dataset.n);
           stars.forEach((x) => { x.style.opacity = Number(x.dataset.n) <= n ? "1" : ".35"; });
           try {
-            if (cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)) {
+            if (isCloudCall) {
               await cloudCall("submit-rating", { tracking_token: trackingToken, rating: n });
             } else {
               await api(`/api/orders/${o.id}/rate`, { method: "POST", body: JSON.stringify({ tracking_token: trackingToken, rating: n }) });
@@ -1009,7 +1142,14 @@
         tracking_token: createRes.tracking_token,
       });
       return {
-        order: { token_number: fin.token_number || createRes.token_number, total_paise: fin.pricing?.total_paise ?? 0, status: fin.status, payment_status: "UNPAID" },
+        order: {
+          token_number: fin.token_number || createRes.token_number,
+          total_paise: fin.pricing?.total_paise ?? 0,
+          status: fin.status,
+          payment_status: "UNPAID",
+          upi_id: fin.upi_id ?? branchInfo?.business?.upi_id ?? null,
+          upi_payee_name: fin.upi_payee_name ?? branchInfo?.business?.upi_payee_name ?? branchInfo?.business?.name ?? null,
+        },
         tracking_token: createRes.tracking_token,
       };
     }
