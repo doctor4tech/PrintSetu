@@ -1,0 +1,47 @@
+name: Cleanup Expired Customer Files
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-expired-files
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Purge expired & abandoned files from private storage
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_PROJECT_REF: aentgtjbgwhjksjcjuio
+      PRINTSETU_CLEANUP_SECRET: ${{ secrets.PRINTSETU_CLEANUP_SECRET }}
+    steps:
+      - name: Require PRINTSETU_CLEANUP_SECRET secret
+        run: |
+          if [ -z "${PRINTSETU_CLEANUP_SECRET:-}" ]; then
+            echo "::error::Add PRINTSETU_CLEANUP_SECRET under Repository Settings -> Secrets and variables -> Actions first."
+            exit 1
+          fi
+
+      - name: Call cleanup-expired-files endpoint
+        run: |
+          set -euo pipefail
+          RESP_FILE=/tmp/cleanup_resp.json
+          HTTP_CODE=$(curl -sS -o "$RESP_FILE" -w "%{http_code}" \
+            -X POST "https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/printsetu-api" \
+            -H "Content-Type: application/json" \
+            -H "x-cleanup-secret: ${PRINTSETU_CLEANUP_SECRET}" \
+            -d '{"action":"cleanup-expired-files","limit":100}')
+          echo "HTTP=$HTTP_CODE"
+          cat "$RESP_FILE"
+          echo ""
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Expired file cleanup failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+          jq -e '.ok == true' "$RESP_FILE" > /dev/null
+          echo "Cleanup complete (deleted_count=$(jq -r '.deleted_count // 0' "$RESP_FILE"))."

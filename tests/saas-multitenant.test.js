@@ -257,5 +257,13 @@ test("Security hardening enforces branch ownership, PUBLIC revokes, magic-byte c
   assert.match(wf, /anon_exec_quota/);
   assert.match(wf, /anon_exec_pay/);
   assert.match(wf, /anon REST ps_rate_limits/);
+
+  // 6. Scheduled expired-file cleanup workflow exists and passes secret safely via header
+  const cleanupWf = readFileSync(".github/workflows/cleanup-expired-files.yml", "utf8");
+  assert.match(cleanupWf, /schedule:/);
+  assert.match(cleanupWf, /workflow_dispatch:/);
+  assert.match(cleanupWf, /x-cleanup-secret/);
+  assert.match(cleanupWf, /secrets\.PRINTSETU_CLEANUP_SECRET/);
+  assert.match(cleanupWf, /cleanup-expired-files/);
 });
 
