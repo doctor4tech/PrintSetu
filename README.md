@@ -4,6 +4,14 @@ Standalone, local-first smart printing, photocopy, and document-services platfor
 
 Completely independent from Ashiana Attendance — zero shared runtime, database, authentication, branding, or secrets.
 
+## Live Links
+
+- **Product Website (Features, Plans & Install Guide):** https://doctor4tech.github.io/PrintSetu/site/
+- **Official Downloads (Shop & Admin Windows/Android):** https://doctor4tech.github.io/PrintSetu/downloads.html
+- **Shop Owner Portal:** https://doctor4tech.github.io/PrintSetu/admin/shop.html
+- **Super Admin Console:** https://doctor4tech.github.io/PrintSetu/admin/super-admin.html
+- **Customer QR Portal:** https://doctor4tech.github.io/PrintSetu/
+
 ## Architecture at a glance
 
 - **Local-first hub (`apps/windows-agent/`)**: Node.js 22+ agent + secured local HTTP API + SQLite database (`node:sqlite`), Windows printer discovery & SumatraPDF/PowerShell execution, mock printer mode for CI/development, Electron desktop tray shell.
