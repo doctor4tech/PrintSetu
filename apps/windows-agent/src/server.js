@@ -126,6 +126,8 @@ export function createPrintSetuServer(options = {}) {
     cloudApiUrl: options.cloudApiUrl || process.env.PRINTSETU_CLOUD_API_URL || "",
     deviceToken: options.deviceToken || process.env.PRINTSETU_CLOUD_DEVICE_TOKEN || "",
   });
+  const cloudController = options.cloudController || null;
+  const defaultCloudConfig = options.defaultCloudConfig || null;
 
   const maxUploadBytes = Number(options.maxUploadBytes || (Number(process.env.PRINTSETU_MAX_UPLOAD_MB) || 50) * 1024 * 1024);
   const sessionTtlHours = Number(options.sessionTtlHours || process.env.PRINTSETU_SESSION_TTL_HOURS || 24);
@@ -697,14 +699,25 @@ export function createPrintSetuServer(options = {}) {
     // ── Health & Connectivity ──
     if (method === "GET" && path === "/api/health") {
       const bizCount = db.prepare("SELECT COUNT(*) as c FROM businesses").get().c;
+      const cs = cloudController?.getStatus?.() || null;
+      const cloudActive = Boolean(cs?.configured || cloudSync.isConfigured());
       return sendJson(res, 200, {
         ok: true,
         product: "PrintSetu",
         version: AGENT_VERSION,
-        mode: cloudSync.isConfigured() ? "hybrid" : "local",
+        mode: cs?.configured ? "cloud" : cloudSync.isConfigured() ? "hybrid" : "local",
         dry_run: dryRun,
         setup_required: bizCount === 0,
-        cloud_configured: cloudSync.isConfigured(),
+        cloud_configured: cloudActive,
+        cloud_status: cs ? {
+          configured: Boolean(cs.configured),
+          connected: Boolean(cs.connected),
+          shop_name: cs.shop_name || null,
+          short_code: cs.short_code || null,
+          last_poll_at: cs.last_poll_at || null,
+          last_error: cs.last_error || null,
+          has_default_cloud: Boolean(cs.has_default_cloud),
+        } : null,
         reconciled_on_boot: reconciledOnBoot.length,
         timestamp: new Date().toISOString(),
       });
@@ -2014,6 +2027,59 @@ export function createPrintSetuServer(options = {}) {
         return sendJson(res, 200, { ok: true, restarting: true, message: "PrintSetu Agent is restarting…" });
       }
       return sendJson(res, 200, { ok: true, restarting: false, dry_run: true, message: "Restart simulated (non-Windows mode)." });
+    }
+
+    // ── 1-Click Cloud QR-se-Print Pairing (loopback OR authenticated SETTINGS_MANAGE owner) ──
+    const isLoopbackReq = (r) => {
+      const ip = String(r.socket?.remoteAddress || "");
+      return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+    };
+    const assertLocalOrSettingsOwner = (r) => {
+      if (isLoopbackReq(r)) return;
+      const ctx = requireAuth(r);
+      assertPermission(ctx, P.SETTINGS_MANAGE, { businessId: ctx.user.business_id });
+    };
+
+    if (method === "GET" && path === "/api/cloud/status") {
+      if (!cloudController) {
+        return sendJson(res, 200, {
+          ok: true,
+          supported: false,
+          configured: false,
+          connected: false,
+          has_default_cloud: Boolean(defaultCloudConfig?.supabaseUrl && defaultCloudConfig?.anonKey),
+          data_dir: dataDir,
+        });
+      }
+      return sendJson(res, 200, { ok: true, supported: true, ...cloudController.getStatus() });
+    }
+
+    if (method === "POST" && path === "/api/cloud/pair") {
+      assertLocalOrSettingsOwner(req);
+      if (!cloudController) {
+        throw new AppError("UNSUPPORTED", "Live cloud pairing controller is not attached in this process.", 501);
+      }
+      const body = await readJsonBody(req);
+      const rawCfg = body.config && typeof body.config === "object" ? body.config : {};
+      const supabaseUrl = String(rawCfg.supabaseUrl || body.supabaseUrl || defaultCloudConfig?.supabaseUrl || "").trim();
+      const anonKey = String(rawCfg.anonKey || body.anonKey || defaultCloudConfig?.anonKey || "").trim();
+      const agentKey = String(rawCfg.agentKey || body.agent_key || body.agentKey || "").trim();
+      const pollSeconds = Number(rawCfg.pollSeconds || body.pollSeconds || 5);
+      if (!agentKey) throw new AppError("INVALID_INPUT", "Please paste your Agent Key (starts with pst_) or upload config.json.", 400);
+      try {
+        const result = await cloudController.pair({ supabaseUrl, anonKey, agentKey, pollSeconds });
+        return sendJson(res, 200, result);
+      } catch (err) {
+        throw new AppError("PAIR_FAILED", err?.message || "Could not verify Agent Key with cloud.", 400);
+      }
+    }
+
+    if (method === "POST" && path === "/api/cloud/unpair") {
+      assertLocalOrSettingsOwner(req);
+      if (!cloudController) {
+        throw new AppError("UNSUPPORTED", "Live cloud pairing controller is not attached in this process.", 501);
+      }
+      return sendJson(res, 200, cloudController.unpair());
     }
 
     throw new AppError("NOT_FOUND", `Route not found: ${method} ${path}`, 404);

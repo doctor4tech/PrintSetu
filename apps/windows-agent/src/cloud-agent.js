@@ -46,6 +46,18 @@ export function createCloudPrintAgent({
   const pollMs = Math.max(3, Number(pollSeconds) || 5) * 1000;
   const driver = printDriver || (dryRun ? new MockPrintDriver() : new WindowsPrintDriver({ sumatraPath }));
   let stopped = false;
+  const status = {
+    running: false,
+    connected: false,
+    shop_name: null,
+    short_code: null,
+    last_poll_at: null,
+    last_error: null,
+    paused: false,
+    subscription_ok: true,
+    printers: [],
+    jobs_printed: 0,
+  };
 
   async function callApi(action, body = {}) {
     const res = await fetchImpl(endpoint, {
@@ -89,6 +101,7 @@ export function createCloudPrintAgent({
         job.printer,
       );
       await callApi("agent-report", { job_id: job.id, ok: true });
+      status.jobs_printed += 1;
       return { ok: true, job_id: job.id, printer: job.printer };
     } catch (err) {
       const msg = String(err.message || err).slice(0, 300);
@@ -100,38 +113,57 @@ export function createCloudPrintAgent({
   }
 
   async function pollOnce() {
-    const discovered = await driver.discoverPrinters();
-    const names = discovered.map((p) => p.name);
-    const telemetry = await driver.readTelemetry(names);
-    const reply = await callApi("agent-poll", {
-      agent_version: version,
-      printers: names,
-      printer_status: telemetry,
-    });
-    if (reply.job) {
-      const outcome = await executeJob(reply.job);
-      return { polled: true, hadJob: true, outcome, shop: reply.shop };
+    try {
+      const discovered = await driver.discoverPrinters();
+      const names = discovered.map((p) => p.name);
+      const telemetry = await driver.readTelemetry(names);
+      const reply = await callApi("agent-poll", {
+        agent_version: version,
+        printers: names,
+        printer_status: telemetry,
+      });
+      status.connected = true;
+      status.last_poll_at = new Date().toISOString();
+      status.last_error = null;
+      status.paused = Boolean(reply.paused);
+      status.subscription_ok = reply.subscription_ok !== false;
+      status.shop_name = reply.shop?.name || status.shop_name;
+      status.short_code = reply.shop?.short_code || status.short_code;
+      status.printers = names;
+      if (reply.job) {
+        const outcome = await executeJob(reply.job);
+        return { polled: true, hadJob: true, outcome, shop: reply.shop };
+      }
+      return { polled: true, hadJob: false, paused: Boolean(reply.paused), subscription_ok: reply.subscription_ok, shop: reply.shop };
+    } catch (err) {
+      status.connected = false;
+      status.last_error = String(err.message || err);
+      throw err;
     }
-    return { polled: true, hadJob: false, paused: Boolean(reply.paused), subscription_ok: reply.subscription_ok, shop: reply.shop };
   }
 
   async function startLoop(log = console.log) {
     stopped = false;
+    status.running = true;
     log(`PrintSetu Cloud Agent started (poll ${pollMs / 1000}s${dryRun ? ", dry-run" : ""})`);
     let lastErr = "";
-    while (!stopped) {
-      try {
-        const res = await pollOnce();
-        if (lastErr) { log("Cloud connection restored."); lastErr = ""; }
-        if (res.hadJob) {
-          log(res.outcome.ok ? `Printed job ${res.outcome.job_id} on ${res.outcome.printer}` : `Job ${res.outcome.job_id} failed: ${res.outcome.error}`);
-          continue;
+    try {
+      while (!stopped) {
+        try {
+          const res = await pollOnce();
+          if (lastErr) { log("Cloud connection restored."); lastErr = ""; }
+          if (res.hadJob) {
+            log(res.outcome.ok ? `Printed job ${res.outcome.job_id} on ${res.outcome.printer}` : `Job ${res.outcome.job_id} failed: ${res.outcome.error}`);
+            continue;
+          }
+        } catch (err) {
+          const m = String(err.message || err);
+          if (m !== lastErr) { log("Cloud poll error:", m); lastErr = m; }
         }
-      } catch (err) {
-        const m = String(err.message || err);
-        if (m !== lastErr) { log("Cloud poll error:", m); lastErr = m; }
+        await new Promise((r) => setTimeout(r, pollMs));
       }
-      await new Promise((r) => setTimeout(r, pollMs));
+    } finally {
+      status.running = false;
     }
   }
 
@@ -139,7 +171,8 @@ export function createCloudPrintAgent({
     pollOnce,
     executeJob,
     startLoop,
-    stop: () => { stopped = true; },
+    getStatus: () => ({ ...status, printers: [...status.printers] }),
+    stop: () => { stopped = true; status.running = false; },
     driver,
   };
 }

@@ -116,6 +116,33 @@ jobs:
           Write-Host "Staged bundled node_modules:"
           Get-ChildItem $scopeDir | Select-Object -ExpandProperty Name
 
+      - name: Inject public cloud defaults for 1-click Agent Key pairing
+        shell: pwsh
+        env:
+          SUPABASE_PROJECT_REF: aentgtjbgwhjksjcjuio
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not $env:SUPABASE_ACCESS_TOKEN) {
+            Write-Warning "SUPABASE_ACCESS_TOKEN not set; PC Agent will require config.json upload for cloud pairing."
+            exit 0
+          }
+          $keys = Invoke-RestMethod -Uri "https://api.supabase.com/v1/projects/$env:SUPABASE_PROJECT_REF/api-keys" `
+            -Headers @{ Authorization = "Bearer $env:SUPABASE_ACCESS_TOKEN" }
+          $pub = ($keys | Where-Object { $_.name -eq "anon" } | Select-Object -First 1).api_key
+          if (-not $pub) {
+            $pub = ($keys | Where-Object { $_.type -eq "publishable" } | Select-Object -First 1).api_key
+          }
+          if (-not $pub) {
+            Write-Warning "Public client key lookup returned empty; skipping cloud-defaults.json."
+            exit 0
+          }
+          @{
+            supabaseUrl = "https://$env:SUPABASE_PROJECT_REF.supabase.co"
+            anonKey = $pub
+          } | ConvertTo-Json | Set-Content -Path "apps/windows-agent/cloud-defaults.json" -Encoding UTF8
+          Write-Host "Injected public cloud-defaults.json into Windows Installer bundle."
+
       - name: Smoke-test bundled Windows runtime layout
         shell: pwsh
         run: |

@@ -59,20 +59,48 @@
       <p id="auth-sub" class="muted" style="margin:0 0 14px">Checking agent status…</p>
       <div id="auth-msg" class="msg hidden"></div>
 
-      <form id="setup-form" class="hidden">
-        <label>Business / Shop Name</label><input id="s-biz" required placeholder="e.g. Sharma Digital Print">
-        <label>Main Branch Code</label><input id="s-code" value="MAIN" maxlength="10">
-        <label>Owner Full Name</label><input id="s-name" required placeholder="Owner Name">
-        <label>Owner Email</label><input id="s-email" type="email" required placeholder="owner@shop.local">
-        <label>Owner Password (min 8 chars)</label><input id="s-pass" type="password" required minlength="8">
-        <button class="btn" type="submit" style="width:100%;margin-top:14px">Initialize Shop (Small-Shop Mode)</button>
-      </form>
+      <!-- 1-CLICK CLOUD QR-SE-PRINT PAIRING (zero restart, zero folder copying) -->
+      <div id="cloud-pair-card" class="hidden" style="text-align:left;border:1.5px solid #bae6fd;background:#f0f9ff;border-radius:12px;padding:14px;margin:10px 0 14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <b style="font-size:14.5px;color:#0f172a">☁ Cloud QR-se-Print</b>
+          <span class="pill" id="cp-pill" style="background:#f1f5f9;color:#475569">Checking…</span>
+        </div>
+        <div id="cp-live-info" class="muted" style="margin-bottom:8px">Paste your Agent Key from <b>Shop Portal → PC Agent</b> or upload <code>config.json</code>.</div>
+        <div id="cp-form-wrap">
+          <label for="cp-key" style="margin-top:4px">Shop Agent Key (<code>pst_…</code>)</label>
+          <input id="cp-key" type="password" placeholder="pst_..." autocomplete="off" style="font-family:ui-monospace,Menlo,monospace;font-size:13px">
+          <div class="row" style="margin-top:10px;gap:8px">
+            <button type="button" class="btn" id="cp-connect" style="flex:1">⚡ Connect Now</button>
+            <label class="btn sec" for="cp-file" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center">📄 Upload config.json</label>
+            <input type="file" id="cp-file" accept=".json,application/json" class="hidden">
+          </div>
+          <div class="muted" id="cp-no-default-note" style="display:none;margin-top:6px;color:#92400e">This build needs <b>Upload config.json</b> from Shop Portal → PC Agent.</div>
+        </div>
+        <div id="cp-connected-acts" class="row hidden" style="margin-top:10px;gap:8px">
+          <a class="btn sm" href="https://doctor4tech.github.io/PrintSetu/admin/shop.html" target="_blank" rel="noopener" style="text-decoration:none;flex:1;text-align:center">Open Shop Portal ↗</a>
+          <button type="button" class="btn sec sm" id="cp-refresh">↻ Check</button>
+          <button type="button" class="btn sm" id="cp-disconnect" style="background:#be123c">Disconnect</button>
+        </div>
+        <div id="cp-msg" class="msg hidden" style="margin-top:8px;margin-bottom:0"></div>
+      </div>
 
-      <form id="login-form" class="hidden">
-        <label>Email</label><input id="l-email" type="email" required>
-        <label>Password</label><input id="l-pass" type="password" required>
-        <button class="btn" type="submit" style="width:100%;margin-top:14px">Sign In</button>
-      </form>
+      <details id="offline-setup-box" style="text-align:left;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:8px">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)">Offline Local-Only Mode (No Cloud)</summary>
+        <form id="setup-form" class="hidden" style="margin-top:8px">
+          <label>Business / Shop Name</label><input id="s-biz" required placeholder="e.g. Sharma Digital Print">
+          <label>Main Branch Code</label><input id="s-code" value="MAIN" maxlength="10">
+          <label>Owner Full Name</label><input id="s-name" required placeholder="Owner Name">
+          <label>Owner Email</label><input id="s-email" type="email" required placeholder="owner@shop.local">
+          <label>Owner Password (min 8 chars)</label><input id="s-pass" type="password" required minlength="8">
+          <button class="btn sec" type="submit" style="width:100%;margin-top:12px">Initialize Offline Local Shop</button>
+        </form>
+
+        <form id="login-form" class="hidden" style="margin-top:8px">
+          <label>Email</label><input id="l-email" type="email" required>
+          <label>Password</label><input id="l-pass" type="password" required>
+          <button class="btn sec" type="submit" style="width:100%;margin-top:12px">Sign In to Local Mode</button>
+        </form>
+      </details>
 
       <form id="connect-form" class="hidden">
         <p class="muted" style="margin:0 0 10px">No PrintSetu Agent backend is connected here. To sign in and manage orders, printers, and billing, connect to your running Windows Agent or optional Cloud Relay URL.</p>
@@ -322,6 +350,8 @@
     }
 
     function showConnectScreen(errMsg = "") {
+      $("cloud-pair-card").classList.add("hidden");
+      $("offline-setup-box").classList.add("hidden");
       $("setup-form").classList.add("hidden");
       $("login-form").classList.add("hidden");
       $("connect-form").classList.remove("hidden");
@@ -333,6 +363,123 @@
         $("auth-msg").className = "msg err";
       }
     }
+
+    function setCpMsg(text, kind = "ok") {
+      const el = $("cp-msg");
+      if (!text) { el.classList.add("hidden"); return; }
+      el.textContent = text;
+      el.className = "msg " + kind;
+    }
+
+    function renderCloudCard(st) {
+      const card = $("cloud-pair-card");
+      if (!st || st.supported === false) {
+        card.classList.add("hidden");
+        return;
+      }
+      card.classList.remove("hidden");
+      const pill = $("cp-pill");
+      const info = $("cp-live-info");
+      const formWrap = $("cp-form-wrap");
+      const connActs = $("cp-connected-acts");
+      const noDef = $("cp-no-default-note");
+      if (st.configured) {
+        formWrap.classList.add("hidden");
+        connActs.classList.remove("hidden");
+        if (st.connected) {
+          pill.textContent = "● ONLINE";
+          pill.style.background = "#dcfce7";
+          pill.style.color = "#15803d";
+          const printers = st.printers?.length ? ` · Printers: ${st.printers.join(", ")}` : "";
+          const shopLbl = st.shop_name ? `<b>${st.shop_name.replace(/[<>&]/g, "")}</b>${st.short_code ? ` (<code>${st.short_code.replace(/[<>&]/g, "")}</code>)` : ""}` : "Cloud Shop";
+          info.innerHTML = `Connected to ${shopLbl}${printers}.<br><span style="font-size:11.5px">Last sync: ${st.last_poll_at ? new Date(st.last_poll_at).toLocaleTimeString() : "just now"} · Ready for QR print jobs!</span>`;
+        } else {
+          pill.textContent = "● CONNECTING";
+          pill.style.background = "#fef3c7";
+          pill.style.color = "#b45309";
+          info.textContent = st.last_error
+            ? `Key saved (${st.key_prefix || "pst_"}…), waiting to connect: ${st.last_error}`
+            : `Key saved (${st.key_prefix || "pst_"}…). Contacting cloud…`;
+        }
+      } else {
+        formWrap.classList.remove("hidden");
+        connActs.classList.add("hidden");
+        pill.textContent = "○ Local Mode";
+        pill.style.background = "#f1f5f9";
+        pill.style.color = "#475569";
+        info.innerHTML = "Paste your Agent Key from <b>Shop Portal → PC Agent</b> or upload <code>config.json</code> to go online instantly.";
+        noDef.style.display = st.has_default_cloud ? "none" : "block";
+      }
+    }
+
+    async function refreshCloudPairingUi(healthObj = null) {
+      try {
+        const st = await api("/api/cloud/status");
+        renderCloudCard(st);
+        if (st?.configured) {
+          const ver = healthObj?.version || "0.1.0";
+          const lbl = st.connected
+            ? `v${ver} · ☁ Cloud ONLINE${st.shop_name ? " (" + st.shop_name + ")" : ""}`
+            : `v${ver} · ☁ Cloud connecting…`;
+          $("agent-status").textContent = lbl;
+          $("auth-sub").textContent = st.connected
+            ? "This PC is connected and ready to print QR orders automatically."
+            : "Finishing cloud connection…";
+        }
+        return st;
+      } catch {
+        $("cloud-pair-card").classList.add("hidden");
+        return null;
+      }
+    }
+
+    $("cp-connect").onclick = async () => {
+      const key = $("cp-key").value.trim();
+      if (!key) return setCpMsg("Please paste your Agent Key (starts with pst_).", "err");
+      const btn = $("cp-connect");
+      btn.disabled = true; btn.textContent = "Connecting…";
+      setCpMsg("Verifying Agent Key & starting live print polling…", "ok");
+      try {
+        const res = await api("/api/cloud/pair", { method: "POST", body: JSON.stringify({ agent_key: key }) });
+        $("cp-key").value = "";
+        setCpMsg(`Connected to ${res.shop?.name || "your shop"}! Ready for QR-se-Print jobs.`, "ok");
+        renderCloudCard(res.status);
+        await refreshCloudPairingUi();
+      } catch (err) {
+        setCpMsg(err.message || "Could not connect Agent Key.", "err");
+      } finally {
+        btn.disabled = false; btn.textContent = "⚡ Connect Now";
+      }
+    };
+
+    $("cp-file").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      setCpMsg("Reading config.json & verifying connection…", "ok");
+      try {
+        const parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+        const res = await api("/api/cloud/pair", { method: "POST", body: JSON.stringify({ config: parsed }) });
+        setCpMsg(`Connected to ${res.shop?.name || "your shop"}! Ready for QR-se-Print jobs.`, "ok");
+        renderCloudCard(res.status);
+        await refreshCloudPairingUi();
+      } catch (err) {
+        setCpMsg("Invalid config.json or connection failed: " + (err.message || err), "err");
+      }
+    };
+
+    $("cp-refresh").onclick = () => refreshCloudPairingUi();
+    $("cp-disconnect").onclick = async () => {
+      if (!confirm("Disconnect this PC from Cloud QR-se-Print? You can reconnect anytime with a key.")) return;
+      try {
+        const res = await api("/api/cloud/unpair", { method: "POST" });
+        setCpMsg("Disconnected from cloud. Switched back to Local Mode.", "ok");
+        renderCloudCard(res.status);
+        $("auth-sub").textContent = "Connect your Shop Agent Key above to enable Cloud QR-se-Print.";
+      } catch (err) {
+        setCpMsg(err.message || "Could not disconnect.", "err");
+      }
+    };
 
     $("connect-form").onsubmit = async (e) => {
       e.preventDefault();
@@ -370,10 +517,14 @@
         showConnectScreen(API_BASE ? `Could not reach ${API_BASE}: ${err.message}` : "Local PrintSetu Agent API is unreachable.");
         return;
       }
-      $("auth-title").textContent = "PrintSetu";
+      $("auth-title").textContent = "PrintSetu PC Agent";
+      $("offline-setup-box").classList.remove("hidden");
       $("agent-status").textContent = `v${health.version || "0.1.0"} · Mode: ${health.mode || "local"}${health.dry_run ? " (mock printer)" : ""}`;
+      const cloudSt = await refreshCloudPairingUi(health);
       if (health.setup_required) {
-        $("auth-sub").textContent = "Set up your shop owner account to start printing locally.";
+        if (!cloudSt?.configured) {
+          $("auth-sub").textContent = "Paste your Shop Agent Key below to connect in 1 click (no folder copying!).";
+        }
         $("setup-form").classList.remove("hidden");
         return;
       }
@@ -387,7 +538,9 @@
           token = "";
         }
       }
-      $("auth-sub").textContent = "Sign in to manage print operations.";
+      if (!cloudSt?.configured) {
+        $("auth-sub").textContent = "Connect Cloud QR-se-Print above, or sign in to Offline Local Mode below.";
+      }
       $("login-form").classList.remove("hidden");
     }
 

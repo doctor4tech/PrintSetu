@@ -17,6 +17,7 @@ uploads/
 .env.*.local
 config.json
 !config.example.json
+apps/windows-agent/cloud-defaults.json
 *.keystore
 *.jks
 *.pem
