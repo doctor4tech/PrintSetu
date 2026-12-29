@@ -96,9 +96,10 @@
         </form>
 
         <form id="login-form" class="hidden" style="margin-top:8px">
-          <label>Email</label><input id="l-email" type="email" required>
-          <label>Password</label><input id="l-pass" type="password" required>
-          <button class="btn sec" type="submit" style="width:100%;margin-top:12px">Sign In to Local Mode</button>
+          <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required>
+          <label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;font-weight:500;cursor:pointer"><input type="checkbox" id="l-remember" checked style="width:auto"> Remember me (keep signed in &amp; save email)</label>
+          <button class="btn sec" type="submit" style="width:100%;margin-top:10px">Sign In to Local Mode</button>
         </form>
       </details>
 
@@ -316,7 +317,13 @@
     const IS_ANDROID_BUNDLE = new URLSearchParams(location.search).get("android") === "1" || location.protocol === "capacitor:" || (location.hostname === "localhost" && location.port === "");
     const IS_STATIC_HOST = /\.github\.io$/i.test(location.hostname);
     let API_BASE = (window.PRINTSETU_API_BASE || ((IS_ANDROID_BUNDLE || IS_STATIC_HOST || urlApiParam) ? (localStorage.getItem("printsetu-counter-server") || "") : "")).replace(/\/+$/, "");
-    let token = localStorage.getItem("printsetu-session") || "";
+    const readLocalTok = () => { try { return localStorage.getItem("printsetu-session") || sessionStorage.getItem("printsetu-session") || ""; } catch { return ""; } };
+    let token = readLocalTok();
+    try {
+      const savedLocalEmail = localStorage.getItem("ps-local-email") || "";
+      if (savedLocalEmail && $("l-email")) $("l-email").value = savedLocalEmail;
+      if ($("l-remember")) $("l-remember").checked = localStorage.getItem("ps-local-rem") !== "0";
+    } catch {}
     let me = null;
     let queuePaused = false;
     let currentView = "queue";
@@ -534,7 +541,7 @@
           enterApp();
           return;
         } catch {
-          localStorage.removeItem("printsetu-session");
+          try { localStorage.removeItem("printsetu-session"); sessionStorage.removeItem("printsetu-session"); } catch {}
           token = "";
         }
       }
@@ -544,21 +551,33 @@
       $("login-form").classList.remove("hidden");
     }
 
+    function saveLocalToken(tok, email, remember) {
+      token = tok || "";
+      try {
+        localStorage.removeItem("printsetu-session");
+        sessionStorage.removeItem("printsetu-session");
+        if (token) (remember ? localStorage : sessionStorage).setItem("printsetu-session", token);
+        localStorage.setItem("ps-local-rem", remember ? "1" : "0");
+        if (remember && email) localStorage.setItem("ps-local-email", email);
+        else if (!remember) localStorage.removeItem("ps-local-email");
+      } catch {}
+    }
+
     $("setup-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
+        const email = $("s-email").value.trim();
         const res = await api("/api/setup", {
           method: "POST",
           body: JSON.stringify({
             business_name: $("s-biz").value,
             branch_code: $("s-code").value,
             owner_name: $("s-name").value,
-            owner_email: $("s-email").value,
+            owner_email: email,
             owner_password: $("s-pass").value,
           }),
         });
-        token = res.token;
-        localStorage.setItem("printsetu-session", token);
+        saveLocalToken(res.token, email, true);
         me = await api("/api/auth/me");
         enterApp();
       } catch (err) {
@@ -570,9 +589,10 @@
     $("login-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
-        const res = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: $("l-email").value, password: $("l-pass").value }) });
-        token = res.token;
-        localStorage.setItem("printsetu-session", token);
+        const email = $("l-email").value.trim();
+        const remember = Boolean($("l-remember")?.checked);
+        const res = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password: $("l-pass").value }) });
+        saveLocalToken(res.token, email, remember);
         me = await api("/api/auth/me");
         enterApp();
       } catch (err) {
@@ -583,7 +603,7 @@
 
     $("logout-btn").onclick = async () => {
       try { await api("/api/auth/logout", { method: "POST" }); } catch {}
-      localStorage.removeItem("printsetu-session");
+      try { localStorage.removeItem("printsetu-session"); sessionStorage.removeItem("printsetu-session"); } catch {}
       location.reload();
     };
 

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrintSetuServer } from "@printsetu/windows-agent";
+import { createCloudPrintAgent } from "../apps/windows-agent/src/cloud-agent.js";
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
@@ -135,4 +136,73 @@ test("Windows Agent 1-click pairing UI and CI public cloud defaults are wired cl
   assert.match(cli, /cloudController/);
   assert.match(wf, /cloud-defaults\.json/);
   assert.match(gi, /apps\/windows-agent\/cloud-defaults\.json/);
+});
+
+test("Cloud print agent still sends agent-poll heartbeat when printer discovery fails", async () => {
+  const calls = [];
+  const agent = createCloudPrintAgent({
+    supabaseUrl: "https://example.invalid",
+    anonKey: "anon_demo",
+    agentKey: "pst_heartbeat_test_1234",
+    fetchImpl: async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      calls.push(body);
+      return new Response(JSON.stringify({ job: null, shop: { name: "Test Shop", short_code: "TEST1" }, subscription_ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    printDriver: {
+      async discoverPrinters() { throw new Error("PowerShell Get-Printer timed out"); },
+      async readTelemetry() { throw new Error("Should not be called with 0 printers"); },
+    },
+  });
+
+  await agent.pollOnce();
+  const st = agent.getStatus();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].action, "agent-poll");
+  assert.deepEqual(calls[0].printers, []);
+  assert.equal(st.connected, true);
+  assert.equal(st.shop_name, "Test Shop");
+  assert.match(st.printer_error || "", /Get-Printer timed out/);
+});
+
+test("Live agent status refresh and remember-me persistence are wired without plaintext password storage", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
+  const local = readFileSync("apps/admin-portal/index.html", "utf8");
+
+  // queue-list returns active agents and agent-poll uses explicit conflict target
+  assert.match(api, /return json\(\{ orders: orders \|\| \[\], printers: printers \|\| \[\], agents: agents \|\| \[\] \}\)/);
+  assert.match(api, /onConflict: "branch_id,printer_name"/);
+
+  // shop.html refreshes agents inside loadQueue and uses 120s window
+  assert.match(shop, /session\.agents = res\.agents/);
+  assert.match(shop, /renderAgentStatusUi\(\)/);
+  assert.match(shop, /120000/);
+
+  // Remember me checkboxes, email save, refresh_token silent refresh, autocomplete hints
+  assert.match(shop, /id="a-remember"/);
+  assert.match(shop, /ps-shop-rt/);
+  assert.match(shop, /grant_type=refresh_token/);
+  assert.match(shop, /autocomplete="username"/);
+  assert.match(shop, /autocomplete="current-password"/);
+
+  assert.match(sa, /id="sa-remember"/);
+  assert.match(sa, /ps-sa-rt/);
+  assert.match(sa, /grant_type=refresh_token/);
+  assert.match(sa, /autocomplete="username"/);
+  assert.match(sa, /autocomplete="current-password"/);
+
+  assert.match(local, /id="l-remember"/);
+  assert.match(local, /ps-local-email/);
+  assert.match(local, /autocomplete="username"/);
+  assert.match(local, /autocomplete="current-password"/);
+
+  // Never store plaintext passwords in localStorage
+  for (const src of [shop, sa, local]) {
+    assert.doesNotMatch(src, /localStorage\.setItem\([^)]*pass/i);
+  }
 });

@@ -223,10 +223,11 @@
 
       <form id="cfg-form">
         <label for="sa-email">Super Admin Email</label>
-        <input id="sa-email" type="email" autocomplete="email" placeholder="admin@printsetu.com" required>
+        <input id="sa-email" type="email" autocomplete="username" placeholder="admin@printsetu.com" required>
         <label for="sa-pass">Password</label>
         <input id="sa-pass" type="password" autocomplete="current-password" placeholder="••••••••" required>
-        <button class="btn" id="sa-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Console</button>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;font-weight:500;cursor:pointer"><input type="checkbox" id="sa-remember" checked style="width:auto"> Remember me (keep me signed in &amp; save email)</label>
+        <button class="btn" id="sa-submit" type="submit" style="width:100%;margin-top:12px;padding:11px">Sign In to Console</button>
       </form>
       <div id="sa-auth-links" style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;font-size:12.5px">
         <a id="back-apps-auth" class="hidden" href="../index.html" style="color:var(--brand);font-weight:600;text-decoration:none">← All Modes</a>
@@ -471,12 +472,44 @@
     let sbUrl = (cloudDefaults.supabaseUrl || "").replace(/\/+$/, "");
     let sbKey = (cloudDefaults.supabaseAnonKey || "").trim();
     try { localStorage.removeItem("ps-sb-url"); localStorage.removeItem("ps-sb-key"); } catch {}
-    let jwt = localStorage.getItem("ps-sa-jwt") || "";
+    const SA_EMAIL_KEY = "ps-sa-email";
+    const SA_JWT_KEY = "ps-sa-jwt";
+    const SA_RT_KEY = "ps-sa-rt";
+    const SA_REM_KEY = "ps-sa-rem";
+    const readSaStore = (k) => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ""; } catch { return ""; } };
+    const clearSaTokens = () => {
+      try {
+        localStorage.removeItem(SA_JWT_KEY); localStorage.removeItem(SA_RT_KEY);
+        sessionStorage.removeItem(SA_JWT_KEY); sessionStorage.removeItem(SA_RT_KEY);
+      } catch {}
+      jwt = ""; refreshToken = "";
+    };
+    const saveSaSession = (tok, email, remember) => {
+      jwt = tok.access_token || "";
+      refreshToken = tok.refresh_token || "";
+      try {
+        localStorage.removeItem(SA_JWT_KEY); localStorage.removeItem(SA_RT_KEY);
+        sessionStorage.removeItem(SA_JWT_KEY); sessionStorage.removeItem(SA_RT_KEY);
+        const store = remember ? localStorage : sessionStorage;
+        if (jwt) store.setItem(SA_JWT_KEY, jwt);
+        if (refreshToken) store.setItem(SA_RT_KEY, refreshToken);
+        localStorage.setItem(SA_REM_KEY, remember ? "1" : "0");
+        if (remember && email) localStorage.setItem(SA_EMAIL_KEY, email);
+        else if (!remember) localStorage.removeItem(SA_EMAIL_KEY);
+      } catch {}
+    };
+    let jwt = readSaStore(SA_JWT_KEY);
+    let refreshToken = readSaStore(SA_RT_KEY);
     let plans = [];
     let tenants = [];
     let invoices = [];
     let tenantStatusFilter = "ALL";
     let invoiceStatusFilter = "ALL";
+    try {
+      const savedSaEmail = localStorage.getItem(SA_EMAIL_KEY) || "";
+      if (savedSaEmail && $("sa-email")) $("sa-email").value = savedSaEmail;
+      if ($("sa-remember")) $("sa-remember").checked = localStorage.getItem(SA_REM_KEY) !== "0";
+    } catch {}
 
     const sp = new URLSearchParams(location.search);
     if (sp.get("android") === "1") { try { sessionStorage.setItem("ps-android", "1"); } catch {} }
@@ -497,12 +530,34 @@
       toast._t = setTimeout(() => el.classList.add("hidden"), 5000);
     }
 
-    async function callFn(action, body = {}) {
+    async function refreshSaToken() {
+      if (!refreshToken || !sbUrl || !sbKey) return false;
+      try {
+        const res = await fetch(sbUrl + "/auth/v1/token?grant_type=refresh_token", {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: sbKey },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        const tok = await res.json().catch(() => ({}));
+        if (!res.ok || !tok.access_token) return false;
+        const remember = localStorage.getItem(SA_REM_KEY) !== "0";
+        saveSaSession(tok, readSaStore(SA_EMAIL_KEY), remember);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function callFn(action, body = {}, _retried = false) {
       const r = await fetch(sbUrl.replace(/\/+$/, "") + "/functions/v1/printsetu-api", {
         method: "POST",
         headers: { "content-type": "application/json", apikey: sbKey, authorization: "Bearer " + jwt },
         body: JSON.stringify({ action, ...body }),
       });
+      if (r.status === 401 && !_retried && refreshToken) {
+        const ok = await refreshSaToken();
+        if (ok) return callFn(action, body, true);
+      }
       const data = await r.json().catch(() => ({}));
       if (!r.ok || data.error) throw new Error(data.error || "HTTP " + r.status);
       return data;
@@ -516,16 +571,17 @@
         return;
       }
       const btn = $("sa-submit"); btn.disabled = true; btn.textContent = "Signing in…";
+      const email = $("sa-email").value.trim();
+      const remember = Boolean($("sa-remember")?.checked);
       try {
         const res = await fetch(sbUrl + "/auth/v1/token?grant_type=password", {
           method: "POST",
           headers: { "content-type": "application/json", apikey: sbKey },
-          body: JSON.stringify({ email: $("sa-email").value.trim(), password: $("sa-pass").value }),
+          body: JSON.stringify({ email, password: $("sa-pass").value }),
         });
         const tok = await res.json().catch(() => ({}));
         if (!res.ok || !tok.access_token) throw new Error(tok.error_description || tok.msg || "Login failed");
-        jwt = tok.access_token;
-        localStorage.setItem("ps-sa-jwt", jwt);
+        saveSaSession(tok, email, remember);
         await enter();
       } catch (err) {
         $("auth-msg").textContent = err.message;
@@ -1097,12 +1153,22 @@
     };
 
     $("refresh-btn").onclick = loadAll;
-    $("logout-btn").onclick = () => { localStorage.removeItem("ps-sa-jwt"); location.reload(); };
+    $("logout-btn").onclick = () => { clearSaTokens(); location.reload(); };
 
-    // Auto-resume existing session if JWT cached
-    if (jwt && sbUrl && sbKey) {
-      enter().catch(() => { localStorage.removeItem("ps-sa-jwt"); jwt = ""; });
-    }
+    // Auto-resume existing session (refresh access token if needed)
+    (async () => {
+      if (!sbUrl || !sbKey) return;
+      if (!jwt && refreshToken) await refreshSaToken();
+      if (!jwt) return;
+      try {
+        await enter();
+      } catch {
+        if (refreshToken && await refreshSaToken()) {
+          try { await enter(); return; } catch {}
+        }
+        clearSaTokens();
+      }
+    })();
   </script>
 </body>
 </html>

@@ -253,13 +253,14 @@
 
       <form id="auth-form">
         <label for="a-email">Email</label>
-        <input id="a-email" type="email" required autocomplete="email" placeholder="owner@yourshop.com">
+        <input id="a-email" type="email" required autocomplete="username" placeholder="owner@yourshop.com">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px">
           <label for="a-pass" style="margin:0">Password</label>
           <button type="button" id="forgot-link" style="background:none;border:0;padding:0;color:var(--brand);font:inherit;font-size:12px;font-weight:600;cursor:pointer">Forgot password?</button>
         </div>
         <input id="a-pass" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••••" style="margin-top:5px">
-        <button class="btn" id="auth-submit" type="submit" style="width:100%;margin-top:16px;padding:11px">Sign In to Shop Portal</button>
+        <label class="chk" style="margin:10px 0 2px;font-size:12.5px"><input type="checkbox" id="a-remember" checked> Remember me (keep me signed in &amp; save email)</label>
+        <button class="btn" id="auth-submit" type="submit" style="width:100%;margin-top:12px;padding:11px">Sign In to Shop Portal</button>
       </form>
 
       <form id="forgot-form" class="hidden">
@@ -523,11 +524,11 @@
             </div>
           </div>
           <div class="sub-card" style="margin-top:16px">
-            <h4>3-Step Setup</h4>
+            <h4>3-Step Setup (1-Click Pairing)</h4>
             <ol class="mut" style="font-size:13px;line-height:1.85;margin:0;padding-left:20px">
               <li>Install <b>PrintSetu-Setup.exe</b> on your Windows shop PC (<a href="../downloads.html" target="_blank" style="color:var(--brand);font-weight:600">Downloads</a>).</li>
-              <li>Generate a key above and click <b>Download config.json</b>.</li>
-              <li>Place <code>config.json</code> inside <code>%LOCALAPPDATA%\PrintSetuData\config.json</code> and restart the PrintSetu Agent.</li>
+              <li>Click <b>Generate / Rotate Key</b> above and copy the <code>pst_…</code> key (or download <code>config.json</code>).</li>
+              <li>Open the PrintSetu PC Agent window (<code>http://127.0.0.1:4780/admin</code>), paste the key, and click <b>⚡ Connect Now</b> — it goes ONLINE immediately!</li>
             </ol>
           </div>
         </div>
@@ -657,7 +658,34 @@
     let sbUrl = (defaults.supabaseUrl || "").replace(/\/+$/, "");
     let sbKey = (defaults.supabaseAnonKey || "").trim();
     try { localStorage.removeItem("ps-shop-sb-url"); localStorage.removeItem("ps-shop-sb-key"); } catch {}
-    let jwt = localStorage.getItem("ps-shop-jwt") || "";
+    const SHOP_EMAIL_KEY = "ps-shop-email";
+    const SHOP_JWT_KEY = "ps-shop-jwt";
+    const SHOP_RT_KEY = "ps-shop-rt";
+    const SHOP_REM_KEY = "ps-shop-rem";
+    const readShopStore = (k) => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ""; } catch { return ""; } };
+    const clearShopTokens = () => {
+      try {
+        localStorage.removeItem(SHOP_JWT_KEY); localStorage.removeItem(SHOP_RT_KEY);
+        sessionStorage.removeItem(SHOP_JWT_KEY); sessionStorage.removeItem(SHOP_RT_KEY);
+      } catch {}
+      jwt = ""; refreshToken = "";
+    };
+    const saveShopSession = (tok, email, remember) => {
+      jwt = tok.access_token || "";
+      refreshToken = tok.refresh_token || "";
+      try {
+        localStorage.removeItem(SHOP_JWT_KEY); localStorage.removeItem(SHOP_RT_KEY);
+        sessionStorage.removeItem(SHOP_JWT_KEY); sessionStorage.removeItem(SHOP_RT_KEY);
+        const store = remember ? localStorage : sessionStorage;
+        if (jwt) store.setItem(SHOP_JWT_KEY, jwt);
+        if (refreshToken) store.setItem(SHOP_RT_KEY, refreshToken);
+        localStorage.setItem(SHOP_REM_KEY, remember ? "1" : "0");
+        if (remember && email) localStorage.setItem(SHOP_EMAIL_KEY, email);
+        else if (!remember) localStorage.removeItem(SHOP_EMAIL_KEY);
+      } catch {}
+    };
+    let jwt = readShopStore(SHOP_JWT_KEY);
+    let refreshToken = readShopStore(SHOP_RT_KEY);
     let authMode = "login";
     let session = null;
     let activeTenant = null;
@@ -667,6 +695,11 @@
     let printersCache = [];
     let orderFilter = "ALL";
     let refreshTimer = null;
+    try {
+      const savedShopEmail = localStorage.getItem(SHOP_EMAIL_KEY) || "";
+      if (savedShopEmail && $("a-email")) $("a-email").value = savedShopEmail;
+      if ($("a-remember")) $("a-remember").checked = localStorage.getItem(SHOP_REM_KEY) !== "0";
+    } catch {}
 
     const sp = new URLSearchParams(location.search);
     if (sp.get("android") === "1") { try { sessionStorage.setItem("ps-android", "1"); } catch {} }
@@ -700,7 +733,25 @@
       $("auth-msg").textContent = text; $("auth-msg").className = "msg " + kind;
     }
 
-    async function callFn(action, body = {}) {
+    async function refreshShopToken() {
+      if (!refreshToken || !sbUrl || !sbKey) return false;
+      try {
+        const res = await fetch(sbUrl + "/auth/v1/token?grant_type=refresh_token", {
+          method: "POST",
+          headers: { "content-type": "application/json", apikey: sbKey },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        const tok = await res.json().catch(() => ({}));
+        if (!res.ok || !tok.access_token) return false;
+        const remember = localStorage.getItem(SHOP_REM_KEY) !== "0";
+        saveShopSession(tok, readShopStore(SHOP_EMAIL_KEY), remember);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function callFn(action, body = {}, _retried = false) {
       const r = await fetch(sbUrl + "/functions/v1/printsetu-api", {
         method: "POST",
         headers: {
@@ -710,6 +761,10 @@
         },
         body: JSON.stringify({ action, ...body }),
       });
+      if (r.status === 401 && !_retried && refreshToken) {
+        const ok = await refreshShopToken();
+        if (ok) return callFn(action, body, true);
+      }
       const data = await r.json().catch(() => ({}));
       if (!r.ok || data.error) throw new Error(data.error || "HTTP " + r.status);
       return data;
@@ -787,7 +842,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Could not update password");
         recoveryToken = "";
-        jwt = ""; localStorage.removeItem("ps-shop-jwt");
+        clearShopTokens();
         $("rp-new").value = ""; $("rp-confirm").value = "";
         showAuthView("login");
         authMsg("Password updated successfully! Sign in with your new password.", "ok");
@@ -802,18 +857,19 @@
       e.preventDefault();
       if (!sbUrl || !sbKey) return authMsg("Cloud connection is not configured yet.");
       $("auth-submit").disabled = true;
+      const email = $("a-email").value.trim();
+      const remember = Boolean($("a-remember")?.checked);
       try {
         const endpoint = authMode === "signup" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
         const res = await fetch(sbUrl + endpoint, {
           method: "POST",
           headers: { "content-type": "application/json", apikey: sbKey },
-          body: JSON.stringify({ email: $("a-email").value.trim(), password: $("a-pass").value }),
+          body: JSON.stringify({ email, password: $("a-pass").value }),
         });
         const tok = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(tok.error_description || tok.msg || tok.error || "Authentication failed");
         if (!tok.access_token) return authMsg("Account created! Check your email to confirm, then sign in.", "ok");
-        jwt = tok.access_token;
-        localStorage.setItem("ps-shop-jwt", jwt);
+        saveShopSession(tok, email, remember);
         await bootSession();
       } catch (err) { authMsg(err.message, "err"); }
       finally { $("auth-submit").disabled = false; }
@@ -838,7 +894,7 @@
     };
 
     function signOut() {
-      jwt = ""; localStorage.removeItem("ps-shop-jwt");
+      clearShopTokens();
       if (refreshTimer) clearInterval(refreshTimer);
       location.reload();
     }
@@ -846,12 +902,19 @@
     $("onb-logout").onclick = signOut;
 
     async function bootSession() {
-      if (!jwt || !sbUrl || !sbKey) return;
+      if (!sbUrl || !sbKey) return;
+      if (!jwt && refreshToken) await refreshShopToken();
+      if (!jwt) return;
       try { session = await callFn("my-session"); }
       catch (err) {
-        localStorage.removeItem("ps-shop-jwt"); jwt = "";
-        authMsg(err.message || "Session expired — please sign in again.");
-        return;
+        if (refreshToken && await refreshShopToken()) {
+          try { session = await callFn("my-session"); } catch {}
+        }
+        if (!session) {
+          clearShopTokens();
+          authMsg(err.message || "Session expired — please sign in again.");
+          return;
+        }
       }
       $("auth-screen").classList.add("hidden");
       if (!session.memberships?.length) {
@@ -873,8 +936,41 @@
     function agentOnlineStatus() {
       const ag = (session?.agents || []).find((a) => a.branch_id === activeBranch?.id);
       if (!ag) return { state: "NOT PAIRED", pill: "NEUTRAL", ag: null };
-      const online = ag.last_seen_at && (Date.now() - Date.parse(ag.last_seen_at)) < 90000;
+      const online = ag.last_seen_at && (Date.now() - Date.parse(ag.last_seen_at)) < 120000;
       return { state: online ? "ONLINE" : "OFFLINE", pill: online ? "ONLINE" : "OFFLINE", ag };
+    }
+
+    function renderAgentStatusUi() {
+      if (!activeTenant || !activeBranch) return;
+      const agInfo = agentOnlineStatus();
+      const kpiEl = $("kpi-agent");
+      if (kpiEl) {
+        const subText = agInfo.ag?.last_seen_at
+          ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN")
+          : agInfo.ag
+            ? `Key ${agInfo.ag.key_prefix}… — paste in PC Agent → Connect Now`
+            : "Pair Windows PC";
+        kpiEl.innerHTML = `<div class="kpi-top"><span class="kpi-label">PC Agent</span><span class="kpi-ic ${agInfo.state === "ONLINE" ? "ok" : ""}">🖥</span></div><div class="kpi-val" style="font-size:16px"><span class="pill ${agInfo.pill}"><span class="dot"></span>${agInfo.state}</span></div><div class="kpi-sub">${esc(subText)}</div>`;
+      }
+      if ($("fb-agent")) {
+        $("fb-agent").textContent = agInfo.state === "ONLINE" ? "Online" : agInfo.ag ? "Offline" : "Not paired";
+        $("fb-agent").className = "feat-badge " + (agInfo.state === "ONLINE" ? "live" : "warn");
+      }
+      if ($("agent-status-box")) {
+        if (agInfo.ag) {
+          $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
+          const detail = agInfo.ag.last_seen_at
+            ? ` · Last seen ${new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN")}`
+            : ` · Never connected yet — open PrintSetu PC Agent → paste key → Connect Now`;
+          $("agent-status-box").textContent = `${agInfo.ag.label} (${agInfo.ag.key_prefix}…) is ${agInfo.state}` +
+            (agInfo.ag.last_version ? ` · v${agInfo.ag.last_version}` : "") +
+            (agInfo.ag.last_printers?.length ? ` · Printers: ${agInfo.ag.last_printers.join(", ")}` : "") +
+            detail;
+        } else {
+          $("agent-status-box").className = "msg warn";
+          $("agent-status-box").textContent = "No Windows PC Agent paired yet. Generate a key below to start automatic printing.";
+        }
+      }
     }
 
     function shopInitials(name) {
@@ -936,32 +1032,18 @@
       const limit = Number(t.custom_job_quota || t.ps_plans?.max_jobs_per_month || 150);
       const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
       const barCls = pct >= 100 ? "full" : pct >= 80 ? "high" : "";
-      const agInfo = agentOnlineStatus();
       const expiry = t.status === "TRIAL" ? t.trial_ends_at : t.subscription_ends_at;
 
       $("kpis").innerHTML = `
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">QR Code</span><span class="kpi-ic">QR</span></div><div class="kpi-val num">${esc(b.short_code)}</div><div class="kpi-sub">Scan-to-print link</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Plan &amp; Validity</span><span class="kpi-ic warn">★</span></div><div class="kpi-val" style="font-size:18px">${esc(t.ps_plans?.name || t.plan_id)}</div><div class="kpi-sub">${expiry ? "Until " + new Date(expiry).toLocaleDateString("en-IN") : esc(t.status)}</div></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-label">Monthly Quota</span><span class="kpi-ic">🖨</span></div><div class="kpi-val num">${fmtInt(used)} <span class="mut" style="font-weight:600">/ ${fmtInt(limit)}</span></div><div class="bar"><div class="${barCls}" style="width:${pct}%"></div></div></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-label">PC Agent</span><span class="kpi-ic ${agInfo.state === "ONLINE" ? "ok" : ""}">🖥</span></div><div class="kpi-val" style="font-size:16px"><span class="pill ${agInfo.pill}"><span class="dot"></span>${agInfo.state}</span></div><div class="kpi-sub">${agInfo.ag?.last_seen_at ? "Seen " + new Date(agInfo.ag.last_seen_at).toLocaleTimeString("en-IN") : "Pair Windows PC"}</div></div>`;
+        <div class="kpi" id="kpi-agent"></div>`;
 
       if ($("fb-qr")) $("fb-qr").textContent = b.short_code || "A4 Standee";
       if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
-      if ($("fb-agent")) {
-        $("fb-agent").textContent = agInfo.state === "ONLINE" ? "Online" : agInfo.ag ? "Offline" : "Not paired";
-        $("fb-agent").className = "feat-badge " + (agInfo.state === "ONLINE" ? "live" : "warn");
-      }
+      renderAgentStatusUi();
       applyShopFeatureEntitlements();
-
-      if (agInfo.ag) {
-        $("agent-status-box").className = "msg " + (agInfo.state === "ONLINE" ? "ok" : "warn");
-        $("agent-status-box").textContent = `${agInfo.ag.label} (${agInfo.ag.key_prefix}…) is ${agInfo.state}` +
-          (agInfo.ag.last_version ? ` · v${agInfo.ag.last_version}` : "") +
-          (agInfo.ag.last_printers?.length ? ` · Printers: ${agInfo.ag.last_printers.join(", ")}` : "");
-      } else {
-        $("agent-status-box").className = "msg warn";
-        $("agent-status-box").textContent = "No Windows PC Agent paired yet. Generate a key below to start automatic printing.";
-      }
 
       if (!$("p-phone").dataset.touched) $("p-phone").value = t.contact_phone || "";
       if (!$("p-addr").dataset.touched) $("p-addr").value = t.address || "";
@@ -1069,6 +1151,10 @@
         const res = await callFn("queue-list", { tenant_id: activeTenant.id });
         ordersCache = res.orders || [];
         printersCache = res.printers || [];
+        if (Array.isArray(res.agents) && session) {
+          session.agents = res.agents;
+          renderAgentStatusUi();
+        }
         $("q-updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN");
         renderQueue();
       } catch (e) { if (!quiet) toast(e.message, "err"); }
@@ -1209,6 +1295,7 @@
         $("ag-key-text").textContent = lastGeneratedAgentKey;
         $("ag-new-key").classList.remove("hidden");
         toast("New Windows Agent key created — old key revoked.");
+        loadQueue(true);
       } catch (e) { toast(e.message, "err"); }
     };
     $("ag-copy-key").onclick = async () => {

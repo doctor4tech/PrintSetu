@@ -113,10 +113,23 @@ export function createCloudPrintAgent({
   }
 
   async function pollOnce() {
+    let names = [];
+    let telemetry = [];
+    let printerError = null;
     try {
       const discovered = await driver.discoverPrinters();
-      const names = discovered.map((p) => p.name);
-      const telemetry = await driver.readTelemetry(names);
+      names = Array.isArray(discovered) ? discovered.map((p) => p.name).filter(Boolean) : [];
+    } catch (e) {
+      printerError = String(e?.message || e).slice(0, 200);
+    }
+    if (names.length) {
+      try {
+        telemetry = await driver.readTelemetry(names);
+      } catch (e) {
+        printerError = printerError || String(e?.message || e).slice(0, 200);
+      }
+    }
+    try {
       const reply = await callApi("agent-poll", {
         agent_version: version,
         printers: names,
@@ -125,6 +138,7 @@ export function createCloudPrintAgent({
       status.connected = true;
       status.last_poll_at = new Date().toISOString();
       status.last_error = null;
+      status.printer_error = printerError;
       status.paused = Boolean(reply.paused);
       status.subscription_ok = reply.subscription_ok !== false;
       status.shop_name = reply.shop?.name || status.shop_name;

@@ -468,16 +468,19 @@ Deno.serve(async (req) => {
 
       const installed = Array.isArray(input.printers) ? input.printers.map(String) : [];
       const statusRows = Array.isArray(input.printer_status) ? input.printer_status : [];
-      await admin.from("ps_agent_keys").update({
+      const { error: agUpdErr } = await admin.from("ps_agent_keys").update({
         last_seen_at: new Date().toISOString(),
         last_version: input.agent_version ? String(input.agent_version).slice(0, 30) : null,
         last_printers: installed,
       }).eq("id", keyRow.id);
+      if (agUpdErr) console.error("agent-poll key update error:", agUpdErr.message);
 
       for (const r of statusRows) {
+        const pName = String(r.printer_name || r.name || "").trim().slice(0, 120);
+        if (!pName) continue;
         const st = ["READY", "PRINTING", "WARNING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(r.state)) ? String(r.state) : "UNKNOWN";
-        await admin.from("ps_printers").upsert({
-          branch_id: branch.id, tenant_id: tenant.id, printer_name: String(r.printer_name || r.name).slice(0, 120),
+        const { error: prUpdErr } = await admin.from("ps_printers").upsert({
+          branch_id: branch.id, tenant_id: tenant.id, printer_name: pName,
           state: st, queue_length: Math.max(0, Number(r.queue_length) || 0),
           paper_level_percent: typeof r.paper_level_percent === "number" ? r.paper_level_percent : null,
           toner_level_percent: typeof r.toner_level_percent === "number" ? r.toner_level_percent : null,
@@ -485,7 +488,8 @@ Deno.serve(async (req) => {
           alerts: Array.isArray(r.alerts) ? r.alerts.map(String) : [],
           status_detail: r.status_detail ? String(r.status_detail).slice(0, 200) : null,
           checked_at: new Date().toISOString(),
-        });
+        }, { onConflict: "branch_id,printer_name" });
+        if (prUpdErr) console.error("agent-poll printer upsert error:", prUpdErr.message);
       }
 
       const sub = isSubscriptionActive(tenant);
@@ -727,7 +731,11 @@ Deno.serve(async (req) => {
         .eq("tenant_id", auth.membership.tenant_id)
         .order("created_at", { ascending: false }).limit(150);
       const { data: printers } = await admin.from("ps_printers").select("*").eq("tenant_id", auth.membership.tenant_id);
-      return json({ orders: orders || [], printers: printers || [] });
+      const { data: agents } = await admin.from("ps_agent_keys")
+        .select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers")
+        .eq("tenant_id", auth.membership.tenant_id)
+        .is("revoked_at", null);
+      return json({ orders: orders || [], printers: printers || [], agents: agents || [] });
     }
 
     if (action === "job-approve" || action === "job-retry" || action === "job-cancel") {
