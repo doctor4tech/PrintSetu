@@ -684,10 +684,14 @@ Deno.serve(async (req) => {
 
       // Enforce active plan max_printers on auto-routing fallback too so unconfigured shops
       // cannot bypass plan limits simply by leaving Color/B&W pools blank.
-      const configuredUnion = new Set([
-        ...(Array.isArray(branch.bw_printers) ? branch.bw_printers : []),
-        ...(Array.isArray(branch.color_printers) ? branch.color_printers : []),
-      ].filter((n) => n && installed.includes(n)));
+      // Interleave B&W and Color pools round-robin so over-limit shops keep both modes active when capped.
+      const bwCfg = Array.isArray(branch.bw_printers) ? branch.bw_printers.filter((n: string) => n && installed.includes(n)) : [];
+      const clrCfg = Array.isArray(branch.color_printers) ? branch.color_printers.filter((n: string) => n && installed.includes(n)) : [];
+      const configuredUnion = new Set<string>();
+      for (let i = 0; i < Math.max(bwCfg.length, clrCfg.length); i++) {
+        if (bwCfg[i]) configuredUnion.add(bwCfg[i]);
+        if (clrCfg[i]) configuredUnion.add(clrCfg[i]);
+      }
       const eligibleInstalled = installed.length <= agMaxPrinters
         ? installed
         : [
