@@ -102,7 +102,8 @@
       const isPro = p.id === "pro";
       const isTrial = p.id === "trial" || (Number(p.price_monthly_paise) === 0 && Number(p.price_yearly_paise) === 0);
       const price = cycle === "YEARLY" ? Number(p.price_yearly_paise) : Number(p.price_monthly_paise);
-      const period = isTrial ? "for 14 days" : (cycle === "YEARLY" ? "/ year" : "/ month");
+      const dayMatch = String(p.name || "").match(/(\d+)\s*[-\s]?\s*day/i);
+      const period = isTrial ? (dayMatch ? `for ${dayMatch[1]} days` : "free trial") : (cycle === "YEARLY" ? "/ year" : "/ month");
       const alt = isTrial
         ? "No credit card required"
         : cycle === "YEARLY"
@@ -112,6 +113,9 @@
         const on = p.features && typeof p.features[k] === "boolean" ? p.features[k] : (k !== "loyalty");
         return `<li class="${on ? "on" : "off"}">${esc(label)}</li>`;
       }).join("");
+      const brCnt = Number(p.max_branches || 1);
+      const stCnt = Number(p.max_staff || 1);
+      const prCnt = Number(p.max_printers || 1);
       const ctaHref = isTrial ? "../admin/shop.html" : "#purchase";
       const ctaLabel = isTrial ? "Start Free Trial" : `Choose ${p.name}`;
       const ctaClick = isTrial ? "" : ` onclick="window.__pickPlan('${esc(p.id)}')"`;
@@ -122,14 +126,14 @@
           <p class="plan-desc">${esc(p.description || "")}</p>
         </div>
         <div>
-          <div class="price-num">${fmtInr(price)} <small>${period}</small></div>
+          <div class="price-num">${fmtInr(price)} <small style="letter-spacing:0;font-family:Inter,sans-serif">${esc(period)}</small></div>
           <div class="price-alt">${esc(alt)}</div>
         </div>
         <div class="limits-box">
           <div><b>${fmtInt(p.max_jobs_per_month)}</b> jobs/mo</div>
-          <div><b>${fmtInt(p.max_branches)}</b> counter(s)</div>
-          <div><b>${fmtInt(p.max_staff)}</b> staff seats</div>
-          <div><b>${fmtInt(p.max_printers)}</b> printers</div>
+          <div><b>${fmtInt(brCnt)}</b> counter${brCnt === 1 ? "" : "s"}</div>
+          <div><b>${fmtInt(stCnt)}</b> staff seat${stCnt === 1 ? "" : "s"}</div>
+          <div><b>${fmtInt(prCnt)}</b> printer${prCnt === 1 ? "" : "s"}</div>
         </div>
         <ul class="plan-feats">${fList}</ul>
         <a class="btn ${isPro ? "btn-primary" : (isTrial ? "btn-ok" : "btn-sec")}" href="${ctaHref}"${ctaClick}>${esc(ctaLabel)}</a>
@@ -184,6 +188,9 @@
       if (!live.length) return;
       const hasTrial = live.some((p) => p.id === "trial");
       plans = hasTrial ? live : [FALLBACK_PLANS[0], ...live];
+      const tr = plans.find((p) => p.id === "trial");
+      const dm = tr && String(tr.name || "").match(/(\d+)\s*[-\s]?\s*day/i);
+      if (dm && $("hero-trial-stat")) $("hero-trial-stat").textContent = `${dm[1]} Days Free`;
       renderPricing();
       updateQuotePreview();
     } catch {
