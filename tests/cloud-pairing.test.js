@@ -179,8 +179,8 @@ test("Live agent status refresh and remember-me persistence are wired without pl
   assert.match(api, /agents:\s*\(agents \|\| \[\]\)\.map/);
   assert.match(api, /onConflict: "branch_id,printer_name"/);
 
-  // shop.html refreshes agents inside loadQueue and uses 120s window
-  assert.match(shop, /session\.agents = res\.agents/);
+  // shop.html refreshes agents inside loadQueue (preserving other counters) and uses 120s window
+  assert.match(shop, /session\.agents = \[\.\.\.others, \.\.\.res\.agents\]/);
   assert.match(shop, /renderAgentStatusUi\(\)/);
   assert.match(shop, /120000/);
 

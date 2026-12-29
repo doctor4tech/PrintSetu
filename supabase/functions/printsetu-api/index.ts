@@ -737,18 +737,273 @@ Deno.serve(async (req) => {
         };
       });
       const tenantIds = enrichedMemberships.map((m) => m.tenant_id);
-      const { data: branches } = tenantIds.length ? await admin.from("ps_branches").select("*").in("tenant_id", tenantIds) : { data: [] };
+      const { data: rawBranches } = tenantIds.length ? await admin.from("ps_branches").select("*").in("tenant_id", tenantIds).order("created_at", { ascending: true }) : { data: [] };
+      const branches = (rawBranches || []).filter((b) => {
+        const mem = enrichedMemberships.find((m) => m.tenant_id === b.tenant_id);
+        if (!mem) return false;
+        if (["BUSINESS_OWNER", "BUSINESS_MANAGER"].includes(String(mem.role_code)) || !mem.branch_id) return true;
+        return mem.branch_id === b.id;
+      });
       const { data: agents } = tenantIds.length
         ? await admin.from("ps_agent_keys").select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers").in("tenant_id", tenantIds).is("revoked_at", null)
         : { data: [] };
-      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: enrichedMemberships, branches: branches || [], agents: agents || [] });
+      return json({ user: { id: user.id, email: user.email }, platform_admin: pa || null, memberships: enrichedMemberships, branches, agents: agents || [] });
+    }
+
+    if (action === "branches-list") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const { data: tenant } = await admin.from("ps_tenants").select("id,plan_id,ps_plans(max_branches,max_staff,max_printers)").eq("id", tid).single();
+      const planObj = (tenant as Record<string, unknown> | null)?.ps_plans as { max_branches?: number; max_staff?: number; max_printers?: number } | null;
+      let q = admin.from("ps_branches").select("*").eq("tenant_id", tid).order("created_at", { ascending: true });
+      if (!["BUSINESS_OWNER", "BUSINESS_MANAGER"].includes(auth.membership.role_code) && auth.membership.branch_id) {
+        q = q.eq("id", auth.membership.branch_id);
+      }
+      const { data: branches, error } = await q;
+      if (error) return json({ error: error.message }, 500);
+      const { count: totalBranches } = await admin.from("ps_branches").select("id", { count: "exact", head: true }).eq("tenant_id", tid);
+      return json({
+        branches: branches || [],
+        used_branches: totalBranches ?? (branches || []).length,
+        max_branches: Math.max(1, Number(planObj?.max_branches || 1)),
+      });
+    }
+
+    if (action === "branch-create") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const name = String(input.name || "").trim().slice(0, 60);
+      if (name.length < 2) return json({ error: "Counter / branch name must be at least 2 characters." }, 400);
+
+      const { data: tenant } = await admin.from("ps_tenants").select("id,name,plan_id,ps_plans(max_branches)").eq("id", tid).single();
+      const planObj = (tenant as Record<string, unknown> | null)?.ps_plans as { max_branches?: number } | null;
+      const maxBranches = Math.max(1, Number(planObj?.max_branches || 1));
+      const { count: curCount } = await admin.from("ps_branches").select("id", { count: "exact", head: true }).eq("tenant_id", tid);
+      if ((curCount || 0) >= maxBranches) {
+        return json({
+          error: `Counter limit reached (${curCount}/${maxBranches}). Upgrade your plan to add more counters or branches.`,
+          code: "BRANCH_LIMIT_REACHED",
+          used_branches: curCount || 0,
+          max_branches: maxBranches,
+        }, 402);
+      }
+
+      const { data: firstBranch } = await admin.from("ps_branches").select("pricing_config,default_expire_minutes").eq("tenant_id", tid).order("created_at", { ascending: true }).limit(1).maybeSingle();
+      let newBranch: Record<string, unknown> | null = null;
+      let lastErr = "";
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = shortCode(name + (attempt ? String(attempt) : ""));
+        const { data: ins, error: iErr } = await admin.from("ps_branches").insert({
+          tenant_id: tid,
+          name,
+          short_code: code,
+          address: input.address ? String(input.address).trim().slice(0, 200) : null,
+          contact_phone: input.contact_phone ? String(input.contact_phone).trim().slice(0, 20) : null,
+          is_open: true,
+          auto_print: false,
+          auto_balance: true,
+          default_expire_minutes: Number(firstBranch?.default_expire_minutes ?? 1440),
+          pricing_config: firstBranch?.pricing_config || { rates_paise: DEFAULT_RATES_PAISE, tax_rate_bps: 0, minimum_order_paise: 0 },
+        }).select("*").single();
+        if (!iErr && ins) { newBranch = ins; break; }
+        lastErr = iErr?.message || "Could not create counter.";
+        if (iErr?.code !== "23505") break;
+      }
+      if (!newBranch) return json({ error: lastErr || "Could not generate unique QR code." }, 500);
+
+      await admin.from("ps_extra_services").insert([
+        { tenant_id: tid, branch_id: newBranch.id, service_key: "LAMINATION", label: "Lamination", price_paise: 2000, price_unit: "PAGE", sort_order: 1 },
+        { tenant_id: tid, branch_id: newBranch.id, service_key: "SPIRAL_BINDING", label: "Spiral Binding", price_paise: 4000, price_unit: "COPY", sort_order: 2 },
+        { tenant_id: tid, branch_id: newBranch.id, service_key: "STAPLING", label: "Stapling", price_paise: 500, price_unit: "COPY", sort_order: 3 },
+      ]);
+      await audit(tid, auth.user.id, "BRANCH_CREATED", "branch", String(newBranch.id), { name, short_code: newBranch.short_code });
+      return json({
+        ok: true,
+        branch: newBranch,
+        used_branches: (curCount || 0) + 1,
+        max_branches: maxBranches,
+      }, 201);
+    }
+
+    if (action === "staff-list") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const { data: tenant } = await admin.from("ps_tenants").select("id,ps_plans(max_staff)").eq("id", tid).single();
+      const planObj = (tenant as Record<string, unknown> | null)?.ps_plans as { max_staff?: number } | null;
+      const maxStaff = Math.max(1, Number(planObj?.max_staff || 2));
+      const { data: rows, error } = await admin.from("ps_tenant_users").select("id,tenant_id,user_id,branch_id,role_code,full_name,is_active,created_at").eq("tenant_id", tid).order("created_at", { ascending: true });
+      if (error) return json({ error: error.message }, 500);
+      const { data: branches } = await admin.from("ps_branches").select("id,name").eq("tenant_id", tid);
+      const bMap = new Map((branches || []).map((b) => [b.id, b.name]));
+      const enriched = await Promise.all((rows || []).map(async (r) => {
+        let email = "";
+        try {
+          const u = await admin.auth.admin.getUserById(r.user_id);
+          email = u?.data?.user?.email || "";
+        } catch {}
+        return {
+          ...r,
+          email,
+          branch_name: r.branch_id ? (bMap.get(r.branch_id) || "Counter") : "All Counters",
+        };
+      }));
+      const activeIds = new Set((rows || []).filter((r) => r.is_active).map((r) => r.user_id));
+      return json({
+        staff: enriched,
+        used_staff: activeIds.size,
+        max_staff: maxStaff,
+      });
+    }
+
+    if (action === "staff-create") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const roleCode = String(input.role_code || "COUNTER_OPERATOR").toUpperCase();
+      const assignableRoles = auth.membership.role_code === "BUSINESS_OWNER"
+        ? ["BUSINESS_MANAGER", "BRANCH_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "ACCOUNTANT"]
+        : ["BRANCH_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "ACCOUNTANT"];
+      if (!assignableRoles.includes(roleCode)) {
+        return json({ error: "Selected role is not allowed for your account." }, 403);
+      }
+
+      const fullName = String(input.full_name || "").trim().slice(0, 80);
+      const email = String(input.email || "").trim().toLowerCase();
+      const password = String(input.password || "");
+      if (fullName.length < 2) return json({ error: "Staff full name is required (min 2 characters)." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Please enter a valid staff email address." }, 400);
+      if (password.length < 8) return json({ error: "Temporary password must be at least 8 characters." }, 400);
+
+      let branchId: string | null = input.branch_id ? String(input.branch_id).trim() : null;
+      if (branchId) {
+        const { data: ownedBr } = await admin.from("ps_branches").select("id").eq("id", branchId).eq("tenant_id", tid).maybeSingle();
+        if (!ownedBr) return json({ error: "Assigned counter does not belong to this shop." }, 404);
+        branchId = ownedBr.id;
+      }
+
+      const { data: tenant } = await admin.from("ps_tenants").select("id,ps_plans(max_staff)").eq("id", tid).single();
+      const planObj = (tenant as Record<string, unknown> | null)?.ps_plans as { max_staff?: number } | null;
+      const maxStaff = Math.max(1, Number(planObj?.max_staff || 2));
+      const { data: curRows } = await admin.from("ps_tenant_users").select("user_id").eq("tenant_id", tid).eq("is_active", true);
+      const usedStaff = new Set((curRows || []).map((r) => r.user_id)).size;
+      if (usedStaff >= maxStaff) {
+        return json({
+          error: `Staff limit reached (${usedStaff}/${maxStaff}). Upgrade your plan to add more staff accounts.`,
+          code: "STAFF_LIMIT_REACHED",
+          used_staff: usedStaff,
+          max_staff: maxStaff,
+        }, 402);
+      }
+
+      const { data: created, error: cErr } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName },
+      });
+      if (cErr || !created?.user) {
+        const msg = String(cErr?.message || "Could not create staff login.");
+        if (/already|exists|registered/i.test(msg)) {
+          return json({ error: "This email already has an account. Please use a separate email address for this staff member." }, 409);
+        }
+        return json({ error: msg }, 400);
+      }
+
+      const { data: member, error: mErr } = await admin.from("ps_tenant_users").insert({
+        tenant_id: tid,
+        user_id: created.user.id,
+        branch_id: branchId,
+        role_code: roleCode,
+        full_name: fullName,
+        is_active: true,
+        granted_by: auth.user.id,
+      }).select("*").single();
+      if (mErr || !member) {
+        await admin.auth.admin.deleteUser(created.user.id).catch(() => {});
+        return json({ error: mErr?.message || "Could not assign staff member to shop." }, 500);
+      }
+
+      await audit(tid, auth.user.id, "STAFF_CREATED", "staff", member.id, { role_code: roleCode, branch_id: branchId, email });
+      return json({
+        ok: true,
+        member: { ...member, email },
+        used_staff: usedStaff + 1,
+        max_staff: maxStaff,
+      }, 201);
+    }
+
+    if (action === "staff-toggle-active") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const memberId = String(input.member_id || "");
+      const nextActive = Boolean(input.is_active);
+      const { data: target } = await admin.from("ps_tenant_users").select("*").eq("id", memberId).eq("tenant_id", tid).maybeSingle();
+      if (!target) return json({ error: "Staff member not found." }, 404);
+      if (target.role_code === "BUSINESS_OWNER") return json({ error: "Cannot deactivate the shop owner." }, 409);
+      if (target.user_id === auth.user.id) return json({ error: "Cannot deactivate your own account." }, 409);
+      if (auth.membership.role_code === "BUSINESS_MANAGER" && target.role_code === "BUSINESS_MANAGER") {
+        return json({ error: "Only the Shop Owner can manage other Managers." }, 403);
+      }
+      if (nextActive && !target.is_active) {
+        const { data: tenant } = await admin.from("ps_tenants").select("id,ps_plans(max_staff)").eq("id", tid).single();
+        const planObj = (tenant as Record<string, unknown> | null)?.ps_plans as { max_staff?: number } | null;
+        const maxStaff = Math.max(1, Number(planObj?.max_staff || 2));
+        const { data: curRows } = await admin.from("ps_tenant_users").select("user_id").eq("tenant_id", tid).eq("is_active", true);
+        const usedStaff = new Set((curRows || []).map((r) => r.user_id)).size;
+        if (usedStaff >= maxStaff) {
+          return json({ error: `Staff limit reached (${usedStaff}/${maxStaff}). Upgrade your plan or disable another staff member first.` }, 402);
+        }
+      }
+      const { data: updated, error } = await admin.from("ps_tenant_users").update({ is_active: nextActive }).eq("id", target.id).eq("tenant_id", tid).select("*").single();
+      if (error || !updated) return json({ error: error?.message || "Update failed." }, 500);
+      await audit(tid, auth.user.id, "STAFF_STATUS_UPDATED", "staff", target.id, { is_active: nextActive });
+      return json({ ok: true, member: updated });
+    }
+
+    if (action === "staff-update-role") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const memberId = String(input.member_id || "");
+      const { data: target } = await admin.from("ps_tenant_users").select("*").eq("id", memberId).eq("tenant_id", tid).maybeSingle();
+      if (!target) return json({ error: "Staff member not found." }, 404);
+      if (target.role_code === "BUSINESS_OWNER") return json({ error: "Cannot change Shop Owner role." }, 409);
+      const patch: Record<string, unknown> = {};
+      if (input.role_code !== undefined) {
+        const nextRole = String(input.role_code).toUpperCase();
+        if (!["BUSINESS_MANAGER", "BRANCH_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "ACCOUNTANT"].includes(nextRole)) {
+          return json({ error: "Invalid role." }, 400);
+        }
+        patch.role_code = nextRole;
+      }
+      if (input.branch_id !== undefined) {
+        if (!input.branch_id) patch.branch_id = null;
+        else {
+          const { data: ownedBr } = await admin.from("ps_branches").select("id").eq("id", String(input.branch_id)).eq("tenant_id", tid).maybeSingle();
+          if (!ownedBr) return json({ error: "Assigned counter does not belong to this shop." }, 404);
+          patch.branch_id = ownedBr.id;
+        }
+      }
+      if (!Object.keys(patch).length) return json({ error: "No changes provided." }, 400);
+      const { data: updated, error } = await admin.from("ps_tenant_users").update(patch).eq("id", target.id).eq("tenant_id", tid).select("*").single();
+      if (error || !updated) return json({ error: error?.message || "Update failed." }, 400);
+      await audit(tid, auth.user.id, "STAFF_ROLE_UPDATED", "staff", target.id, patch);
+      return json({ ok: true, member: updated });
     }
 
     if (action === "branch-update-settings") {
       const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "BRANCH_MANAGER"]);
       if ("error" in auth) return auth.error;
       const branchId = String(input.branch_id || "");
+      if (auth.membership.role_code === "BRANCH_MANAGER" && auth.membership.branch_id && auth.membership.branch_id !== branchId) {
+        return json({ error: "You can only update your assigned counter." }, 403);
+      }
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof input.name === "string" && input.name.trim().length >= 2) patch.name = input.name.trim().slice(0, 60);
       if (typeof input.is_open === "boolean") patch.is_open = input.is_open;
       if (typeof input.auto_print === "boolean") patch.auto_print = input.auto_print;
       if (typeof input.auto_balance === "boolean") patch.auto_balance = input.auto_balance;
@@ -822,9 +1077,12 @@ Deno.serve(async (req) => {
     if (action === "job-download-url") {
       const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
       if ("error" in auth) return auth.error;
-      const { data: order } = await admin.from("ps_orders").select("id,file_name,storage_path,file_deleted_at")
+      const { data: order } = await admin.from("ps_orders").select("id,branch_id,file_name,storage_path,file_deleted_at")
         .eq("id", String(input.order_id || "")).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
       if (!order || !order.storage_path || order.file_deleted_at) return json({ error: "File is no longer available (expired or deleted)." }, 404);
+      if (!["BUSINESS_OWNER", "BUSINESS_MANAGER"].includes(String(auth.membership.role_code)) && auth.membership.branch_id && order.branch_id !== auth.membership.branch_id) {
+        return json({ error: "You can only access files on your assigned counter." }, 403);
+      }
       const { data: signed, error: sErr } = await admin.storage.from(BUCKET).createSignedUrl(order.storage_path, 120);
       if (sErr || !signed) return json({ error: "Could not create signed download URL." }, 500);
       return json({ signed_url: signed.signedUrl, file_name: order.file_name, expires_in: 120 });
@@ -864,14 +1122,27 @@ Deno.serve(async (req) => {
     if (action === "queue-list") {
       const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined);
       if ("error" in auth) return auth.error;
-      const { data: orders } = await admin.from("ps_orders").select("*")
-        .eq("tenant_id", auth.membership.tenant_id)
-        .order("created_at", { ascending: false }).limit(150);
-      const { data: printers } = await admin.from("ps_printers").select("*").eq("tenant_id", auth.membership.tenant_id);
-      const { data: agents } = await admin.from("ps_agent_keys")
+      const tid = auth.membership.tenant_id;
+      const isGlobalRole = ["BUSINESS_OWNER", "BUSINESS_MANAGER", "ACCOUNTANT"].includes(String(auth.membership.role_code));
+      const reqBranchId = input.branch_id ? String(input.branch_id).trim() : "";
+      const scopedBranchId = (!isGlobalRole && auth.membership.branch_id)
+        ? String(auth.membership.branch_id)
+        : reqBranchId;
+
+      let oq = admin.from("ps_orders").select("*").eq("tenant_id", tid);
+      let pq = admin.from("ps_printers").select("*").eq("tenant_id", tid);
+      let aq = admin.from("ps_agent_keys")
         .select("tenant_id,branch_id,label,key_prefix,last_seen_at,last_version,last_printers")
-        .eq("tenant_id", auth.membership.tenant_id)
+        .eq("tenant_id", tid)
         .is("revoked_at", null);
+      if (scopedBranchId) {
+        oq = oq.eq("branch_id", scopedBranchId);
+        pq = pq.eq("branch_id", scopedBranchId);
+        aq = aq.eq("branch_id", scopedBranchId);
+      }
+      const { data: orders } = await oq.order("created_at", { ascending: false }).limit(150);
+      const { data: printers } = await pq;
+      const { data: agents } = await aq;
       return json({
         orders: orders || [],
         printers: (printers || []).filter((p) => !isVirtualPrinter(p.printer_name)),
@@ -886,8 +1157,11 @@ Deno.serve(async (req) => {
       const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
       if ("error" in auth) return auth.error;
       const orderId = String(input.order_id || "");
-      const { data: curOrder } = await admin.from("ps_orders").select("id,status,reconcile_required").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
+      const { data: curOrder } = await admin.from("ps_orders").select("id,branch_id,status,reconcile_required").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
       if (!curOrder) return json({ error: "Order not found." }, 404);
+      if (!["BUSINESS_OWNER", "BUSINESS_MANAGER"].includes(String(auth.membership.role_code)) && auth.membership.branch_id && curOrder.branch_id !== auth.membership.branch_id) {
+        return json({ error: "You can only manage orders on your assigned counter." }, 403);
+      }
       if (action === "job-approve" && curOrder.status !== "AWAITING_PAYMENT") {
         return json({ error: `Cannot approve order in status ${curOrder.status}.` }, 409);
       }
@@ -912,6 +1186,13 @@ Deno.serve(async (req) => {
       const amount = Math.floor(Number(input.amount_paise));
       const method = String(input.method || "CASH").toUpperCase();
       if (!["CASH", "UPI"].includes(method) || !Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid payment." }, 400);
+      if (!["BUSINESS_OWNER", "BUSINESS_MANAGER", "ACCOUNTANT"].includes(String(auth.membership.role_code)) && auth.membership.branch_id) {
+        const { data: ordChk } = await admin.from("ps_orders").select("branch_id").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
+        if (!ordChk) return json({ error: "Order not found." }, 404);
+        if (ordChk.branch_id !== auth.membership.branch_id) {
+          return json({ error: "You can only record payments on your assigned counter." }, 403);
+        }
+      }
       const { data: payRes, error: payErr } = await admin.rpc("ps_record_order_payment", {
         p_tenant_id: auth.membership.tenant_id,
         p_order_id: orderId,

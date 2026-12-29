@@ -274,3 +274,41 @@ test("Security hardening enforces branch ownership, PUBLIC revokes, magic-byte c
   assert.match(cleanupWf, /cleanup-expired-files/);
 });
 
+test("Staff Management and Multiple Counters enforce plan limits, RBAC branch scoping, and wire shop portal UI", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+
+  // Multi-counter APIs & max_branches limit
+  for (const act of ["branches-list", "branch-create", "staff-list", "staff-create", "staff-toggle-active", "staff-update-role"]) {
+    assert.match(api, new RegExp(`action === "${act}"`), `Missing backend action: ${act}`);
+    assert.match(shop, new RegExp(act), `Missing UI call for action: ${act}`);
+  }
+  assert.match(api, /BRANCH_LIMIT_REACHED/);
+  assert.match(api, /STAFF_LIMIT_REACHED/);
+  assert.match(api, /BRANCH_CREATED/);
+  assert.match(api, /STAFF_CREATED/);
+  assert.match(api, /STAFF_STATUS_UPDATED/);
+  assert.match(api, /STAFF_ROLE_UPDATED/);
+
+  // Branch-scoped RBAC isolation on queue, jobs, downloads, payments, and branch settings
+  assert.match(api, /You can only update your assigned counter/);
+  assert.match(api, /You can only access files on your assigned counter/);
+  assert.match(api, /You can only manage orders on your assigned counter/);
+  assert.match(api, /You can only record payments on your assigned counter/);
+  assert.match(api, /Assigned counter does not belong to this shop/);
+  assert.match(api, /This email already has an account/);
+
+  // Shop Owner portal UI wiring
+  assert.match(shop, /id="tab-counters"/);
+  assert.match(shop, /id="tab-staff"/);
+  assert.match(shop, /id="br-create-form"/);
+  assert.match(shop, /id="st-create-form"/);
+  assert.match(shop, /id="active-branch-sel"/);
+  assert.match(shop, /function switchActiveBranch/);
+  assert.match(shop, /function loadCounters/);
+  assert.match(shop, /function loadStaff/);
+  assert.match(shop, /p\.max_staff/);
+  assert.match(shop, /branch_id:\s*activeBranch\?\.id/);
+  assert.match(shop, /RESTRICTED_STAFF_TABS/);
+  assert.match(shop, /autocomplete="new-password"/);
+});

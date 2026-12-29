@@ -232,9 +232,20 @@
     .logo-prev-img{width:54px;height:54px;border-radius:12px;object-fit:cover;border:1px solid var(--line-2);background:#fff;flex-shrink:0}
     .logo-prev-ini{width:54px;height:54px;border-radius:12px;background:var(--brand-s);color:var(--brand);font-weight:800;font-size:20px;display:grid;place-items:center;border:1px solid #cce6f6;flex-shrink:0}
 
+    .branch-sel{font:inherit;font-size:12px;font-weight:600;padding:4px 8px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--ink);max-width:100%}
+    .mgmt-list{display:flex;flex-direction:column;gap:10px;margin:12px 0 18px}
+    .mgmt-item{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .mgmt-item.is-active-br{border:2px solid var(--brand);background:#f0f8fd}
+    .mgmt-meta{min-width:0;flex:1 1 220px}
+    .mgmt-title{font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .mgmt-sub{font-size:12px;color:var(--mut);margin-top:3px;overflow-wrap:anywhere}
+    .mgmt-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .mgmt-sel{font:inherit;font-size:12px;font-weight:600;padding:5px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink)}
+    .usage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-bottom:5px}
+
     @media print{
       body{background:#fff}
-      header,#shop-home,#shop-back-bar,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates{display:none!important}
+      header,#shop-home,#shop-back-bar,#toast,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
       main{max-width:none;margin:0;padding:0}
@@ -390,6 +401,16 @@
             <div class="feat-top"><span class="feat-ic slate">🖥</span><span class="feat-badge" id="fb-agent">—</span></div>
             <div class="feat-name">PC Agent</div>
             <div class="feat-desc">Pair Windows counter PC &amp; config.json</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="counters">
+            <div class="feat-top"><span class="feat-ic cyan">🏪</span><span class="feat-badge" id="fb-counters">—</span></div>
+            <div class="feat-name">Counters</div>
+            <div class="feat-desc">Add counters, QR codes &amp; switch desk</div>
+          </button>
+          <button type="button" class="feat-btn" data-open="staff">
+            <div class="feat-top"><span class="feat-ic violet">👥</span><span class="feat-badge" id="fb-staff">—</span></div>
+            <div class="feat-name">Staff</div>
+            <div class="feat-desc">Add staff logins, roles &amp; disable access</div>
           </button>
           <button type="button" class="feat-btn" data-open="settings">
             <div class="feat-top"><span class="feat-ic amber">⚙</span><span class="feat-badge">Shop</span></div>
@@ -559,6 +580,83 @@
               <li>Click <b>Generate / Rotate Key</b> above and copy the <code>pst_…</code> key (or download <code>config.json</code>).</li>
               <li>Open the PrintSetu PC Agent window (<code>http://127.0.0.1:4780/admin</code>), paste the key, and click <b>⚡ Connect Now</b> — it goes ONLINE immediately!</li>
             </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: COUNTERS / BRANCHES -->
+      <section id="tab-counters" class="panel hidden">
+        <div class="panel-pad">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <h3 style="margin:0 0 3px;font-size:17px">Counters &amp; Branches</h3>
+              <p class="mut" style="margin:0;font-size:12.5px">Each counter has its own customer QR code, token sequence, PC Agent key, and open/closed switch.</p>
+            </div>
+            <button type="button" class="btn sec sm" id="br-refresh">↻ Refresh</button>
+          </div>
+          <div class="usage-head"><span>Counter Slots Used</span><span id="br-usage-text">—</span></div>
+          <div class="bar"><div id="br-usage-bar" style="width:0%"></div></div>
+          <div class="mgmt-list" id="br-list"><div class="mut">Loading counters…</div></div>
+
+          <div class="sub-card">
+            <h4>+ Add New Counter / Branch</h4>
+            <div id="br-msg" class="msg hidden"></div>
+            <form id="br-create-form">
+              <div class="grid2" style="gap:10px">
+                <div><label for="br-name">Counter Name</label><input id="br-name" required minlength="2" maxlength="60" placeholder="e.g. Counter 2 — Binding Desk"></div>
+                <div><label for="br-phone">Phone / WhatsApp (optional)</label><input id="br-phone" maxlength="20" placeholder="+91 98765 43210"></div>
+              </div>
+              <label for="br-addr">Address / Location Note (optional)</label>
+              <input id="br-addr" maxlength="200" placeholder="First Floor, Shop #12B">
+              <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="submit" class="btn" id="br-submit">+ Create Counter</button>
+                <span class="mut" style="font-size:12px">Copies current pricing rates automatically.</span>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: STAFF MANAGEMENT -->
+      <section id="tab-staff" class="panel hidden">
+        <div class="panel-pad">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <h3 style="margin:0 0 3px;font-size:17px">Staff Management &amp; Roles</h3>
+              <p class="mut" style="margin:0;font-size:12.5px">Give each employee their own login and assign them to one counter or all counters.</p>
+            </div>
+            <button type="button" class="btn sec sm" id="st-refresh">↻ Refresh</button>
+          </div>
+          <div class="usage-head"><span>Active Staff Seats Used</span><span id="st-usage-text">—</span></div>
+          <div class="bar"><div id="st-usage-bar" style="width:0%"></div></div>
+          <div class="mgmt-list" id="st-list"><div class="mut">Loading staff…</div></div>
+
+          <div class="sub-card">
+            <h4>+ Add Staff Login</h4>
+            <div id="st-msg" class="msg hidden"></div>
+            <form id="st-create-form">
+              <div class="grid2" style="gap:10px">
+                <div><label for="st-name">Full Name</label><input id="st-name" required minlength="2" maxlength="80" placeholder="e.g. Rahul Verma"></div>
+                <div><label for="st-email">Staff Email</label><input id="st-email" type="email" required autocomplete="off" placeholder="rahul@yourshop.com"></div>
+                <div><label for="st-pass">Temporary Password</label><input id="st-pass" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters"></div>
+                <div>
+                  <label for="st-role">Role</label>
+                  <select id="st-role">
+                    <option value="COUNTER_OPERATOR">Counter Operator (Queue, print &amp; payments)</option>
+                    <option value="PRINT_TECHNICIAN">Print Technician (Queue &amp; retry prints)</option>
+                    <option value="BRANCH_MANAGER">Branch Manager (One counter + open/close)</option>
+                    <option value="BUSINESS_MANAGER">Business Manager (All counters + staff)</option>
+                    <option value="ACCOUNTANT">Accountant (Invoices &amp; payments)</option>
+                  </select>
+                </div>
+              </div>
+              <label for="st-branch">Assigned Counter</label>
+              <select id="st-branch"></select>
+              <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="submit" class="btn" id="st-submit">+ Add Staff Member</button>
+                <span class="mut" style="font-size:12px">Staff can change their password after signing in.</span>
+              </div>
+            </form>
           </div>
         </div>
       </section>
@@ -954,12 +1052,53 @@
       $("onboarding-screen").classList.add("hidden");
       $("app").classList.remove("hidden");
       activeTenant = session.memberships[0].ps_tenants;
-      activeBranch = session.branches.find((b) => b.tenant_id === activeTenant.id) || session.branches[0];
+      const savedBrId = (() => { try { return sessionStorage.getItem("ps-shop-branch-id") || ""; } catch { return ""; } })();
+      const tenantBranches = (session.branches || []).filter((b) => b.tenant_id === activeTenant.id);
+      activeBranch = tenantBranches.find((b) => b.id === savedBrId) || tenantBranches[0] || session.branches[0];
       hydrateHeaderAndForms();
-      await Promise.all([loadQueue(), loadBilling()]);
+      const jobs = [loadQueue()];
+      if (isOwnerOrManager() || currentRole() === "ACCOUNTANT") jobs.push(loadBilling());
+      if (isOwnerOrManager()) jobs.push(loadCounters(true), loadStaff(true));
+      await Promise.all(jobs);
       renderPoster();
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(() => { if ($("auto-refresh").checked) loadQueue(true); }, 15000);
+    }
+
+    const ROLE_LABELS = {
+      BUSINESS_OWNER: "Owner",
+      BUSINESS_MANAGER: "Manager",
+      BRANCH_MANAGER: "Branch Manager",
+      COUNTER_OPERATOR: "Counter Operator",
+      PRINT_TECHNICIAN: "Print Technician",
+      ACCOUNTANT: "Accountant",
+    };
+    const RESTRICTED_STAFF_TABS = new Set(["counters", "staff", "agent", "settings", "billing"]);
+    function currentMembership() { return session?.memberships?.[0] || {}; }
+    function currentRole() { return String(currentMembership().role_code || "BUSINESS_OWNER"); }
+    function isOwner() { return currentRole() === "BUSINESS_OWNER"; }
+    function isOwnerOrManager() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER"].includes(currentRole()); }
+    function canToggleCounterOpen() { return ["BUSINESS_OWNER", "BUSINESS_MANAGER", "BRANCH_MANAGER"].includes(currentRole()); }
+    let countersMeta = { used: 0, max: 1 };
+    let staffMeta = { used: 0, max: 2 };
+    let staffCache = [];
+
+    function switchActiveBranch(branchId) {
+      const target = (session?.branches || []).find((b) => b.id === branchId && b.tenant_id === activeTenant?.id);
+      if (!target) return;
+      activeBranch = target;
+      try { sessionStorage.setItem("ps-shop-branch-id", target.id); } catch {}
+      $("ag-new-key")?.classList.add("hidden");
+      lastGeneratedAgentKey = "";
+      hydrateHeaderAndForms();
+      renderPoster();
+      loadQueue(true);
+      if (!$("tab-counters").classList.contains("hidden")) renderCountersList();
+      if (!$("tab-tools").classList.contains("hidden")) {
+        const curTool = $("shop-tools-frame")?.dataset?.tool || "doc";
+        openShopTool(curTool);
+      }
+      toast(`Switched to counter: ${target.name} (${target.short_code})`);
     }
 
     function agentOnlineStatus() {
@@ -1055,19 +1194,17 @@
       if (t.brand_color && /^#[0-9a-f]{6}$/i.test(t.brand_color)) {
         document.documentElement.style.setProperty("--brand", t.brand_color);
       }
-      const membership = session?.memberships?.[0] || {};
+      const membership = currentMembership();
       const userEmail = String(session?.user?.email || "").trim();
       const userName = String(membership.full_name || userEmail || "Shop User").trim();
-      const roleMap = {
-        BUSINESS_OWNER: "Owner",
-        BUSINESS_MANAGER: "Manager",
-        BRANCH_MANAGER: "Branch Manager",
-        COUNTER_OPERATOR: "Counter Operator",
-        PRINT_TECHNICIAN: "Print Technician",
-        ACCOUNTANT: "Accountant",
-      };
-      const roleLabel = roleMap[membership.role_code] || String(membership.role_code || "Member").replace(/_/g, " ");
-      const branchCount = Array.isArray(session?.branches) ? session.branches.length : 1;
+      const roleLabel = ROLE_LABELS[membership.role_code] || String(membership.role_code || "Member").replace(/_/g, " ");
+      const tenantBranches = (session?.branches || []).filter((x) => x.tenant_id === t.id);
+      const branchCount = tenantBranches.length || 1;
+      const maxBranches = Math.max(1, Number(t.ps_plans?.max_branches || countersMeta.max || 1));
+      const maxStaff = Math.max(1, Number(t.ps_plans?.max_staff || staffMeta.max || 2));
+      countersMeta.max = maxBranches;
+      if (!countersMeta.used) countersMeta.used = branchCount;
+      staffMeta.max = maxStaff;
 
       $("hdr-shop").textContent = t.name;
       $("hdr-sub").textContent = `${b.name} · QR: ${b.short_code} · ${userName}`;
@@ -1075,7 +1212,29 @@
       $("hdr-plan").className = "pill " + t.status;
       $("hdr-toggle-open").textContent = b.is_open ? "● Open" : "○ Closed";
       $("hdr-toggle-open").className = "btn sm " + (b.is_open ? "ok" : "danger-solid");
+      $("hdr-toggle-open").classList.toggle("hidden", !canToggleCounterOpen());
       applyShopAvatars();
+
+      // Role-based UI scoping (Owner & Business Manager see everything; Counter staff see Queue/Tools/QR/Updates)
+      document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((btn) => {
+        const key = btn.dataset.open;
+        if (RESTRICTED_STAFF_TABS.has(key)) {
+          btn.classList.toggle("hidden", !isOwnerOrManager() && !(key === "billing" && currentRole() === "ACCOUNTANT"));
+        }
+      });
+      if ($("home-pr-pair")) $("home-pr-pair").classList.toggle("hidden", !isOwnerOrManager());
+      // Managers cannot assign BUSINESS_MANAGER role
+      const mgrOpt = document.querySelector('#st-role option[value="BUSINESS_MANAGER"]');
+      if (mgrOpt) mgrOpt.classList.toggle("hidden", !isOwner());
+
+      const switcherHtml = branchCount > 1
+        ? `<div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <select id="active-branch-sel" class="branch-sel" aria-label="Switch active counter">
+              ${tenantBranches.map((br) => `<option value="${esc(br.id)}"${br.id === b.id ? " selected" : ""}>${esc(br.name)} (${esc(br.short_code)})</option>`).join("")}
+            </select>
+            ${isOwnerOrManager() ? `<button type="button" class="btn sec sm" id="ss-manage-br" style="padding:3px 8px;font-size:11px">Manage</button>` : ""}
+          </div>`
+        : (isOwnerOrManager() ? `<div style="margin-top:5px"><button type="button" class="btn sec sm" id="ss-manage-br" style="padding:3px 8px;font-size:11px">+ Add Counter (${countersMeta.used}/${maxBranches})</button></div>` : "");
 
       const stripEl = $("home-status-strip");
       if (stripEl) {
@@ -1086,6 +1245,7 @@
               <div class="ss-label">Active Counter</div>
               <div class="ss-val"><span>${esc(b.name)}</span><span class="pill ${b.is_open ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${b.is_open ? "OPEN" : "CLOSED"}</span></div>
               <div class="ss-sub">QR: <b>${esc(b.short_code)}</b>${branchCount > 1 ? ` · ${branchCount} counters` : ""} · ${b.queue_paused ? "Queue paused" : b.auto_print ? "Auto-print on" : "Manual approval"}</div>
+              ${switcherHtml}
             </div>
           </div>
           <div class="ss-card">
@@ -1096,6 +1256,8 @@
               <div class="ss-sub">${userEmail && userEmail.toLowerCase() !== userName.toLowerCase() ? esc(userEmail) : esc(t.name)}</div>
             </div>
           </div>`;
+        if ($("active-branch-sel")) $("active-branch-sel").onchange = (ev) => switchActiveBranch(ev.target.value);
+        if ($("ss-manage-br")) $("ss-manage-br").onclick = () => openShopFeature("counters");
       }
 
       const used = Number(t.monthly_jobs_used || 0);
@@ -1112,6 +1274,8 @@
 
       if ($("fb-qr")) $("fb-qr").textContent = b.short_code || "A4 Standee";
       if ($("fb-plan")) $("fb-plan").textContent = t.status || "Plan";
+      if ($("fb-counters")) $("fb-counters").textContent = `${countersMeta.used}/${maxBranches}`;
+      if ($("fb-staff")) $("fb-staff").textContent = staffMeta.used ? `${staffMeta.used}/${maxStaff}` : `Max ${maxStaff}`;
       renderAgentStatusUi();
       renderConnectedPrinters();
       applyShopFeatureEntitlements();
@@ -1236,11 +1400,13 @@
 
     async function loadQueue(quiet = false) {
       try {
-        const res = await callFn("queue-list", { tenant_id: activeTenant.id });
+        const res = await callFn("queue-list", { tenant_id: activeTenant.id, branch_id: activeBranch?.id || undefined });
         ordersCache = res.orders || [];
         printersCache = (res.printers || []).filter((p) => !isVirtualPrinterName(p.printer_name));
         if (Array.isArray(res.agents) && session) {
-          session.agents = res.agents;
+          const curAgents = Array.isArray(session.agents) ? session.agents : [];
+          const others = activeBranch?.id ? curAgents.filter((a) => a.branch_id !== activeBranch.id) : [];
+          session.agents = [...others, ...res.agents];
           renderAgentStatusUi();
         }
         const stamp = "Updated " + new Date().toLocaleTimeString("en-IN");
@@ -1268,7 +1434,11 @@
     $("hdr-toggle-open").onclick = async () => {
       try {
         const r = await callFn("branch-update-settings", { tenant_id: activeTenant.id, branch_id: activeBranch.id, is_open: !activeBranch.is_open });
-        activeBranch = r.branch; hydrateHeaderAndForms();
+        activeBranch = r.branch;
+        if (session?.branches) {
+          session.branches = session.branches.map((x) => (x.id === activeBranch.id ? activeBranch : x));
+        }
+        hydrateHeaderAndForms();
         toast(`Counter is now ${activeBranch.is_open ? "OPEN" : "CLOSED"}.`);
       } catch (e) { toast(e.message, "err"); }
     };
@@ -1562,7 +1732,7 @@
               ${isCur ? '<span class="pill ACTIVE">CURRENT</span>' : ""}
             </div>
             <div class="plan-price num">${fmt(p.price_monthly_paise)} <small>/ mo</small></div>
-            <div class="mut num">${fmt(p.price_yearly_paise)}/yr · ${fmtInt(p.max_jobs_per_month)} jobs/mo · ${p.max_branches} branch(es) · ${p.max_printers} printers</div>
+            <div class="mut num">${fmt(p.price_yearly_paise)}/yr · ${fmtInt(p.max_jobs_per_month)} jobs/mo · ${p.max_branches} counter(s) · ${p.max_staff || 2} staff · ${p.max_printers} printers</div>
             <div style="margin-top:8px;line-height:1.6">${fHtml}</div>
             <div class="row" style="margin-top:10px">
               <button type="button" class="btn sm" style="flex:1" onclick="window.__reqPlan('${esc(p.id)}','MONTHLY')">Monthly</button>
@@ -1646,17 +1816,254 @@
       c.onclick = () => openShopTool(c.dataset.tool);
     });
 
+    // ── Counters / Branches Management ──
+    function setBar(el, textEl, used, max, label) {
+      const pct = Math.min(100, Math.round((used / Math.max(1, max)) * 100));
+      if (textEl) textEl.textContent = `${used} / ${max} ${label}`;
+      if (el) {
+        el.style.width = pct + "%";
+        el.className = pct >= 100 ? "full" : pct >= 80 ? "high" : "";
+      }
+    }
+    function renderCountersList() {
+      const list = $("br-list");
+      if (!list || !activeTenant) return;
+      const branches = (session?.branches || []).filter((x) => x.tenant_id === activeTenant.id);
+      const used = countersMeta.used || branches.length;
+      const max = Math.max(1, countersMeta.max || Number(activeTenant.ps_plans?.max_branches || 1));
+      setBar($("br-usage-bar"), $("br-usage-text"), used, max, "counters");
+      if ($("fb-counters")) $("fb-counters").textContent = `${used}/${max}`;
+      const base = ($("p-base")?.value?.trim() || "https://doctor4tech.github.io/PrintSetu/").replace(/\/?$/, "/");
+      const atLimit = used >= max;
+      if ($("br-submit")) {
+        $("br-submit").disabled = atLimit;
+        $("br-submit").textContent = atLimit ? `Limit Reached (${used}/${max}) — Upgrade Plan` : "+ Create Counter";
+      }
+      if (!branches.length) {
+        list.innerHTML = `<div class="empty"><b>No counters found</b>Create your first counter below.</div>`;
+        return;
+      }
+      list.innerHTML = branches.map((br) => {
+        const isAct = activeBranch?.id === br.id;
+        const ag = (session?.agents || []).find((a) => a.branch_id === br.id);
+        const agOnline = ag?.last_seen_at && (Date.now() - Date.parse(ag.last_seen_at)) < 120000;
+        const qrUrl = `${base}?c=${encodeURIComponent(br.short_code)}`;
+        return `<div class="mgmt-item ${isAct ? "is-active-br" : ""}">
+          <div class="mgmt-meta">
+            <div class="mgmt-title">
+              <span>${esc(br.name)}</span>
+              ${isAct ? '<span class="pill ACTIVE">ACTIVE</span>' : ""}
+              <span class="pill ${br.is_open ? "ONLINE" : "OFFLINE"}"><span class="dot"></span>${br.is_open ? "OPEN" : "CLOSED"}</span>
+              <span class="pill ${agOnline ? "ONLINE" : ag ? "WARNING" : "NEUTRAL"}">${agOnline ? "PC Online" : ag ? "PC Offline" : "No PC"}</span>
+            </div>
+            <div class="mgmt-sub">QR: <code>${esc(br.short_code)}</code> · <a href="${esc(qrUrl)}" target="_blank" rel="noopener" style="color:var(--brand)">${esc(qrUrl)}</a>${br.contact_phone ? " · " + esc(br.contact_phone) : ""}</div>
+          </div>
+          <div class="mgmt-acts">
+            ${!isAct ? `<button type="button" class="btn sm" onclick="window.__useBranch('${esc(br.id)}')">Use Active</button>` : ""}
+            <button type="button" class="btn sec sm" onclick="window.__copyBrQr('${esc(qrUrl)}')">Copy QR</button>
+            <button type="button" class="btn sec sm" onclick="window.__openBrQr('${esc(br.id)}')">QR Poster</button>
+            <button type="button" class="btn sm ${br.is_open ? "danger" : "ok"}" onclick="window.__toggleBrOpen('${esc(br.id)}',${!br.is_open})">${br.is_open ? "Close" : "Open"}</button>
+          </div>
+        </div>`;
+      }).join("");
+      populateStaffBranchSelect();
+    }
+    function populateStaffBranchSelect() {
+      const sel = $("st-branch");
+      if (!sel || !activeTenant) return;
+      const prev = sel.value;
+      const branches = (session?.branches || []).filter((x) => x.tenant_id === activeTenant.id);
+      sel.innerHTML = `<option value="">All Counters (Full shop access)</option>` +
+        branches.map((br) => `<option value="${esc(br.id)}">${esc(br.name)} (${esc(br.short_code)})</option>`).join("");
+      if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    }
+    async function loadCounters(quiet = false) {
+      if (!isOwnerOrManager() || !activeTenant) return;
+      try {
+        const res = await callFn("branches-list", { tenant_id: activeTenant.id });
+        if (Array.isArray(res.branches) && session) {
+          const others = (session.branches || []).filter((x) => x.tenant_id !== activeTenant.id);
+          session.branches = [...others, ...res.branches];
+          if (activeBranch) {
+            const refreshed = res.branches.find((x) => x.id === activeBranch.id);
+            if (refreshed) activeBranch = refreshed;
+          }
+        }
+        countersMeta = {
+          used: Number(res.used_branches ?? (res.branches || []).length),
+          max: Math.max(1, Number(res.max_branches || activeTenant.ps_plans?.max_branches || 1)),
+        };
+        renderCountersList();
+        hydrateHeaderAndForms();
+      } catch (e) { if (!quiet) toast(e.message, "err"); }
+    }
+    window.__useBranch = (id) => switchActiveBranch(id);
+    window.__copyBrQr = async (url) => {
+      try { await navigator.clipboard.writeText(url); toast("Counter QR link copied!"); }
+      catch { toast(url, "warn"); }
+    };
+    window.__openBrQr = (id) => { switchActiveBranch(id); openShopFeature("qr"); };
+    window.__toggleBrOpen = async (id, nextOpen) => {
+      try {
+        const r = await callFn("branch-update-settings", { tenant_id: activeTenant.id, branch_id: id, is_open: nextOpen });
+        if (session?.branches) session.branches = session.branches.map((x) => (x.id === id ? r.branch : x));
+        if (activeBranch?.id === id) activeBranch = r.branch;
+        hydrateHeaderAndForms();
+        renderCountersList();
+        toast(`Counter "${r.branch.name}" is now ${nextOpen ? "OPEN" : "CLOSED"}.`);
+      } catch (e) { toast(e.message, "err"); }
+    };
+    if ($("br-refresh")) $("br-refresh").onclick = () => loadCounters(false);
+    if ($("br-create-form")) $("br-create-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = $("br-msg");
+      const btn = $("br-submit");
+      msg.className = "msg hidden";
+      btn.disabled = true; btn.textContent = "Creating…";
+      try {
+        const res = await callFn("branch-create", {
+          tenant_id: activeTenant.id,
+          name: $("br-name").value.trim(),
+          contact_phone: $("br-phone").value.trim() || undefined,
+          address: $("br-addr").value.trim() || undefined,
+        });
+        $("br-name").value = ""; $("br-phone").value = ""; $("br-addr").value = "";
+        msg.className = "msg ok";
+        msg.textContent = `Counter "${res.branch.name}" created with QR code ${res.branch.short_code}!`;
+        toast(`Created counter ${res.branch.name} (${res.branch.short_code}).`);
+        await loadCounters(true);
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err.message;
+        btn.disabled = false; btn.textContent = "+ Create Counter";
+      }
+    };
+
+    // ── Staff Management & RBAC ──
+    function renderStaffList() {
+      const list = $("st-list");
+      if (!list || !activeTenant) return;
+      const used = staffMeta.used || staffCache.filter((m) => m.is_active).length;
+      const max = Math.max(1, staffMeta.max || Number(activeTenant.ps_plans?.max_staff || 2));
+      setBar($("st-usage-bar"), $("st-usage-text"), used, max, "active seats");
+      if ($("fb-staff")) $("fb-staff").textContent = `${used}/${max}`;
+      const atLimit = used >= max;
+      if ($("st-submit")) {
+        $("st-submit").disabled = atLimit;
+        $("st-submit").textContent = atLimit ? `Seat Limit Reached (${used}/${max}) — Upgrade` : "+ Add Staff Member";
+      }
+      populateStaffBranchSelect();
+      if (!staffCache.length) {
+        list.innerHTML = `<div class="empty"><b>No staff accounts yet</b>Add your first counter operator below.</div>`;
+        return;
+      }
+      const myUid = session?.user?.id || "";
+      const branches = (session?.branches || []).filter((x) => x.tenant_id === activeTenant.id);
+      const editableRoles = ["COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER", "BUSINESS_MANAGER", "ACCOUNTANT"];
+      list.innerHTML = staffCache.map((m) => {
+        const isOwnerRow = m.role_code === "BUSINESS_OWNER";
+        const isSelf = m.user_id === myUid;
+        const canToggle = !isOwnerRow && !isSelf && (isOwner() || m.role_code !== "BUSINESS_MANAGER");
+        const canEditRole = isOwner() && !isOwnerRow;
+        const roleHtml = canEditRole
+          ? `<select class="mgmt-sel" aria-label="Change role" onchange="window.__stUpdate('${esc(m.id)}',{role_code:this.value})">
+              ${editableRoles.map((rc) => `<option value="${rc}"${m.role_code === rc ? " selected" : ""}>${esc(ROLE_LABELS[rc] || rc)}</option>`).join("")}
+            </select>`
+          : `<span class="pill NEUTRAL">${esc(ROLE_LABELS[m.role_code] || m.role_code)}</span>`;
+        const brHtml = canEditRole
+          ? `<select class="mgmt-sel" aria-label="Change assigned counter" onchange="window.__stUpdate('${esc(m.id)}',{branch_id:this.value||null})">
+              <option value=""${!m.branch_id ? " selected" : ""}>All Counters</option>
+              ${branches.map((br) => `<option value="${esc(br.id)}"${m.branch_id === br.id ? " selected" : ""}>${esc(br.name)}</option>`).join("")}
+            </select>`
+          : `<span class="mut" style="font-size:12px">📍 ${esc(m.branch_name || "All Counters")}</span>`;
+        return `<div class="mgmt-item">
+          <div class="mgmt-meta">
+            <div class="mgmt-title">
+              <span>${esc(m.full_name || m.email || "Staff")}</span>
+              ${isSelf ? '<span class="pill NEUTRAL">YOU</span>' : ""}
+              <span class="pill ${m.is_active ? "ACTIVE" : "SUSPENDED"}"><span class="dot"></span>${m.is_active ? "ACTIVE" : "DISABLED"}</span>
+            </div>
+            <div class="mgmt-sub">${esc(m.email || "—")}</div>
+          </div>
+          <div class="mgmt-acts">
+            ${roleHtml}
+            ${brHtml}
+            ${canToggle ? `<button type="button" class="btn sm ${m.is_active ? "danger" : "ok"}" onclick="window.__stToggle('${esc(m.id)}',${!m.is_active})">${m.is_active ? "Disable" : "Activate"}</button>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    }
+    async function loadStaff(quiet = false) {
+      if (!isOwnerOrManager() || !activeTenant) return;
+      try {
+        const res = await callFn("staff-list", { tenant_id: activeTenant.id });
+        staffCache = res.staff || [];
+        staffMeta = {
+          used: Number(res.used_staff ?? staffCache.filter((m) => m.is_active).length),
+          max: Math.max(1, Number(res.max_staff || activeTenant.ps_plans?.max_staff || 2)),
+        };
+        renderStaffList();
+      } catch (e) { if (!quiet) toast(e.message, "err"); }
+    }
+    window.__stToggle = async (memberId, nextActive) => {
+      try {
+        await callFn("staff-toggle-active", { tenant_id: activeTenant.id, member_id: memberId, is_active: nextActive });
+        toast(nextActive ? "Staff login activated." : "Staff login disabled.");
+        await loadStaff(true);
+      } catch (e) { toast(e.message, "err"); }
+    };
+    window.__stUpdate = async (memberId, patch) => {
+      try {
+        await callFn("staff-update-role", { tenant_id: activeTenant.id, member_id: memberId, ...patch });
+        toast("Staff assignment updated.");
+        await loadStaff(true);
+      } catch (e) { toast(e.message, "err"); loadStaff(true); }
+    };
+    if ($("st-refresh")) $("st-refresh").onclick = () => loadStaff(false);
+    if ($("st-create-form")) $("st-create-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = $("st-msg");
+      const btn = $("st-submit");
+      msg.className = "msg hidden";
+      btn.disabled = true; btn.textContent = "Adding…";
+      try {
+        const res = await callFn("staff-create", {
+          tenant_id: activeTenant.id,
+          full_name: $("st-name").value.trim(),
+          email: $("st-email").value.trim().toLowerCase(),
+          password: $("st-pass").value,
+          role_code: $("st-role").value,
+          branch_id: $("st-branch").value || null,
+        });
+        $("st-name").value = ""; $("st-email").value = ""; $("st-pass").value = "";
+        msg.className = "msg ok";
+        msg.textContent = `Staff login created for ${res.member.email}. They can sign in to the Shop Portal / App now!`;
+        toast(`Added staff: ${res.member.full_name}.`);
+        await loadStaff(true);
+      } catch (err) {
+        msg.className = "msg err";
+        msg.textContent = err.message;
+        btn.disabled = false; btn.textContent = "+ Add Staff Member";
+      }
+    };
+
     const SHOP_FEAT_TITLES = {
       queue: "📋 Live Queue",
       tools: "🛠 Print Tools",
       qr: "📱 QR Poster",
       agent: "🖥 PC Agent",
+      counters: "🏪 Counters & Branches",
+      staff: "👥 Staff Management",
       settings: "⚙ Rates & Logo",
       billing: "💳 Plan & Billing",
       updates: "↻ App Updates",
     };
-    const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "settings", "billing", "updates"];
+    const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "counters", "staff", "settings", "billing", "updates"];
     function openShopFeature(key) {
+      if (RESTRICTED_STAFF_TABS.has(key) && !isOwnerOrManager() && !(key === "billing" && currentRole() === "ACCOUNTANT")) {
+        toast("Only Shop Owner or Business Manager can open this section.", "err");
+        return;
+      }
       const tileReq = {
         queue: ["live_queue"],
         qr: ["qr_poster"],
@@ -1678,6 +2085,8 @@
         }
       }
       if (key === "qr") renderPoster();
+      if (key === "counters") loadCounters(false);
+      if (key === "staff") loadStaff(false);
       if (key === "billing") loadBilling();
       if (key === "updates") {
         renderShopVersionUi();
