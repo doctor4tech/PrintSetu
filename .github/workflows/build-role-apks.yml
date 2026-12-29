@@ -131,7 +131,6 @@ jobs:
           python3 - <<'PY'
           import os, re
           from pathlib import Path
-          from PIL import Image
 
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           manifest = manifest_path.read_text(encoding="utf-8")
@@ -150,15 +149,17 @@ jobs:
           gradle = re.sub(r'versionName\s+"[^"]+"', f'versionName "0.1.{build_num}"', gradle, count=1)
           gradle_path.write_text(gradle, encoding="utf-8")
 
-          src = Image.open("www/icon.png").convert("RGBA")
-          res = Path("android/app/src/main/res")
-          for folder, px in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
-              d = res / folder
-              d.mkdir(parents=True, exist_ok=True)
-              icon = src.resize((px, px), Image.Resampling.LANCZOS)
-              icon.save(d / "ic_launcher.png")
-              icon.save(d / "ic_launcher_round.png")
-              icon.save(d / "ic_launcher_foreground.png")
+          import subprocess
+          subprocess.run(
+              [
+                  "python3",
+                  "../android-shared/generate-launcher-icons.py",
+                  "--src", "www/icon.png",
+                  "--res", "android/app/src/main/res",
+                  "--scale", "0.66",
+              ],
+              check=True,
+          )
           print(f"Configured ${{ matrix.app_id }} v0.1.{build_num} (code {build_num})")
           PY
 

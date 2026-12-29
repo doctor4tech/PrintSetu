@@ -151,32 +151,15 @@ jobs:
           print(f"Configured AndroidManifest.xml and version 0.1.{build_num} (code {build_num})")
           PY
 
-      - name: Generate PrintSetu launcher icons (mipmap-*)
+      - name: Generate PrintSetu launcher icons (adaptive + legacy mipmap-*)
         working-directory: apps/android-counter
         run: |
+          set -euo pipefail
           python3 -m pip install --quiet pillow
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-
-          src = Image.open("www/icon.png").convert("RGBA")
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          res = Path("android/app/src/main/res")
-          for folder, px in sizes.items():
-              d = res / folder
-              d.mkdir(parents=True, exist_ok=True)
-              icon = src.resize((px, px), Image.Resampling.LANCZOS)
-              icon.save(d / "ic_launcher.png")
-              icon.save(d / "ic_launcher_round.png")
-              icon.save(d / "ic_launcher_foreground.png")
-          print("Generated PrintSetu launcher icons for all densities.")
-          PY
+          python3 ../android-shared/generate-launcher-icons.py \
+            --src www/icon.png \
+            --res android/app/src/main/res \
+            --scale 0.66
 
       - name: Sync Capacitor web bundle & configure persistent signing
         working-directory: apps/android-counter

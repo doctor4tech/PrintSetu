@@ -44,3 +44,19 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   assert.match(portal, /\/api\/updates\/check/);
   assert.match(shop, /id="shop-upd-check"/);
 });
+
+test("All Android APKs generate proper 108dp safe-zone adaptive launcher icons", () => {
+  const gen = readFileSync("apps/android-shared/generate-launcher-icons.py", "utf8");
+  const roleWf = readFileSync(".github/workflows/build-role-apks.yml", "utf8");
+  const counterWf = readFileSync(".github/workflows/validate-android-counter.yml", "utf8");
+
+  assert.match(gen, /"mipmap-mdpi":\s*108/);
+  assert.match(gen, /"mipmap-xxxhdpi":\s*432/);
+  assert.match(gen, /ic_launcher_background\.png/);
+  assert.match(gen, /ic_launcher_foreground\.png/);
+  assert.match(gen, /@mipmap\/ic_launcher_background/);
+  assert.match(gen, /@mipmap\/ic_launcher_foreground/);
+  assert.match(roleWf, /generate-launcher-icons\.py/);
+  assert.match(counterWf, /generate-launcher-icons\.py/);
+});
+
