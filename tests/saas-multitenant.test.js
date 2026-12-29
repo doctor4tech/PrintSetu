@@ -519,3 +519,37 @@ test("Active subscription plan max_printers limit is enforced across API, agent-
   assert.match(shop, /res\.printer_quota/);
 });
 
+test("Counter and Reports page enforces branch RBAC, aggregates IST sales/pages/payments, and exports safe CSV & PDF", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+
+  // API action & RBAC scoping + safe column select
+  assert.match(api, /if \(action === "shop-reports"\)/);
+  assert.match(api, /if \(!isGlobalRole && auth\.membership\.branch_id\)/);
+  assert.match(api, /if \(!branchById\.has\(reqBranchId\)\) return json\(\{ error: "Counter not found in your shop\." \}, 404\)/);
+  assert.match(api, /Report range cannot exceed 366 days/);
+  assert.match(api, /T00:00:00\+05:30/);
+  assert.match(api, /payments_by_method:\s*paymentsByMethod/);
+  assert.match(api, /by_counter:\s*byCounter/);
+  assert.match(api, /by_day:\s*byDay/);
+  assert.match(api, /by_source:\s*bySource/);
+  // Must not expose storage_path, tracking_token_hash, or customer_phone in report ledger select
+  const repBlock = api.slice(api.indexOf('if (action === "shop-reports")'), api.indexOf('if (action === "job-approve"'));
+  assert.doesNotMatch(repBlock, /storage_path|tracking_token_hash|customer_phone/);
+
+  // Shop Portal UI & export safety
+  assert.match(shop, /data-open="reports"/);
+  assert.match(shop, /id="tab-reports"/);
+  assert.match(shop, /id="br-open-reports"/);
+  assert.match(shop, /id="rep-presets"/);
+  assert.match(shop, /id="rep-csv-btn"/);
+  assert.match(shop, /id="rep-print-btn"/);
+  assert.match(shop, /function safeCsvCell\(/);
+  assert.match(shop, /printing-report/);
+  assert.match(shop, /callFn\("shop-reports"/);
+  assert.match(shop, /activeTenant\?\.name/);
+  assert.doesNotMatch(shop, /sessionInfo\?\.tenant/);
+  assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
+});
+
+

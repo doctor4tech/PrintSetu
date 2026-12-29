@@ -1341,6 +1341,286 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "shop-reports") {
+      const auth = await requireTenantMember(input.tenant_id ? String(input.tenant_id) : undefined);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const isGlobalRole = ["BUSINESS_OWNER", "BUSINESS_MANAGER", "ACCOUNTANT"].includes(String(auth.membership.role_code));
+      const reqBranchId = input.branch_id ? String(input.branch_id).trim() : "";
+
+      const { data: branchRows } = await admin.from("ps_branches")
+        .select("id,name,short_code,is_open")
+        .eq("tenant_id", tid)
+        .order("created_at", { ascending: true });
+      const allBranches = branchRows || [];
+      const branchById = new Map(allBranches.map((b) => [String(b.id), b]));
+
+      let scopedBranchId = "";
+      if (!isGlobalRole && auth.membership.branch_id) {
+        scopedBranchId = String(auth.membership.branch_id);
+      } else if (reqBranchId) {
+        if (!branchById.has(reqBranchId)) return json({ error: "Counter not found in your shop." }, 404);
+        scopedBranchId = reqBranchId;
+      }
+
+      const IST_OFFSET_MS = 330 * 60 * 1000;
+      const toIstDate = (ts: string | number | Date) => {
+        const d = new Date(new Date(ts).getTime() + IST_OFFSET_MS);
+        return d.toISOString().slice(0, 10);
+      };
+      const todayIst = toIstDate(Date.now());
+      const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+      const fromDate = typeof input.from_date === "string" && dateRe.test(input.from_date.trim())
+        ? input.from_date.trim()
+        : todayIst;
+      const toDate = typeof input.to_date === "string" && dateRe.test(input.to_date.trim())
+        ? input.to_date.trim()
+        : todayIst;
+      const startMs = Date.parse(`${fromDate}T00:00:00+05:30`);
+      const endMs = Date.parse(`${toDate}T23:59:59.999+05:30`);
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return json({ error: "Invalid date range." }, 400);
+      if (startMs > endMs) return json({ error: "From date cannot be after To date." }, 400);
+      if ((endMs - startMs) > 366 * 86400_000) return json({ error: "Report range cannot exceed 366 days." }, 400);
+      const startIso = new Date(startMs).toISOString();
+      const endIso = new Date(endMs).toISOString();
+
+      let oq = admin.from("ps_orders")
+        .select("id,token_number,branch_id,source_type,customer_name,status,payment_status,file_name,page_count,copies,paper_size,is_color,is_duplex,subtotal_paise,discount_paise,tax_paise,total_paise,paid_paise,refunded_paise,assigned_printer,rating,created_at,completed_at")
+        .eq("tenant_id", tid)
+        .gte("created_at", startIso)
+        .lte("created_at", endIso);
+      let pq = admin.from("ps_order_payments")
+        .select("order_id,branch_id,method,amount_paise,created_at")
+        .eq("tenant_id", tid)
+        .eq("status", "CONFIRMED")
+        .gte("created_at", startIso)
+        .lte("created_at", endIso);
+      if (scopedBranchId) {
+        oq = oq.eq("branch_id", scopedBranchId);
+        pq = pq.eq("branch_id", scopedBranchId);
+      }
+
+      const [{ data: orderRows, error: oErr }, { data: payRows, error: pErr }] = await Promise.all([
+        oq.order("created_at", { ascending: false }).limit(5000),
+        pq.order("created_at", { ascending: false }).limit(5000),
+      ]);
+      if (oErr) return json({ error: oErr.message }, 500);
+      if (pErr) return json({ error: pErr.message }, 500);
+
+      const ordersList = orderRows || [];
+      const paymentsList = payRows || [];
+      const truncated = ordersList.length >= 5000 || paymentsList.length >= 5000;
+
+      const paymentsByMethod: Record<string, { amount_paise: number; count: number }> = {
+        UPI: { amount_paise: 0, count: 0 },
+        CASH: { amount_paise: 0, count: 0 },
+        ONLINE: { amount_paise: 0, count: 0 },
+        LOYALTY: { amount_paise: 0, count: 0 },
+      };
+      const orderMethods = new Map<string, Set<string>>();
+      const counterPayTotals = new Map<string, { upi_paise: number; cash_paise: number; online_paise: number; loyalty_paise: number }>();
+
+      for (const p of paymentsList) {
+        const m = String(p.method || "CASH").toUpperCase();
+        const amt = Math.max(0, Math.round(Number(p.amount_paise || 0)));
+        if (!paymentsByMethod[m]) paymentsByMethod[m] = { amount_paise: 0, count: 0 };
+        paymentsByMethod[m].amount_paise += amt;
+        paymentsByMethod[m].count += 1;
+        const oid = String(p.order_id || "");
+        if (oid) {
+          let s = orderMethods.get(oid);
+          if (!s) { s = new Set(); orderMethods.set(oid, s); }
+          s.add(m);
+        }
+        const bid = String(p.branch_id || "");
+        if (bid) {
+          let ct = counterPayTotals.get(bid);
+          if (!ct) { ct = { upi_paise: 0, cash_paise: 0, online_paise: 0, loyalty_paise: 0 }; counterPayTotals.set(bid, ct); }
+          if (m === "UPI") ct.upi_paise += amt;
+          else if (m === "CASH") ct.cash_paise += amt;
+          else if (m === "ONLINE") ct.online_paise += amt;
+          else if (m === "LOYALTY") ct.loyalty_paise += amt;
+        }
+      }
+
+      const summary = {
+        orders_total: 0,
+        orders_completed: 0,
+        orders_active: 0,
+        orders_cancelled: 0,
+        orders_failed: 0,
+        revenue_billed_paise: 0,
+        revenue_collected_paise: 0,
+        revenue_unpaid_paise: 0,
+        refunded_paise: 0,
+        total_pages: 0,
+        bw_pages: 0,
+        color_pages: 0,
+        duplex_jobs: 0,
+        single_jobs: 0,
+        avg_order_paise: 0,
+        rating_count: 0,
+        avg_rating: null as number | null,
+      };
+      let ratingSum = 0;
+
+      const byCounterMap = new Map<string, {
+        branch_id: string; name: string; short_code: string; is_open: boolean;
+        jobs: number; completed: number; cancelled: number; failed: number;
+        pages: number; bw_pages: number; color_pages: number;
+        billed_paise: number; collected_paise: number; unpaid_paise: number;
+        upi_paise: number; cash_paise: number; online_paise: number; loyalty_paise: number;
+      }>();
+      for (const b of allBranches) {
+        if (scopedBranchId && String(b.id) !== scopedBranchId) continue;
+        const cp = counterPayTotals.get(String(b.id)) || { upi_paise: 0, cash_paise: 0, online_paise: 0, loyalty_paise: 0 };
+        byCounterMap.set(String(b.id), {
+          branch_id: String(b.id),
+          name: String(b.name || "Counter"),
+          short_code: String(b.short_code || ""),
+          is_open: Boolean(b.is_open),
+          jobs: 0, completed: 0, cancelled: 0, failed: 0,
+          pages: 0, bw_pages: 0, color_pages: 0,
+          billed_paise: 0, collected_paise: 0, unpaid_paise: 0,
+          ...cp,
+        });
+      }
+
+      const byDayMap = new Map<string, { date: string; jobs: number; completed: number; pages: number; billed_paise: number; collected_paise: number }>();
+      const bySourceMap = new Map<string, { source_type: string; jobs: number; pages: number; billed_paise: number; collected_paise: number }>();
+
+      for (const o of ordersList) {
+        const st = String(o.status || "");
+        const bid = String(o.branch_id || "");
+        const br = branchById.get(bid);
+        const totalP = Math.max(0, Math.round(Number(o.total_paise || 0)));
+        const paidP = Math.max(0, Math.round(Number(o.paid_paise || 0)));
+        const refP = Math.max(0, Math.round(Number(o.refunded_paise || 0)));
+        const pages = Math.max(1, Number(o.page_count || 1)) * Math.max(1, Number(o.copies || 1));
+        const isColor = Boolean(o.is_color);
+        const isCancelled = st === "CANCELLED";
+        const isDone = st === "COMPLETED" || st === "COLLECTED";
+        const isFailed = st === "FAILED";
+
+        summary.orders_total += 1;
+        summary.refunded_paise += refP;
+        if (isDone) summary.orders_completed += 1;
+        else if (isCancelled) summary.orders_cancelled += 1;
+        else if (isFailed) summary.orders_failed += 1;
+        else summary.orders_active += 1;
+
+        if (o.rating != null && Number(o.rating) >= 1 && Number(o.rating) <= 5) {
+          ratingSum += Number(o.rating);
+          summary.rating_count += 1;
+        }
+
+        let ctr = byCounterMap.get(bid);
+        if (!ctr) {
+          const cp = counterPayTotals.get(bid) || { upi_paise: 0, cash_paise: 0, online_paise: 0, loyalty_paise: 0 };
+          ctr = {
+            branch_id: bid, name: String(br?.name || "Counter"), short_code: String(br?.short_code || ""), is_open: Boolean(br?.is_open),
+            jobs: 0, completed: 0, cancelled: 0, failed: 0, pages: 0, bw_pages: 0, color_pages: 0,
+            billed_paise: 0, collected_paise: 0, unpaid_paise: 0, ...cp,
+          };
+          byCounterMap.set(bid, ctr);
+        }
+        ctr.jobs += 1;
+        if (isDone) ctr.completed += 1;
+        if (isCancelled) ctr.cancelled += 1;
+        if (isFailed) ctr.failed += 1;
+
+        if (!isCancelled) {
+          const unpaidP = Math.max(0, totalP - paidP);
+          summary.revenue_billed_paise += totalP;
+          summary.revenue_collected_paise += paidP;
+          summary.revenue_unpaid_paise += unpaidP;
+          summary.total_pages += pages;
+          if (isColor) summary.color_pages += pages; else summary.bw_pages += pages;
+          if (o.is_duplex) summary.duplex_jobs += 1; else summary.single_jobs += 1;
+
+          ctr.pages += pages;
+          if (isColor) ctr.color_pages += pages; else ctr.bw_pages += pages;
+          ctr.billed_paise += totalP;
+          ctr.collected_paise += paidP;
+          ctr.unpaid_paise += unpaidP;
+
+          const dayKey = toIstDate(o.created_at);
+          let day = byDayMap.get(dayKey);
+          if (!day) { day = { date: dayKey, jobs: 0, completed: 0, pages: 0, billed_paise: 0, collected_paise: 0 }; byDayMap.set(dayKey, day); }
+          day.jobs += 1;
+          if (isDone) day.completed += 1;
+          day.pages += pages;
+          day.billed_paise += totalP;
+          day.collected_paise += paidP;
+
+          const srcKey = String(o.source_type || "CUSTOMER_UPLOAD");
+          let sr = bySourceMap.get(srcKey);
+          if (!sr) { sr = { source_type: srcKey, jobs: 0, pages: 0, billed_paise: 0, collected_paise: 0 }; bySourceMap.set(srcKey, sr); }
+          sr.jobs += 1;
+          sr.pages += pages;
+          sr.billed_paise += totalP;
+          sr.collected_paise += paidP;
+        }
+      }
+
+      const validOrderCount = summary.orders_total - summary.orders_cancelled;
+      summary.avg_order_paise = validOrderCount > 0 ? Math.round(summary.revenue_billed_paise / validOrderCount) : 0;
+      summary.avg_rating = summary.rating_count > 0 ? Number((ratingSum / summary.rating_count).toFixed(2)) : null;
+
+      const byCounter = [...byCounterMap.values()].sort((a, b) => (b.collected_paise - a.collected_paise) || (b.jobs - a.jobs));
+      const byDay = [...byDayMap.values()].sort((a, b) => a.date.localeCompare(b.date));
+      const bySource = [...bySourceMap.values()].sort((a, b) => (b.billed_paise - a.billed_paise) || (b.jobs - a.jobs));
+
+      const ledger = ordersList.slice(0, 500).map((o) => {
+        const ms = orderMethods.get(String(o.id));
+        const paymentMethod = !ms || ms.size === 0 ? "—" : (ms.size === 1 ? [...ms][0] : "MIXED");
+        const br = branchById.get(String(o.branch_id));
+        return {
+          id: o.id,
+          token_number: o.token_number,
+          created_at: o.created_at,
+          completed_at: o.completed_at,
+          branch_id: o.branch_id,
+          branch_name: br?.name || "Counter",
+          branch_code: br?.short_code || "",
+          customer_name: o.customer_name || "Walk-in",
+          file_name: o.file_name || "Document",
+          source_type: o.source_type || "CUSTOMER_UPLOAD",
+          paper_size: o.paper_size || "A4",
+          is_color: Boolean(o.is_color),
+          is_duplex: Boolean(o.is_duplex),
+          page_count: Math.max(1, Number(o.page_count || 1)),
+          copies: Math.max(1, Number(o.copies || 1)),
+          total_paise: Math.max(0, Math.round(Number(o.total_paise || 0))),
+          paid_paise: Math.max(0, Math.round(Number(o.paid_paise || 0))),
+          payment_status: o.payment_status,
+          payment_method: paymentMethod,
+          status: o.status,
+          assigned_printer: o.assigned_printer || "",
+        };
+      });
+
+      return json({
+        range: {
+          from_date: fromDate,
+          to_date: toDate,
+          scoped_branch_id: scopedBranchId || null,
+          can_view_all_counters: isGlobalRole,
+          timezone: "Asia/Kolkata",
+        },
+        counters: isGlobalRole
+          ? allBranches
+          : allBranches.filter((b) => String(b.id) === scopedBranchId),
+        summary,
+        payments_by_method: paymentsByMethod,
+        by_counter: byCounter,
+        by_day: byDay,
+        by_source: bySource,
+        orders: ledger,
+        truncated,
+      });
+    }
+
     if (action === "job-approve" || action === "job-retry" || action === "job-cancel") {
       const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "PRINT_TECHNICIAN", "BRANCH_MANAGER"]);
       if ("error" in auth) return auth.error;

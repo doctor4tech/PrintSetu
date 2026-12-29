@@ -175,7 +175,49 @@
       .feat-badge{position:absolute;top:5px;right:5px;font-size:8px;padding:1px 5px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis}
       .feat-name{font-size:11.5px;white-space:nowrap;max-width:100%}
       .feat-desc{display:none}
+      .feat-btn.feat-wide{flex-direction:row;align-items:center;text-align:left;min-height:0;padding:12px 13px;gap:11px}
+      .feat-btn.feat-wide .feat-body{align-items:flex-start}
+      .feat-btn.feat-wide .feat-head{justify-content:space-between}
+      .feat-btn.feat-wide .feat-desc{display:block;font-size:11px}
+      .feat-btn.feat-wide .feat-badge{position:static;font-size:10px;padding:2px 8px}
     }
+    .feat-btn.feat-wide{grid-column:1 / -1;background:linear-gradient(135deg,#f0fdf4 0%,#eff6ff 100%);border-color:#bbf7d0}
+    .feat-btn.feat-wide:hover{border-color:#16a34a}
+    .rep-filters{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+    .rep-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}
+    @media(max-width:720px){.rep-controls{grid-template-columns:1fr 1fr}}
+    .rep-controls label{margin:0 0 3px;font-size:11px}
+    .rep-controls input,.rep-controls select{padding:7px 9px;font-size:12.5px}
+    .rep-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-bottom:14px}
+    @media(max-width:980px){.rep-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:560px){.rep-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+    .rep-kpi{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:11px 12px;box-shadow:var(--shadow-sm);min-width:0}
+    .rep-kpi.ok{background:#f0fdf4;border-color:#bbf7d0}
+    .rep-kpi.blue{background:#f0f9ff;border-color:#bae6fd}
+    .rep-kpi.warn{background:#fffbeb;border-color:#fde68a}
+    .rep-kpi-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+    .rep-kpi-val{font-size:20px;font-weight:800;letter-spacing:-.025em;color:var(--ink);margin-top:3px;font-variant-numeric:tabular-nums;line-height:1.15}
+    .rep-kpi.ok .rep-kpi-val{color:#15803d}
+    .rep-kpi.blue .rep-kpi-val{color:#0369a1}
+    .rep-kpi.warn .rep-kpi-val{color:#b45309}
+    .rep-kpi-sub{font-size:11px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rep-methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+    @media(max-width:600px){.rep-methods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    .rep-mcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
+    .rep-mcard b{display:block;font-size:16px;font-variant-numeric:tabular-nums;margin-top:2px}
+    .rep-mcard span{font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--mut)}
+    .rep-mcard small{display:block;font-size:11px;color:var(--mut)}
+    .rep-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
+    .rep-sec-head h4{margin:0;font-size:13.5px;font-weight:800;color:var(--ink)}
+    .rep-bars{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+    .rep-bar-row{display:grid;grid-template-columns:82px 1fr 100px;gap:8px;align-items:center;font-size:11.5px}
+    @media(max-width:480px){.rep-bar-row{grid-template-columns:72px 1fr 82px;font-size:11px}}
+    .rep-bar-track{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+    .rep-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#087ab7,#10b981);min-width:2px}
+    .rep-print-head{display:none}
+    .rep-ledger-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+    .rep-ledger-acts input,.rep-ledger-acts select{width:auto;padding:6px 10px;font-size:12.5px}
+    .rep-ledger-acts input{flex:1 1 180px}
 
     /* ── Feature Back Header Bar ── */
     .back-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shadow-sm)}
@@ -359,9 +401,17 @@
 
     @media print{
       body{background:#fff}
-      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff{display:none!important}
+      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff,#tab-reports{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
+      body.printing-report #tab-qr{display:none!important}
+      body.printing-report #tab-reports{display:block!important;border:0!important;box-shadow:none!important;margin:0!important}
+      body.printing-report #tab-reports .rep-filters,body.printing-report #tab-reports .rep-ledger-acts,body.printing-report #tab-reports .card-list.resp{display:none!important}
+      body.printing-report #tab-reports .table-wrap.resp{display:block!important;overflow:visible!important}
+      body.printing-report #tab-reports .rep-print-head{display:block!important;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px}
+      body.printing-report .rep-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+      body.printing-report .rep-methods{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+      body.printing-report .rep-kpi,body.printing-report .rep-mcard,body.printing-report .rep-bar-fill{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       main{max-width:none;margin:0;padding:0}
       .poster-grid{display:block!important}
       .poster-controls{display:none!important}
@@ -552,6 +602,13 @@
               <span class="feat-desc">Install latest version</span>
             </div>
           </button>
+          <button type="button" class="feat-btn feat-wide" data-open="reports">
+            <span class="feat-ic green">📊</span>
+            <div class="feat-body">
+              <div class="feat-head"><span class="feat-name">Counter &amp; Reports</span><span class="feat-badge live" id="fb-reports">CSV · PDF</span></div>
+              <span class="feat-desc">Daily revenue, B&amp;W / Color pages, UPI vs Cash, counter closing</span>
+            </div>
+          </button>
           </div>
         </div>
         <section class="panel" id="home-printers-panel" aria-label="Connected printers">
@@ -735,7 +792,10 @@
               <h3 style="margin:0 0 3px;font-size:17px">Counters &amp; Branches</h3>
               <p class="mut" style="margin:0;font-size:12.5px">Each counter has its own customer QR code, token sequence, PC Agent key, and open/closed switch.</p>
             </div>
-            <button type="button" class="btn sec sm" id="br-refresh">↻ Refresh</button>
+            <div class="row" style="gap:6px">
+              <button type="button" class="btn sec sm" id="br-open-reports">📊 Report</button>
+              <button type="button" class="btn sec sm" id="br-refresh">↻ Refresh</button>
+            </div>
           </div>
           <div class="usage-head"><span>Counter Slots Used</span><span id="br-usage-text">—</span></div>
           <div class="bar"><div id="br-usage-bar" style="width:0%"></div></div>
@@ -757,6 +817,83 @@
               </div>
             </form>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB: COUNTER & REPORTS -->
+      <section id="tab-reports" class="panel hidden" aria-label="Counter and shop reports">
+        <div class="rep-filters">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div class="chips" id="rep-presets">
+              <button type="button" class="chip active" data-preset="today">Today</button>
+              <button type="button" class="chip" data-preset="yesterday">Yesterday</button>
+              <button type="button" class="chip" data-preset="7d">7 Days</button>
+              <button type="button" class="chip" data-preset="month">This Month</button>
+              <button type="button" class="chip" data-preset="prev_month">Last Month</button>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" class="btn sec sm" id="rep-csv-btn">⬇ CSV</button>
+              <button type="button" class="btn ok sm" id="rep-print-btn">🖨 Print / PDF</button>
+            </div>
+          </div>
+          <div class="rep-controls">
+            <div><label for="rep-from">From Date (IST)</label><input id="rep-from" type="date"></div>
+            <div><label for="rep-to">To Date (IST)</label><input id="rep-to" type="date"></div>
+            <div>
+              <label for="rep-branch">Counter</label>
+              <select id="rep-branch"><option value="">All Counters</option></select>
+            </div>
+            <div><button type="button" class="btn" id="rep-run-btn" style="width:100%">Generate Report</button></div>
+          </div>
+        </div>
+
+        <div class="panel-pad">
+          <div class="rep-print-head" id="rep-print-head"></div>
+          <div id="rep-msg" class="msg hidden"></div>
+
+          <div class="rep-kpis" id="rep-kpis">
+            <div class="rep-kpi ok"><div class="rep-kpi-lbl">Collected</div><div class="rep-kpi-val" id="rk-collected">₹0.00</div><div class="rep-kpi-sub" id="rk-collected-sub">Confirmed payments</div></div>
+            <div class="rep-kpi blue"><div class="rep-kpi-lbl">Billed</div><div class="rep-kpi-val" id="rk-billed">₹0.00</div><div class="rep-kpi-sub" id="rk-billed-sub">Excl. cancelled</div></div>
+            <div class="rep-kpi warn"><div class="rep-kpi-lbl">Pending</div><div class="rep-kpi-val" id="rk-unpaid">₹0.00</div><div class="rep-kpi-sub">Unpaid balance</div></div>
+            <div class="rep-kpi"><div class="rep-kpi-lbl">Print Jobs</div><div class="rep-kpi-val" id="rk-jobs">0</div><div class="rep-kpi-sub" id="rk-jobs-sub">0 completed</div></div>
+            <div class="rep-kpi"><div class="rep-kpi-lbl">Total Pages</div><div class="rep-kpi-val" id="rk-pages">0</div><div class="rep-kpi-sub" id="rk-pages-sub">0 B&amp;W · 0 Color</div></div>
+            <div class="rep-kpi"><div class="rep-kpi-lbl">Avg Order</div><div class="rep-kpi-val" id="rk-avg">₹0.00</div><div class="rep-kpi-sub" id="rk-avg-sub">No ratings yet</div></div>
+          </div>
+
+          <div class="rep-sec-head"><h4>Payment Collection Split</h4><span class="mut" id="rep-range-meta">—</span></div>
+          <div class="rep-methods" id="rep-methods"></div>
+
+          <div class="rep-sec-head"><h4>Counter-wise Summary</h4><span class="mut" id="rep-ctr-count"></span></div>
+          <div class="table-wrap resp" style="border:1px solid var(--line);border-radius:12px">
+            <table>
+              <thead><tr><th>Counter</th><th>Jobs (Done)</th><th>Pages (B&amp;W / Color)</th><th>UPI</th><th>Cash</th><th>Pending</th><th>Collected</th></tr></thead>
+              <tbody id="rep-ctr-body"></tbody>
+            </table>
+          </div>
+          <div class="card-list resp" id="rep-ctr-cards" style="padding:0"></div>
+
+          <div class="rep-sec-head"><h4>Daily Revenue Trend</h4><span class="mut">IST calendar days</span></div>
+          <div class="rep-bars" id="rep-day-bars"><div class="mut">Select a date range to generate report.</div></div>
+
+          <div class="rep-sec-head"><h4>By Service / Source</h4></div>
+          <div class="rep-methods" id="rep-sources"></div>
+
+          <div class="rep-sec-head"><h4>Order Ledger</h4><span class="mut" id="rep-ord-count">0 orders</span></div>
+          <div class="rep-ledger-acts">
+            <input id="rep-search" placeholder="Filter token, customer, file, or printer…">
+            <select id="rep-pay-filter" aria-label="Filter by payment status">
+              <option value="ALL">All Payments</option>
+              <option value="PAID">Paid Only</option>
+              <option value="UNPAID">Unpaid / Partial</option>
+            </select>
+          </div>
+          <div class="table-wrap resp" style="border:1px solid var(--line);border-radius:12px">
+            <table>
+              <thead><tr><th>Date / Time</th><th>Token</th><th>Counter</th><th>Customer / File</th><th>Spec</th><th>Method</th><th>Status</th><th>Total</th><th>Paid</th></tr></thead>
+              <tbody id="rep-ord-body"></tbody>
+            </table>
+          </div>
+          <div class="card-list resp" id="rep-ord-cards" style="padding:0"></div>
         </div>
       </section>
 
@@ -2674,6 +2811,312 @@
       }
     };
 
+    // ── Counter & Reports ──
+    let lastReportData = null;
+    let reportsInitialized = false;
+    const IST_MS = 330 * 60 * 1000;
+    const SOURCE_LABELS = {
+      CUSTOMER_UPLOAD: "QR Upload",
+      COUNTER_ORDER: "Counter Order",
+      COUNTER_PHOTOCOPY: "Photocopy",
+      PASSPORT_PHOTO: "Passport Photo",
+      ID_CARD: "ID Card",
+      PDF_UTILITY: "PDF Utility",
+    };
+    const istDateStr = (ms = Date.now()) => new Date(ms + IST_MS).toISOString().slice(0, 10);
+    function applyReportPreset(preset) {
+      const now = Date.now();
+      const today = istDateStr(now);
+      let from = today, to = today;
+      if (preset === "yesterday") {
+        from = to = istDateStr(now - 86400_000);
+      } else if (preset === "7d") {
+        from = istDateStr(now - 6 * 86400_000);
+      } else if (preset === "month") {
+        from = today.slice(0, 8) + "01";
+      } else if (preset === "prev_month") {
+        const [y, m] = today.split("-").map(Number);
+        const firstCurr = Date.UTC(y, m - 1, 1);
+        const lastPrev = new Date(firstCurr - 86400_000);
+        const py = lastPrev.getUTCFullYear();
+        const pm = String(lastPrev.getUTCMonth() + 1).padStart(2, "0");
+        const pd = String(lastPrev.getUTCDate()).padStart(2, "0");
+        from = `${py}-${pm}-01`;
+        to = `${py}-${pm}-${pd}`;
+      }
+      if ($("rep-from")) $("rep-from").value = from;
+      if ($("rep-to")) $("rep-to").value = to;
+      document.querySelectorAll("#rep-presets .chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.preset === preset);
+      });
+    }
+    function safeCsvCell(v) {
+      let s = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    function repMsg(text, kind = "err") {
+      const el = $("rep-msg");
+      if (!el) return;
+      if (!text) { el.classList.add("hidden"); return; }
+      el.textContent = text;
+      el.className = "msg " + kind;
+    }
+    function renderReportCountersDropdown(counters, canAll, scopedId) {
+      const sel = $("rep-branch");
+      if (!sel) return;
+      const prev = sel.value;
+      const opts = [];
+      if (canAll) opts.push(`<option value="">All Counters (${counters.length})</option>`);
+      for (const b of counters) {
+        opts.push(`<option value="${esc(b.id)}">${esc(b.name)}${b.short_code ? ` (${esc(b.short_code)})` : ""}</option>`);
+      }
+      sel.innerHTML = opts.join("");
+      if (!canAll && scopedId) sel.value = scopedId;
+      else if (scopedId !== undefined && scopedId !== null) sel.value = scopedId;
+      else if (prev) sel.value = prev;
+      sel.disabled = !canAll;
+    }
+    function renderReportLedger() {
+      const data = lastReportData;
+      const tb = $("rep-ord-body");
+      const cl = $("rep-ord-cards");
+      if (!data || !tb || !cl) return;
+      const q = ($("rep-search")?.value || "").trim().toLowerCase();
+      const pf = $("rep-pay-filter")?.value || "ALL";
+      const rows = (data.orders || []).filter((o) => {
+        if (pf === "PAID" && o.payment_status !== "PAID") return false;
+        if (pf === "UNPAID" && o.payment_status === "PAID") return false;
+        if (!q) return true;
+        return [o.token_number, o.customer_name, o.file_name, o.assigned_printer, o.branch_name]
+          .some((x) => String(x || "").toLowerCase().includes(q));
+      });
+      if ($("rep-ord-count")) {
+        $("rep-ord-count").textContent = `${rows.length} order${rows.length === 1 ? "" : "s"}${data.truncated ? " (capped)" : ""}`;
+      }
+      if (!rows.length) {
+        const empty = `<div class="mut" style="padding:18px;text-align:center">No matching orders in this range.</div>`;
+        tb.innerHTML = `<tr><td colspan="9">${empty}</td></tr>`;
+        cl.innerHTML = empty;
+        return;
+      }
+      tb.innerHTML = rows.map((o) => {
+        const dt = new Date(o.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        const spec = `${o.paper_size} · ${o.is_color ? "Color" : "B&W"} · ${o.page_count}p×${o.copies}${o.is_duplex ? " · 2S" : ""}`;
+        return `<tr>
+          <td style="white-space:nowrap;font-size:12px">${esc(dt)}</td>
+          <td><b>${esc(o.token_number)}</b></td>
+          <td style="font-size:12px">${esc(o.branch_name)}</td>
+          <td><div style="font-weight:600;font-size:12.5px">${esc(o.customer_name)}</div><div class="mut" style="font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.file_name)}</div></td>
+          <td style="font-size:12px;white-space:nowrap">${esc(spec)}</td>
+          <td><span class="pill NEUTRAL">${esc(o.payment_method)}</span></td>
+          <td><span class="pill ${esc(o.status)}">${esc(o.status)}</span></td>
+          <td style="font-variant-numeric:tabular-nums;white-space:nowrap"><b>${fmt(o.total_paise)}</b></td>
+          <td style="font-variant-numeric:tabular-nums;white-space:nowrap;color:${o.payment_status === "PAID" ? "var(--ok)" : "var(--warn)"};font-weight:700">${fmt(o.paid_paise)}</td>
+        </tr>`;
+      }).join("");
+      cl.innerHTML = rows.map((o) => {
+        const dt = new Date(o.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+        const spec = `${o.paper_size} · ${o.is_color ? "Color" : "B&W"} · ${o.page_count}p×${o.copies}${o.is_duplex ? " · Duplex" : ""}`;
+        return `<div class="m-card">
+          <div class="m-card-head">
+            <div><div class="tok" style="font-size:15px">${esc(o.token_number)}</div><div class="mut" style="font-size:11px">${esc(dt)} · ${esc(o.branch_name)}</div></div>
+            <span class="pill ${esc(o.status)}">${esc(o.status)}</span>
+          </div>
+          <div style="font-size:12.5px"><b>${esc(o.customer_name)}</b> · ${esc(o.file_name)}</div>
+          <div class="mut" style="font-size:11.5px;margin-top:2px">${esc(spec)} · ${esc(o.payment_method)}</div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums">
+            <span>Total: <b>${fmt(o.total_paise)}</b></span>
+            <span style="color:${o.payment_status === "PAID" ? "var(--ok)" : "var(--warn)"};font-weight:700">Paid: ${fmt(o.paid_paise)}</span>
+          </div>
+        </div>`;
+      }).join("");
+    }
+    function renderShopReport(data) {
+      lastReportData = data;
+      const s = data.summary || {};
+      const r = data.range || {};
+      renderReportCountersDropdown(data.counters || [], Boolean(r.can_view_all_counters), r.scoped_branch_id || "");
+
+      const shopTitle = (typeof activeTenant !== "undefined" && activeTenant?.name) ? activeTenant.name : "PrintSetu Shop";
+      const ctrLabel = r.scoped_branch_id
+        ? ((data.counters || []).find((b) => String(b.id) === String(r.scoped_branch_id))?.name || "Selected Counter")
+        : "All Counters";
+      if ($("rep-print-head")) {
+        $("rep-print-head").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+          <div><strong style="font-size:18px">${esc(shopTitle)}</strong><div style="font-size:12.5px;color:#475569">Counter &amp; Sales Report · ${esc(ctrLabel)}</div></div>
+          <div style="text-align:right;font-size:11.5px;color:#475569"><div><b>${esc(r.from_date)}</b> to <b>${esc(r.to_date)}</b> (IST)</div><div>Generated ${esc(new Date().toLocaleString("en-IN"))}</div></div>
+        </div>`;
+      }
+      if ($("rep-range-meta")) $("rep-range-meta").textContent = `${r.from_date} → ${r.to_date} · ${ctrLabel}`;
+
+      $("rk-collected").textContent = fmt(s.revenue_collected_paise);
+      $("rk-collected-sub").textContent = s.refunded_paise > 0 ? `Refunded ${fmt(s.refunded_paise)}` : "Confirmed payments";
+      $("rk-billed").textContent = fmt(s.revenue_billed_paise);
+      $("rk-billed-sub").textContent = `${s.orders_cancelled || 0} cancelled excl.`;
+      $("rk-unpaid").textContent = fmt(s.revenue_unpaid_paise);
+      $("rk-jobs").textContent = String(s.orders_total || 0);
+      $("rk-jobs-sub").textContent = `${s.orders_completed || 0} done · ${s.orders_active || 0} active · ${s.orders_failed || 0} failed`;
+      $("rk-pages").textContent = String(s.total_pages || 0);
+      $("rk-pages-sub").textContent = `${s.bw_pages || 0} B&W · ${s.color_pages || 0} Color`;
+      $("rk-avg").textContent = fmt(s.avg_order_paise);
+      $("rk-avg-sub").textContent = s.rating_count ? `★ ${s.avg_rating} (${s.rating_count} ratings)` : `${s.duplex_jobs || 0} duplex · ${s.single_jobs || 0} single`;
+
+      const pm = data.payments_by_method || {};
+      const methods = [
+        { k: "UPI", label: "UPI Direct", color: "#0369a1" },
+        { k: "CASH", label: "Cash", color: "#15803d" },
+        { k: "ONLINE", label: "Online", color: "#6d28d9" },
+        { k: "LOYALTY", label: "Loyalty", color: "#b45309" },
+      ];
+      $("rep-methods").innerHTML = methods.map((m) => {
+        const d = pm[m.k] || { amount_paise: 0, count: 0 };
+        return `<div class="rep-mcard"><span>${esc(m.label)}</span><b style="color:${m.color}">${fmt(d.amount_paise)}</b><small>${d.count} payment${d.count === 1 ? "" : "s"}</small></div>`;
+      }).join("");
+
+      const ctrs = data.by_counter || [];
+      if ($("rep-ctr-count")) $("rep-ctr-count").textContent = `${ctrs.length} counter${ctrs.length === 1 ? "" : "s"}`;
+      if (!ctrs.length) {
+        $("rep-ctr-body").innerHTML = `<tr><td colspan="7"><div class="mut" style="padding:14px;text-align:center">No counters found.</div></td></tr>`;
+        $("rep-ctr-cards").innerHTML = "";
+      } else {
+        $("rep-ctr-body").innerHTML = ctrs.map((c) => `<tr>
+          <td><b>${esc(c.name)}</b>${c.short_code ? ` <span class="mut" style="font-size:11px">(${esc(c.short_code)})</span>` : ""}</td>
+          <td>${c.jobs} <span class="mut">(${c.completed})</span></td>
+          <td><b>${c.pages}</b> <span class="mut">(${c.bw_pages} B&amp;W / ${c.color_pages} C)</span></td>
+          <td style="font-variant-numeric:tabular-nums">${fmt(c.upi_paise)}</td>
+          <td style="font-variant-numeric:tabular-nums">${fmt(c.cash_paise)}</td>
+          <td style="font-variant-numeric:tabular-nums;color:${c.unpaid_paise > 0 ? "var(--warn)" : "var(--mut)"}">${fmt(c.unpaid_paise)}</td>
+          <td style="font-variant-numeric:tabular-nums;color:var(--ok)"><b>${fmt(c.collected_paise)}</b></td>
+        </tr>`).join("");
+        $("rep-ctr-cards").innerHTML = ctrs.map((c) => `<div class="m-card">
+          <div class="m-card-head">
+            <div><b>${esc(c.name)}</b>${c.short_code ? ` <span class="mut" style="font-size:11px">(${esc(c.short_code)})</span>` : ""}</div>
+            <b style="color:var(--ok);font-variant-numeric:tabular-nums">${fmt(c.collected_paise)}</b>
+          </div>
+          <div class="m-grid" style="border-bottom:0;padding-bottom:0">
+            <div class="m-kv"><span>Jobs (Done)</span><b>${c.jobs} (${c.completed})</b></div>
+            <div class="m-kv"><span>Pages</span><b>${c.pages} (${c.bw_pages} B&amp;W / ${c.color_pages} C)</b></div>
+            <div class="m-kv"><span>UPI / Cash</span><b>${fmt(c.upi_paise)} / ${fmt(c.cash_paise)}</b></div>
+            <div class="m-kv"><span>Pending</span><b style="color:${c.unpaid_paise > 0 ? "var(--warn)" : "var(--mut)"}">${fmt(c.unpaid_paise)}</b></div>
+          </div>
+        </div>`).join("");
+      }
+
+      const days = data.by_day || [];
+      if (!days.length) {
+        $("rep-day-bars").innerHTML = `<div class="mut" style="text-align:center;padding:8px">No non-cancelled orders in this period.</div>`;
+      } else {
+        const maxAmt = Math.max(1, ...days.map((d) => Number(d.billed_paise || 0)));
+        $("rep-day-bars").innerHTML = days.map((d) => {
+          const pct = Math.max(2, Math.round((Number(d.billed_paise || 0) / maxAmt) * 100));
+          const lbl = d.date.slice(5);
+          return `<div class="rep-bar-row">
+            <span style="font-weight:700;color:var(--ink-2)">${esc(lbl)}</span>
+            <div class="rep-bar-track"><div class="rep-bar-fill" style="width:${pct}%"></div></div>
+            <span style="text-align:right;font-variant-numeric:tabular-nums"><b>${fmt(d.billed_paise)}</b><br><small class="mut">${d.jobs}j · ${d.pages}p</small></span>
+          </div>`;
+        }).join("");
+      }
+
+      const srcs = data.by_source || [];
+      $("rep-sources").innerHTML = srcs.length
+        ? srcs.map((x) => `<div class="rep-mcard"><span>${esc(SOURCE_LABELS[x.source_type] || x.source_type)}</span><b>${fmt(x.billed_paise)}</b><small>${x.jobs} job${x.jobs === 1 ? "" : "s"} · ${x.pages} pages</small></div>`).join("")
+        : `<div class="mut">No service activity in this period.</div>`;
+
+      if (data.truncated) repMsg("Report contains more than 5,000 orders — narrow the date range for complete totals.", "warn");
+      else repMsg("");
+      renderReportLedger();
+    }
+    async function loadShopReports() {
+      const btn = $("rep-run-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Loading…"; }
+      repMsg("");
+      try {
+        const data = await callFn("shop-reports", {
+          from_date: $("rep-from")?.value || istDateStr(),
+          to_date: $("rep-to")?.value || istDateStr(),
+          branch_id: $("rep-branch")?.value || "",
+        });
+        renderShopReport(data);
+        if ($("fb-reports") && $("rep-from")?.value === istDateStr() && $("rep-to")?.value === istDateStr()) {
+          $("fb-reports").textContent = `${fmt(data.summary?.revenue_collected_paise || 0)} today`;
+        }
+      } catch (err) {
+        repMsg(err.message || "Failed to generate report.", "err");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Generate Report"; }
+      }
+    }
+    function ensureReportsLoaded() {
+      if (!reportsInitialized) {
+        reportsInitialized = true;
+        applyReportPreset("today");
+      }
+      loadShopReports();
+    }
+    function downloadReportCsv() {
+      const d = lastReportData;
+      if (!d) { toast("Generate a report first.", "warn"); return; }
+      const s = d.summary || {};
+      const lines = [
+        ["PrintSetu Counter & Sales Report"],
+        ["From (IST)", d.range?.from_date, "To (IST)", d.range?.to_date],
+        ["Collected (INR)", (Number(s.revenue_collected_paise || 0) / 100).toFixed(2), "Billed (INR)", (Number(s.revenue_billed_paise || 0) / 100).toFixed(2), "Pending (INR)", (Number(s.revenue_unpaid_paise || 0) / 100).toFixed(2)],
+        ["Total Jobs", s.orders_total || 0, "Completed", s.orders_completed || 0, "Total Pages", s.total_pages || 0, "B&W Pages", s.bw_pages || 0, "Color Pages", s.color_pages || 0],
+        [],
+        ["COUNTER SUMMARY"],
+        ["Counter", "QR Code", "Jobs", "Completed", "Pages", "B&W Pages", "Color Pages", "UPI (INR)", "Cash (INR)", "Pending (INR)", "Collected (INR)"],
+        ...(d.by_counter || []).map((c) => [
+          c.name, c.short_code, c.jobs, c.completed, c.pages, c.bw_pages, c.color_pages,
+          (c.upi_paise / 100).toFixed(2), (c.cash_paise / 100).toFixed(2), (c.unpaid_paise / 100).toFixed(2), (c.collected_paise / 100).toFixed(2),
+        ]),
+        [],
+        ["ORDER LEDGER"],
+        ["Created (IST)", "Token", "Counter", "Customer", "File", "Source", "Paper", "Color", "Duplex", "Pages", "Copies", "Method", "Status", "Payment Status", "Total (INR)", "Paid (INR)"],
+        ...(d.orders || []).map((o) => [
+          new Date(new Date(o.created_at).getTime() + IST_MS).toISOString().replace("T", " ").slice(0, 19),
+          o.token_number, o.branch_name, o.customer_name, o.file_name,
+          SOURCE_LABELS[o.source_type] || o.source_type, o.paper_size,
+          o.is_color ? "Color" : "B&W", o.is_duplex ? "Duplex" : "Single",
+          o.page_count, o.copies, o.payment_method, o.status, o.payment_status,
+          (o.total_paise / 100).toFixed(2), (o.paid_paise / 100).toFixed(2),
+        ]),
+      ];
+      const csv = "\uFEFF" + lines.map((row) => row.map(safeCsvCell).join(",")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `PrintSetu-Report-${d.range?.from_date || "from"}-to-${d.range?.to_date || "to"}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast("CSV report downloaded!");
+    }
+    function printReportPdf() {
+      if (!lastReportData) { toast("Generate a report first.", "warn"); return; }
+      document.body.classList.add("printing-report");
+      const cleanup = () => document.body.classList.remove("printing-report");
+      window.addEventListener("afterprint", cleanup, { once: true });
+      window.print();
+      setTimeout(cleanup, 1500);
+    }
+    document.querySelectorAll("#rep-presets .chip").forEach((c) => {
+      c.onclick = () => { applyReportPreset(c.dataset.preset); loadShopReports(); };
+    });
+    if ($("rep-run-btn")) $("rep-run-btn").onclick = () => {
+      document.querySelectorAll("#rep-presets .chip").forEach((c) => c.classList.remove("active"));
+      loadShopReports();
+    };
+    if ($("rep-branch")) $("rep-branch").onchange = loadShopReports;
+    if ($("rep-search")) $("rep-search").oninput = renderReportLedger;
+    if ($("rep-pay-filter")) $("rep-pay-filter").onchange = renderReportLedger;
+    if ($("rep-csv-btn")) $("rep-csv-btn").onclick = downloadReportCsv;
+    if ($("rep-print-btn")) $("rep-print-btn").onclick = printReportPdf;
+    if ($("br-open-reports")) $("br-open-reports").onclick = () => openShopFeature("reports");
+
     const SHOP_FEAT_TITLES = {
       queue: "📋 Live Queue",
       tools: "🛠 Print Tools",
@@ -2684,8 +3127,9 @@
       settings: "⚙ Rates & Logo",
       billing: "💳 Plan & Billing",
       updates: "↻ App Updates",
+      reports: "📊 Counter & Reports",
     };
-    const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "counters", "staff", "settings", "billing", "updates"];
+    const ALL_SHOP_TABS = ["queue", "tools", "qr", "agent", "counters", "staff", "settings", "billing", "updates", "reports"];
     function openShopFeature(key) {
       if (RESTRICTED_STAFF_TABS.has(key) && !isOwnerOrManager() && !(key === "billing" && currentRole() === "ACCOUNTANT")) {
         toast("Only Shop Owner or Business Manager can open this section.", "err");
@@ -2716,6 +3160,7 @@
       if (key === "counters") loadCounters(false);
       if (key === "staff") loadStaff(false);
       if (key === "billing") loadBilling();
+      if (key === "reports") ensureReportsLoaded();
       if (key === "updates") {
         renderShopVersionUi();
         if (!shopUpdAutoChecked) {
