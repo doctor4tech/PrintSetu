@@ -54,6 +54,6 @@ test("Realtime broadcast helper sends zero-PII invalidation events and wires Sho
   assert.match(cust, /wsLive\s*\?\s*15000\s*:\s*4000/);
 
   const sw = readFileSync("apps/customer-portal/sw.js", "utf8");
-  assert.match(sw, /printsetu-customer-v12/);
+  assert.match(sw, /printsetu-customer-v13/);
   assert.match(sw, /"\.\/realtime-client\.js"/);
 });

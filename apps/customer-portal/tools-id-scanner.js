@@ -142,14 +142,19 @@
       ctx.translate(x + w / 2, y + h / 2);
       ctx.rotate(user * Math.PI / 180);
       if (useWarped) {
-        const sc = Math.max(tw / BW, th / BH);
-        ctx.scale(sc, sc);
-        ctx.drawImage(src, -BW / 2, -BH / 2, BW, BH);
+        // Fit the rectified 4-corner quad cleanly without chopping border text; stretch gently only if within 12% of CR80
+        const sa = BW / BH, ta = tw / th;
+        if (Math.abs(sa / ta - 1) <= 0.12) {
+          ctx.drawImage(src, -tw / 2, -th / 2, tw, th);
+        } else {
+          const sc = Math.min(tw / BW, th / BH);
+          ctx.drawImage(src, -BW * sc / 2, -BH * sc / 2, BW * sc, BH * sc);
+        }
       } else if (auto && slot.crop) {
         const r = slot.crop, sa = r.w / r.h, ta = tw / th;
         let sx, sy;
         if (Math.abs(sa / ta - 1) < 0.08) { sx = tw / r.w; sy = th / r.h; }
-        else { sx = sy = Math.max(tw / r.w, th / r.h); }
+        else { sx = sy = Math.min(tw / r.w, th / r.h); }
         ctx.scale(sx, sy); ctx.rotate(-r.a); ctx.drawImage(src, -r.cx, -r.cy, BW, BH);
       } else {
         const wantPort = cardOrient === "portrait";
@@ -206,12 +211,14 @@
       const sl = slots[k];
       if (!sl.bmp) { if (!quiet) say("Upload a photo for this side first.", "info"); return; }
       sl.quad = null; sl.warped = null; sl.crop = null; sl.enh = null; sl.triedEnh = false;
-      // 1. Try 4-corner perspective detection first (fixes angled/tilted photos!)
+      const sideLabel = k === "front" ? "Front" : "Back";
+      // 1. Multi-strategy 4-corner perspective + edge-line detection
       const dq = S.detectCardQuad ? S.detectCardQuad(sl.bmp) : null;
       if (dq) {
         sl.quad = dq.quad;
         sl.warped = S.warpQuad(sl.bmp, dq.quad);
-        if (!quiet) say("Perspective auto-straightened! Tap ✂ Crop to fine-tune corners.", "ok");
+        const pct = Math.round((dq.confidence || 0) * 100);
+        say(`${sideLabel}: 4 corners auto-detected (${pct}% match) & straightened. Tap ✂ Crop to verify/adjust.`, "ok");
         if (k === "front" && dq.orientation && dq.orientation !== cardOrient) setCardOrient(dq.orientation);
         return;
       }
@@ -219,9 +226,9 @@
       sl.crop = S.detectCrop(sl.bmp);
       if (sl.crop) {
         if (k === "front" && sl.crop.orientation && sl.crop.orientation !== cardOrient) setCardOrient(sl.crop.orientation);
-        if (!quiet) say("Card edges detected & straightened!", "ok");
-      } else if (q("ac").checked) {
-        say("Card edges not clearly detected — tap ✂ Crop and use ◇ 4-Corner or Landscape/Portrait.", "info");
+        say(`${sideLabel}: Card edges detected & straightened! Tap ✂ Crop to fine-tune corners.`, "ok");
+      } else if (q("ac").checked || !quiet) {
+        say(`${sideLabel}: Card corners unclear — tap ✂ Crop and use ◇ 4-Corner (with zoom loupe).`, "info");
       }
     }
 
@@ -234,11 +241,6 @@
           try {
             sl.bmp = await S.loadBitmap(file);
             autoDetectSlot(k, true);
-            if (!sl.quad && !sl.crop && q("ac").checked) {
-              say("Card edges not clearly detected — tap ✂ Crop (Landscape, Portrait, or 4-Corner).", "info");
-            } else {
-              q("idScanMsg").classList.add("hidden");
-            }
           } catch (e) { say(e.message, "err"); }
         }
       }
@@ -308,7 +310,7 @@
     }
 
     q("idScanClear").onclick = () => {
-      for (const k of ["front", "back"]) { slots[k] = { bmp: null, crop: null, rot: 0, enh: null, triedEnh: false }; }
+      for (const k of ["front", "back"]) { slots[k] = { bmp: null, crop: null, quad: null, warped: null, rot: 0, enh: null, triedEnh: false }; }
       q("fF").value = ""; q("fB").value = "";
       q("angleF").textContent = "0°"; q("angleB").textContent = "0°";
       q("idScanMsg").classList.add("hidden");
