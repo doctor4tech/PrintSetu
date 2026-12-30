@@ -166,6 +166,24 @@
     .btn.ghost-dark:hover{background:rgba(255,255,255,.24)}
     .btn.ok{background:#16a34a;color:#fff}
     .btn.ok:hover{background:#15803d}
+    .btn.wa{background:#ecfdf5;color:#15803d;border-color:#86efac}
+    .btn.wa:hover:not(:disabled){background:#dcfce7;border-color:#4ade80}
+    html[data-theme="dark"] .btn.wa{background:rgba(22,163,74,.2);color:#86efac;border-color:rgba(74,222,128,.4)}
+    .qb-bg{position:fixed;inset:0;z-index:9600;background:rgba(2,6,23,.58);backdrop-filter:blur(4px);display:grid;place-items:center;padding:14px;overflow-y:auto}
+    .qb-modal{width:100%;max-width:480px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.35);max-height:92vh;overflow-y:auto}
+    .qb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .qb-head h3{margin:0;font-size:17px;letter-spacing:-.015em}
+    .qb-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+    .qb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    @media(max-width:440px){.qb-grid{grid-template-columns:1fr 1fr}}
+    .qb-total{display:flex;align-items:center;justify-content:space-between;background:var(--brand-s);border:1px solid var(--line);border-radius:12px;padding:10px 13px;margin:12px 0}
+    .qb-total b{font-size:22px;color:var(--brand);font-variant-numeric:tabular-nums}
+    .qb-pay-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    @media(max-width:420px){.qb-pay-row{grid-template-columns:1fr}}
+    .qb-done{background:var(--ok-bg);border:1px solid var(--ok-line);border-radius:14px;padding:14px;text-align:center}
+    .qb-done .tok{font-size:26px;font-weight:900;color:var(--ok);letter-spacing:.03em;margin:4px 0}
+    .qb-home-tile{flex-direction:row!important;align-items:center!important;text-align:left!important;min-height:0!important;padding:11px 12px!important;gap:9px!important;background:linear-gradient(135deg,#eff6ff 0%,#ecfdf5 100%);border-color:#93c5fd}
+    html[data-theme="dark"] .qb-home-tile{background:linear-gradient(135deg,rgba(14,165,233,.16) 0%,rgba(22,163,74,.14) 100%);border-color:rgba(56,189,248,.38)}
     .btn.danger{background:#fff;color:#b91c1c;border-color:var(--err-line)}
     .btn.danger:hover{background:var(--err-bg)}
     .btn.danger-solid{background:#dc2626;color:#fff}
@@ -465,7 +483,7 @@
 
     @media print{
       html,body,html[data-theme="dark"]{background:#fff!important;color:#0f172a!important;--surface:#fff;--surface-2:#f8fafc;--ink:#0f172a;--ink-2:#334155;--mut:#64748b;--line:#e2e8f0}
-      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff,#tab-reports{display:none!important}
+      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,#qb-modal,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff,#tab-reports{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
       body.printing-report #tab-qr{display:none!important}
@@ -667,13 +685,22 @@
               <span class="feat-desc">Install latest version</span>
             </div>
           </button>
-          <button type="button" class="feat-btn feat-wide" data-open="reports">
-            <span class="feat-ic green">📊</span>
-            <div class="feat-body">
-              <div class="feat-head"><span class="feat-name">Counter &amp; Reports</span><span class="feat-badge live" id="fb-reports">CSV · PDF</span></div>
-              <span class="feat-desc">Revenue, pages, UPI vs Cash &amp; closing</span>
-            </div>
-          </button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px">
+            <button type="button" class="feat-btn feat-wide" data-open="reports" style="grid-column:auto;flex-direction:row;align-items:center;text-align:left;min-height:0;padding:11px 12px;gap:9px">
+              <span class="feat-ic green" style="width:34px;height:34px;font-size:16px">📊</span>
+              <div class="feat-body" style="align-items:stretch;min-width:0">
+                <div class="feat-head" style="justify-content:space-between"><span class="feat-name" style="font-size:12.5px">Reports</span></div>
+                <span class="feat-desc" style="display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="fb-reports">CSV · PDF</span>
+              </div>
+            </button>
+            <button type="button" class="feat-btn qb-home-tile" id="home-qb-btn">
+              <span class="feat-ic blue" style="width:34px;height:34px;font-size:16px">🧾</span>
+              <div class="feat-body" style="align-items:stretch;min-width:0">
+                <div class="feat-head" style="justify-content:space-between"><span class="feat-name" style="font-size:12.5px">+ Quick Bill</span></div>
+                <span class="feat-desc" style="display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Walk-in / Xerox</span>
+              </div>
+            </button>
           </div>
         </div>
         <section class="panel" id="home-printers-panel" aria-label="Connected printers">
@@ -717,6 +744,7 @@
               <button type="button" class="chip" data-status="COMPLETED">Done</button>
               <button type="button" class="chip" data-status="FAILED">Failed</button>
             </div>
+            <button type="button" class="btn sm" id="q-qb-btn">🧾 Quick Bill</button>
             <label class="chk" style="margin:0;white-space:nowrap;font-size:12px"><input type="checkbox" id="auto-refresh" checked> Auto 8s</label>
           </div>
         </div>
@@ -897,6 +925,7 @@
               <button type="button" class="chip" data-preset="prev_month">Last Month</button>
             </div>
             <div class="row" style="gap:6px">
+              <button type="button" class="btn sm" id="rep-qb-btn">🧾 + Quick Bill</button>
               <button type="button" class="btn sec sm" id="rep-csv-btn">⬇ CSV</button>
               <button type="button" class="btn ok sm" id="rep-print-btn">🖨 Print / PDF</button>
             </div>
@@ -1146,6 +1175,71 @@
         <div class="card-list resp" id="inv-cards"></div>
       </section>
     </main>
+  </div>
+
+  <div id="qb-modal" class="qb-bg hidden" role="dialog" aria-modal="true" aria-labelledby="qb-title">
+    <div class="qb-modal">
+      <div class="qb-head">
+        <h3 id="qb-title">🧾 Walk-in Quick Bill</h3>
+        <button type="button" class="btn sec sm icon" id="qb-close" aria-label="Close">✕</button>
+      </div>
+      <div id="qb-msg" class="msg hidden"></div>
+
+      <div id="qb-form-view">
+        <p class="mut" style="margin:0 0 6px;font-size:12px">Log physical Photocopy, Lamination, Spiral Binding, or Stationery sales directly into Reports.</p>
+        <div class="qb-chips" id="qb-presets">
+          <button type="button" class="chip active" data-src="COUNTER_PHOTOCOPY" data-lbl="Photocopy / Xerox" data-rate="2">Photocopy</button>
+          <button type="button" class="chip" data-src="COUNTER_ORDER" data-lbl="Lamination" data-rate="30">Lamination</button>
+          <button type="button" class="chip" data-src="COUNTER_ORDER" data-lbl="Spiral Binding" data-rate="40">Binding</button>
+          <button type="button" class="chip" data-src="COUNTER_ORDER" data-lbl="Offline Print" data-rate="5">Printout</button>
+          <button type="button" class="chip" data-src="PASSPORT_PHOTO" data-lbl="Passport Photo" data-rate="50">Passport</button>
+          <button type="button" class="chip" data-src="ID_CARD" data-lbl="ID Card Print" data-rate="20">ID Card</button>
+          <button type="button" class="chip" data-src="COUNTER_ORDER" data-lbl="Stationery" data-rate="10">Stationery</button>
+        </div>
+        <label for="qb-service">Service / Item</label>
+        <input id="qb-service" maxlength="80" value="Photocopy / Xerox" placeholder="e.g. Spiral Binding">
+        <div class="qb-grid">
+          <div><label for="qb-qty">Qty / Pages</label><input id="qb-qty" type="number" min="1" max="5000" value="1"></div>
+          <div><label for="qb-rate">Rate (₹)</label><input id="qb-rate" type="number" min="0.5" max="100000" step="0.5" value="2"></div>
+          <div><label for="qb-disc">Discount (₹)</label><input id="qb-disc" type="number" min="0" max="100000" step="0.5" value="0"></div>
+        </div>
+        <div class="grid2" style="gap:8px">
+          <div>
+            <label for="qb-paper">Paper Size</label>
+            <select id="qb-paper"><option value="A4">A4</option><option value="A3">A3</option><option value="LEGAL">Legal</option><option value="LETTER">Letter</option><option value="PHOTO">Photo</option></select>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:12px;padding-bottom:8px">
+            <label class="chk" style="margin:0"><input id="qb-color" type="checkbox"> Color</label>
+            <label class="chk" style="margin:0"><input id="qb-duplex" type="checkbox"> Duplex</label>
+          </div>
+        </div>
+        <div class="grid2" style="gap:8px">
+          <div><label for="qb-cust">Customer Name (opt.)</label><input id="qb-cust" maxlength="80" placeholder="Walk-in Customer"></div>
+          <div><label for="qb-phone">WhatsApp / Mobile (opt.)</label><input id="qb-phone" type="tel" maxlength="20" placeholder="10-digit mobile"></div>
+        </div>
+        <label for="qb-note">Note (optional)</label>
+        <input id="qb-note" maxlength="200" placeholder="e.g. 2 sets with blue cover">
+        <div class="qb-total"><span>Total Payable</span><b id="qb-total-val">₹2.00</b></div>
+        <div class="qb-pay-row">
+          <button type="button" class="btn ok" data-qb-pay="CASH">✓ Paid Cash</button>
+          <button type="button" class="btn" data-qb-pay="UPI">✓ Paid UPI</button>
+          <button type="button" class="btn sec" data-qb-pay="UNPAID">◷ Unpaid / Credit</button>
+        </div>
+      </div>
+
+      <div id="qb-done-view" class="hidden">
+        <div class="qb-done">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--ok)">Saved to Queue &amp; Reports</div>
+          <div class="tok" id="qb-done-tok">—</div>
+          <div id="qb-done-meta" style="font-size:13px;color:var(--ink-2)"></div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+            <a class="btn wa" id="qb-done-wa" href="#" target="_blank" rel="noopener">💬 Send WhatsApp Receipt</a>
+            <button type="button" class="btn" id="qb-new-btn">+ New Bill</button>
+            <button type="button" class="btn sec" id="qb-done-close">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="job-pop-wrap" class="job-pop-wrap hidden" aria-live="polite" aria-label="Incoming queue job alerts"></div>
@@ -1705,6 +1799,35 @@
         + (o.customer_upi_ref ? `<div class="upi-ref-line">UTR: ${esc(o.customer_upi_ref)}</div>` : "");
     }
 
+    function buildOrderWaUrl(o) {
+      const digitsRaw = String(o.customer_phone || "").replace(/\D/g, "");
+      const phone = digitsRaw.length === 10 ? "91" + digitsRaw : (digitsRaw.length >= 11 ? digitsRaw : "");
+      const shopTitle = (typeof activeTenant !== "undefined" && activeTenant?.name) ? activeTenant.name : "PrintSetu Shop";
+      const due = Math.max(0, Number(o.total_paise || 0) - Number(o.paid_paise || 0));
+      const paid = o.payment_status === "PAID";
+      const upiId = activeTenant?.upi_id ? String(activeTenant.upi_id).trim() : "";
+      let statusLine = `Status: ${o.status}`;
+      if (o.status === "COMPLETED" || o.status === "COLLECTED") {
+        statusLine = "✅ Your order is ready for pickup at the counter!";
+      } else if (o.status === "AWAITING_PAYMENT") {
+        statusLine = `⏳ Waiting for payment of ${fmt(due)}.`;
+      } else if (o.status === "PRINTING") {
+        statusLine = "🖨 Your document is printing now.";
+      } else if (o.status === "QUEUED") {
+        statusLine = "📋 Your order is in the print queue.";
+      }
+      const parts = [
+        `*${shopTitle}*`,
+        `Token: *${o.token_number || "—"}*`,
+        statusLine,
+        o.file_name ? `Item: ${o.file_name}` : "",
+        `Total: ${fmt(o.total_paise)} (${paid ? "Paid ✓" : `Due ${fmt(due)}`})`,
+        !paid && due > 0 && upiId ? `Pay via UPI: ${upiId}` : "",
+      ].filter(Boolean);
+      const text = encodeURIComponent(parts.join("\n"));
+      return phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+    }
+
     function orderActionBtns(o) {
       const due = Math.max(0, Number(o.total_paise) - Number(o.paid_paise));
       const claimed = Boolean(o.customer_paid_claimed_at) && o.payment_status !== "PAID";
@@ -1715,6 +1838,7 @@
              <button type="button" class="btn ${claimed ? "upi-confirm" : "ok"} sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">${claimed ? "✓ Confirm UPI" : "UPI"}</button>` : "") +
         (o.status === "AWAITING_PAYMENT" ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-approve','${esc(o.id)}')">Print</button>` : "") +
         (o.status === "FAILED" || o.reconcile_required ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-retry','${esc(o.id)}')">Retry</button>` : "") +
+        (o.status !== "CANCELLED" ? `<a class="btn wa sm" href="${esc(buildOrderWaUrl(o))}" target="_blank" rel="noopener" title="Send WhatsApp update / receipt">💬 WA</a>` : "") +
         (!["COMPLETED","CANCELLED","COLLECTED"].includes(o.status) ? `<button type="button" class="btn danger sm" onclick="window.__jobAct('job-cancel','${esc(o.id)}')">Cancel</button>` : "")
       );
     }
@@ -3252,11 +3376,119 @@
         }
       });
     }
+    // ── Walk-in Quick Billing (No File Upload) ──
+    let qbSourceType = "COUNTER_PHOTOCOPY";
+    let qbIdempKey = "";
+    function qbMsg(text, kind = "err") {
+      const el = $("qb-msg");
+      if (!el) return;
+      if (!text) { el.classList.add("hidden"); return; }
+      el.textContent = text;
+      el.className = "msg " + kind;
+    }
+    function qbCalcPaise() {
+      const qty = Math.max(1, Math.min(5000, Math.floor(Number($("qb-qty")?.value) || 1)));
+      const rateP = Math.max(0, Math.round((Number($("qb-rate")?.value) || 0) * 100));
+      const discP = Math.max(0, Math.round((Number($("qb-disc")?.value) || 0) * 100));
+      const subP = qty * rateP;
+      return { qty, rateP, discP, subP, totalP: Math.max(0, subP - discP) };
+    }
+    function qbUpdateTotal() {
+      const { totalP } = qbCalcPaise();
+      if ($("qb-total-val")) $("qb-total-val").textContent = fmt(totalP);
+    }
+    function resetQuickBillForm() {
+      qbMsg("");
+      qbIdempKey = "qb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      if ($("qb-form-view")) $("qb-form-view").classList.remove("hidden");
+      if ($("qb-done-view")) $("qb-done-view").classList.add("hidden");
+      if ($("qb-qty")) $("qb-qty").value = "1";
+      if ($("qb-disc")) $("qb-disc").value = "0";
+      if ($("qb-cust")) $("qb-cust").value = "";
+      if ($("qb-phone")) $("qb-phone").value = "";
+      if ($("qb-note")) $("qb-note").value = "";
+      qbUpdateTotal();
+    }
+    function openQuickBill() {
+      if (!activeBranch?.id) { toast("Select a counter first.", "warn"); return; }
+      resetQuickBillForm();
+      $("qb-modal")?.classList.remove("hidden");
+      setTimeout(() => $("qb-qty")?.select?.(), 40);
+    }
+    function closeQuickBill() {
+      $("qb-modal")?.classList.add("hidden");
+    }
+    document.querySelectorAll("#qb-presets .chip").forEach((c) => {
+      c.onclick = () => {
+        document.querySelectorAll("#qb-presets .chip").forEach((x) => x.classList.remove("active"));
+        c.classList.add("active");
+        qbSourceType = c.dataset.src || "COUNTER_ORDER";
+        if ($("qb-service")) $("qb-service").value = c.dataset.lbl || "Walk-in Service";
+        if ($("qb-rate")) $("qb-rate").value = c.dataset.rate || "5";
+        qbUpdateTotal();
+      };
+    });
+    ["qb-qty", "qb-rate", "qb-disc"].forEach((id) => $(id)?.addEventListener("input", qbUpdateTotal));
+    document.querySelectorAll("[data-qb-pay]").forEach((btn) => {
+      btn.onclick = async () => {
+        const payMethod = btn.dataset.qbPay || "CASH";
+        const { qty, rateP, discP, subP } = qbCalcPaise();
+        const serviceLabel = ($("qb-service")?.value || "").trim() || "Walk-in Service";
+        if (rateP <= 0) { qbMsg("Enter a valid rate (₹).", "err"); return; }
+        if (discP >= subP) { qbMsg("Discount must be less than subtotal.", "err"); return; }
+        const allBtns = document.querySelectorAll("[data-qb-pay]");
+        allBtns.forEach((b) => { b.disabled = true; });
+        qbMsg("");
+        try {
+          const res = await callFn("quick-bill-create", {
+            branch_id: activeBranch?.id || "",
+            source_type: qbSourceType,
+            service_label: serviceLabel,
+            qty,
+            unit_paise: rateP,
+            discount_paise: discP,
+            paper_size: $("qb-paper")?.value || "A4",
+            is_color: Boolean($("qb-color")?.checked),
+            is_duplex: Boolean($("qb-duplex")?.checked),
+            customer_name: ($("qb-cust")?.value || "").trim(),
+            customer_phone: ($("qb-phone")?.value || "").trim(),
+            note: ($("qb-note")?.value || "").trim(),
+            payment_method: payMethod,
+            idempotency_key: qbIdempKey,
+          });
+          const ord = res.order || {};
+          $("qb-done-tok").textContent = ord.token_number || "Saved";
+          $("qb-done-meta").innerHTML = `<b>${esc(serviceLabel)}</b> · ${qty}× · <b>${fmt(ord.total_paise)}</b> (${esc(payMethod === "UNPAID" ? "Unpaid / Credit" : "Paid " + payMethod)})`;
+          if ($("qb-done-wa")) $("qb-done-wa").href = buildOrderWaUrl(ord);
+          $("qb-form-view").classList.add("hidden");
+          $("qb-done-view").classList.remove("hidden");
+          toast(`Quick bill saved: ${ord.token_number || ""} (${fmt(ord.total_paise)})`);
+          loadQueue?.();
+          if (!$("tab-reports")?.classList.contains("hidden")) loadShopReports?.();
+        } catch (err) {
+          qbMsg(err.message || "Could not save quick bill.", "err");
+        } finally {
+          allBtns.forEach((b) => { b.disabled = false; });
+        }
+      };
+    });
+    ["home-qb-btn", "q-qb-btn", "rep-qb-btn"].forEach((id) => {
+      if ($(id)) $(id).onclick = openQuickBill;
+    });
+    if ($("qb-close")) $("qb-close").onclick = closeQuickBill;
+    if ($("qb-done-close")) $("qb-done-close").onclick = closeQuickBill;
+    if ($("qb-new-btn")) $("qb-new-btn").onclick = resetQuickBillForm;
+    if ($("qb-modal")) $("qb-modal").addEventListener("click", (e) => { if (e.target === $("qb-modal")) closeQuickBill(); });
+
     window.__printsetuHandleBack = () => {
       const rm = document.getElementById("ps-relaunch-modal");
       if (rm) {
         const lb = document.getElementById("ps-rl-later");
         if (lb) lb.click(); else rm.remove();
+        return true;
+      }
+      if ($("qb-modal") && !$("qb-modal").classList.contains("hidden")) {
+        closeQuickBill();
         return true;
       }
       if (!$("app").classList.contains("hidden")) {

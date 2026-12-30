@@ -181,6 +181,7 @@
       </div>
     </div>
     <div class="hdr-right">
+      <button type="button" class="hdr-ic" id="cust-lang-btn" style="width:auto;padding:0 9px;font-size:11.5px;font-weight:800" title="Switch language (English / हिंदी)" aria-label="Switch language">हिं</button>
       <button type="button" class="hdr-ic" id="cust-theme-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">🌙</button>
       <span class="badge" id="net-badge">Checking…</span>
     </div>
@@ -1338,6 +1339,109 @@
       try { localStorage.setItem("ps-theme", next); } catch {}
       syncCustThemeUi();
     };
+    const PS_I18N = {
+      en: {
+        sub: "Smart Print & Document Service",
+        tabs: {
+          doc: "📄 Document / Photo", id: "🪪 ID Card", pp: "🧑 Passport Photo",
+          tpl: "📝 Templates", pdf: "🛠 PDF Tools", track: "🎫 Track", loyalty: "🎁 Rewards",
+        },
+        drop: '📄 Tap to choose files (or drag & drop)<br><span class="mut">PDF, JPG, PNG, WEBP, Word, PowerPoint, TXT · max 50 MB</span>',
+        labels: {
+          or: "Page orientation", pgMode: "Page print", en: "Photo enhance (applies to image files)",
+          nm: "Your Name (optional)", phone: "Mobile (optional)", cp: "Copies",
+          pp: "Paper", cl: "Colour", dx: "Sides", scaling: "Scaling",
+          ex: "Auto-delete file after print", nt: "Note (optional)",
+        },
+        ph: {
+          nm: "For calling your token", phone: "10-digit mobile", nt: "Any counter instructions",
+        },
+        opts: {
+          or: ["Auto (match file)", "Portrait", "Landscape"],
+          pgMode: ["All Pages", "Page range", "Custom Pages"],
+          cl: ["Black & White", "Colour"],
+          dx: ["Single side", "Double side (Duplex)"],
+          scaling: ["Fit to page", "Actual size", "Shrink oversized", "Custom %"],
+          ex: ["Shop default", "Immediately after print", "1 hour", "6 hours", "24 hours", "7 days"],
+        },
+        estHead: "Estimated Total (server verified on submit)",
+        estEmpty: "Add files or choose settings to estimate.",
+        send: "Submit Print Request",
+        sendShop: "🖨 Send to Shop Printer",
+        toggle: "हिं",
+        toggleTitle: "हिंदी में बदलें",
+      },
+      hi: {
+        sub: "स्मार्ट प्रिंट एवं डॉक्यूमेंट सेवा",
+        tabs: {
+          doc: "📄 डॉक्यूमेंट / फोटो", id: "🪪 आईडी कार्ड", pp: "🧑 पासपोर्ट फोटो",
+          tpl: "📝 टेम्पलेट", pdf: "🛠 पीडीएफ टूल", track: "🎫 ट्रैक करें", loyalty: "🎁 रिवार्ड्स",
+        },
+        drop: '📄 फ़ाइल चुनने के लिए टैप करें (या यहाँ खींचें)<br><span class="mut">PDF, JPG, PNG, WEBP, Word, PPT, TXT · अधिकतम 50 MB</span>',
+        labels: {
+          or: "पेज दिशा (Orientation)", pgMode: "पेज चुनें", en: "फोटो साफ़ करें (सिर्फ़ इमेज)",
+          nm: "आपका नाम (वैकल्पिक)", phone: "मोबाइल नंबर (वैकल्पिक)", cp: "कॉपी (Copies)",
+          pp: "पेपर साइज", cl: "प्रिंट प्रकार", dx: "पेज साइड", scaling: "स्केलिंग",
+          ex: "प्रिंट के बाद फ़ाइल अपने-आप हटाएं", nt: "नोट / निर्देश (वैकल्पिक)",
+        },
+        ph: {
+          nm: "टोकन पुकारने के लिए", phone: "10 अंकों का मोबाइल", nt: "काउंटर के लिए कोई निर्देश",
+        },
+        opts: {
+          or: ["ऑटो (फ़ाइल अनुसार)", "खड़ा (Portrait)", "आड़ा (Landscape)"],
+          pgMode: ["सभी पेज", "पेज रेंज", "कस्टम पेज"],
+          cl: ["ब्लैक & व्हाइट", "कलर (Colour)"],
+          dx: ["एक तरफ़ (Single)", "दोनों तरफ़ (Duplex)"],
+          scaling: ["पेज में फिट", "असली साइज", "बड़ा पेज छोटा करें", "कस्टम %"],
+          ex: ["दुकान डिफ़ॉल्ट", "प्रिंट होते ही", "1 घंटा", "6 घंटे", "24 घंटे", "7 दिन"],
+        },
+        estHead: "अनुमानित राशि (सबमिट पर सर्वर जाँच)",
+        estEmpty: "अनुमान देखने के लिए फ़ाइल चुनें।",
+        send: "प्रिंट रिक्वेस्ट भेजें",
+        sendShop: "🖨 दुकान के प्रिंटर पर भेजें",
+        toggle: "EN",
+        toggleTitle: "Switch to English",
+      },
+    };
+    let custLang = (() => { try { return localStorage.getItem("ps-lang") === "hi" ? "hi" : "en"; } catch { return "en"; } })();
+    function applyCustLang(lang) {
+      custLang = lang === "hi" ? "hi" : "en";
+      document.documentElement.setAttribute("lang", custLang);
+      const d = PS_I18N[custLang];
+      const lb = $("cust-lang-btn");
+      if (lb) { lb.textContent = d.toggle; lb.title = d.toggleTitle; }
+      const sub = $("shop-sub");
+      if (sub && (!sub.dataset.customShopSub)) sub.textContent = d.sub;
+      document.querySelectorAll(".tabs .tab[data-tab]").forEach((t) => {
+        if (d.tabs[t.dataset.tab]) t.textContent = d.tabs[t.dataset.tab];
+      });
+      const drop = $("drop");
+      if (drop) drop.innerHTML = d.drop;
+      Object.entries(d.labels).forEach(([id, txt]) => {
+        const el = document.querySelector(`label[for="${id}"]`);
+        if (el) el.textContent = txt;
+      });
+      Object.entries(d.ph).forEach(([id, txt]) => {
+        const el = $(id);
+        if (el) el.placeholder = txt;
+      });
+      Object.entries(d.opts).forEach(([id, arr]) => {
+        const sel = $(id);
+        if (!sel) return;
+        Array.from(sel.options).forEach((o, i) => { if (arr[i]) o.textContent = arr[i]; });
+      });
+      const estHead = document.querySelector(".estimate span.mut");
+      if (estHead) estHead.textContent = d.estHead;
+      const estDet = $("estDetail");
+      if (estDet && !files?.length) estDet.textContent = d.estEmpty;
+      const sendBtn = $("send");
+      if (sendBtn && !sendBtn.disabled) {
+        sendBtn.textContent = document.body.classList.contains("shop-send") ? d.sendShop : d.send;
+      }
+      try { localStorage.setItem("ps-lang", custLang); } catch {}
+    }
+    applyCustLang(custLang);
+    if ($("cust-lang-btn")) $("cust-lang-btn").onclick = () => applyCustLang(custLang === "hi" ? "en" : "hi");
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
     draw();
     loadBranch();

@@ -1674,6 +1674,138 @@ Deno.serve(async (req) => {
       return json({ ok: true, duplicate: Boolean(payRes.duplicate), payment_status: payRes.payment_status, status: payRes.status });
     }
 
+    if (action === "quick-bill-create") {
+      const auth = await requireTenantMember(undefined, ["BUSINESS_OWNER", "BUSINESS_MANAGER", "COUNTER_OPERATOR", "ACCOUNTANT", "BRANCH_MANAGER"]);
+      if ("error" in auth) return auth.error;
+      const tid = auth.membership.tenant_id;
+      const isGlobalRole = ["BUSINESS_OWNER", "BUSINESS_MANAGER", "ACCOUNTANT"].includes(String(auth.membership.role_code));
+      const reqBranchId = input.branch_id ? String(input.branch_id).trim() : "";
+      const targetBranchId = (!isGlobalRole && auth.membership.branch_id)
+        ? String(auth.membership.branch_id)
+        : reqBranchId;
+
+      if (!targetBranchId) return json({ error: "Select a counter first." }, 400);
+      const { data: branch } = await admin.from("ps_branches")
+        .select("id,tenant_id,name,short_code")
+        .eq("id", targetBranchId).eq("tenant_id", tid).maybeSingle();
+      if (!branch) return json({ error: "Counter not found in your shop." }, 404);
+
+      const allowedSources = new Set(["COUNTER_PHOTOCOPY", "COUNTER_ORDER", "PASSPORT_PHOTO", "ID_CARD", "PDF_UTILITY"]);
+      const sourceType = allowedSources.has(String(input.source_type || "").toUpperCase())
+        ? String(input.source_type).toUpperCase()
+        : "COUNTER_ORDER";
+      const itemLabel = String(input.service_label || "Walk-in Service").trim().slice(0, 80) || "Walk-in Service";
+      const qty = Math.max(1, Math.min(5000, Math.floor(Number(input.qty) || 1)));
+      const unitPaise = Math.max(1, Math.min(100000_00, Math.round(Number(input.unit_paise) || 0)));
+      const discountPaise = Math.max(0, Math.round(Number(input.discount_paise) || 0));
+      const subtotalPaise = qty * unitPaise;
+      if (!Number.isFinite(subtotalPaise) || subtotalPaise <= 0) return json({ error: "Enter a valid quantity and rate." }, 400);
+      if (discountPaise >= subtotalPaise) return json({ error: "Discount must be less than subtotal." }, 400);
+      const totalPaise = subtotalPaise - discountPaise;
+
+      const payMethod = String(input.payment_method || "CASH").toUpperCase();
+      if (!["CASH", "UPI", "UNPAID"].includes(payMethod)) return json({ error: "Invalid payment method." }, 400);
+
+      const isColor = Boolean(input.is_color);
+      const isDuplex = Boolean(input.is_duplex);
+      const paperSize = ["A4", "A3", "LEGAL", "LETTER", "PHOTO"].includes(String(input.paper_size || "A4").toUpperCase())
+        ? String(input.paper_size || "A4").toUpperCase()
+        : "A4";
+      const customerName = input.customer_name ? String(input.customer_name).trim().slice(0, 80) : "Walk-in Customer";
+      const customerPhone = input.customer_phone ? String(input.customer_phone).trim().slice(0, 20) : null;
+      const note = input.note ? String(input.note).trim().slice(0, 240) : null;
+      const idempKey = input.idempotency_key ? String(input.idempotency_key).trim().slice(0, 120) : null;
+
+      if (idempKey) {
+        const { data: dup } = await admin.from("ps_orders")
+          .select("id,token_number,status,payment_status,total_paise,paid_paise,file_name,customer_name,customer_phone")
+          .eq("branch_id", branch.id).eq("idempotency_key", idempKey).maybeSingle();
+        if (dup) return json({ ok: true, duplicate: true, order: dup });
+      }
+
+      const orderId = crypto.randomUUID();
+      const trackingToken = randomToken("trk_");
+      const trackingHash = await sha256Hex(trackingToken);
+      const { data: tokenNo } = await admin.rpc("ps_next_token_number", { p_branch_id: branch.id });
+      const nowIso = new Date().toISOString();
+
+      const { data: inserted, error: insErr } = await admin.from("ps_orders").insert({
+        id: orderId,
+        tenant_id: tid,
+        branch_id: branch.id,
+        token_number: tokenNo || `W-${Date.now().toString().slice(-4)}`,
+        tracking_token_hash: trackingHash,
+        tracking_expires_at: new Date(Date.now() + 72 * 3600000).toISOString(),
+        idempotency_key: idempKey,
+        source_type: sourceType,
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        status: "COMPLETED",
+        payment_status: "UNPAID",
+        file_name: `${itemLabel} (Walk-in)`,
+        mime_type: null,
+        byte_size: 0,
+        page_count: Math.min(500, qty),
+        storage_path: null,
+        is_color: isColor,
+        is_duplex: isDuplex,
+        copies: qty > 500 ? Math.min(500, Math.ceil(qty / 500)) : 1,
+        paper_size: paperSize,
+        orientation: "portrait",
+        page_range: "all",
+        page_scaling: "fit",
+        service_keys: [itemLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 32)],
+        subtotal_paise: subtotalPaise,
+        discount_paise: discountPaise,
+        tax_paise: 0,
+        total_paise: totalPaise,
+        paid_paise: 0,
+        pricing_snapshot: {
+          quick_bill: true,
+          service_label: itemLabel,
+          qty,
+          unit_paise: unitPaise,
+          discount_paise: discountPaise,
+          total_paise: totalPaise,
+        },
+        note,
+        completed_at: nowIso,
+      }).select("id,token_number,branch_id,source_type,customer_name,customer_phone,status,payment_status,file_name,page_count,copies,paper_size,is_color,is_duplex,total_paise,paid_paise,created_at,completed_at").single();
+      if (insErr || !inserted) return json({ error: insErr?.message || "Failed to save quick bill." }, 500);
+
+      let finalPaymentStatus = "UNPAID";
+      let finalPaidPaise = 0;
+      if (payMethod === "CASH" || payMethod === "UPI") {
+        const { data: payRes, error: payErr } = await admin.rpc("ps_record_order_payment", {
+          p_tenant_id: tid,
+          p_order_id: orderId,
+          p_method: payMethod,
+          p_amount_paise: totalPaise,
+          p_idempotency_key: idempKey ? `${idempKey}:pay` : `qb:${orderId}:pay`,
+          p_recorded_by: auth.user.id,
+        });
+        if (!payErr && payRes?.ok) {
+          finalPaymentStatus = String(payRes.payment_status || "PAID");
+          finalPaidPaise = Number(payRes.paid_paise ?? totalPaise);
+        }
+      }
+
+      await admin.from("ps_order_events").insert({
+        tenant_id: tid,
+        order_id: orderId,
+        actor_user_id: auth.user.id,
+        event_type: "QUICK_BILL_CREATED",
+        from_status: null,
+        to_status: "COMPLETED",
+        detail: { service_label: itemLabel, qty, unit_paise: unitPaise, discount_paise: discountPaise, total_paise: totalPaise, method: payMethod },
+      });
+
+      return json({
+        ok: true,
+        order: { ...inserted, payment_status: finalPaymentStatus, paid_paise: finalPaidPaise, payment_method: payMethod },
+      }, 201);
+    }
+
     if (action === "subscription-request-upgrade") {
       const auth = await requireTenantMember(String(input.tenant_id || ""), ["BUSINESS_OWNER"]);
       if ("error" in auth) return auth.error;

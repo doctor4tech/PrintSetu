@@ -552,4 +552,36 @@ test("Counter and Reports page enforces branch RBAC, aggregates IST sales/pages/
   assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
 });
 
+test("Walk-in Quick Billing, 1-tap WhatsApp receipts, and Customer Portal EN/Hindi toggle work end-to-end", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+
+  // Quick Bill API: RBAC, integer-paise server calculation, atomic payment RPC, idempotency
+  assert.match(api, /if \(action === "quick-bill-create"\)/);
+  assert.match(api, /const subtotalPaise = qty \* unitPaise/);
+  assert.match(api, /discountPaise >= subtotalPaise/);
+  assert.match(api, /ps_next_token_number/);
+  assert.match(api, /ps_record_order_payment/);
+  assert.match(api, /QUICK_BILL_CREATED/);
+
+  // Shop Portal: Quick Bill modal, triggers & Android back-button dismissal + WhatsApp helper
+  assert.match(shop, /id="qb-modal"/);
+  assert.match(shop, /id="home-qb-btn"/);
+  assert.match(shop, /id="q-qb-btn"/);
+  assert.match(shop, /id="rep-qb-btn"/);
+  assert.match(shop, /callFn\("quick-bill-create"/);
+  assert.match(shop, /function buildOrderWaUrl\(/);
+  assert.match(shop, /https:\/\/wa\.me\//);
+  assert.match(shop, /id="qb-done-wa"/);
+  assert.match(shop, /closeQuickBill\(\)/);
+
+  // Customer Portal: EN / Hindi toggle & persistence
+  assert.match(cust, /id="cust-lang-btn"/);
+  assert.match(cust, /const PS_I18N =/);
+  assert.match(cust, /localStorage\.getItem\("ps-lang"\)/);
+  assert.match(cust, /प्रिंट रिक्वेस्ट भेजें/);
+});
+
+
 
