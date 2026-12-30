@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readShopPortal } from "./helpers/read-shop.js";
 
 test("Android Counter app uses dedicated com.printsetu.counter identity, API_BASE portal, and APK verification CI", () => {
   const cap = readFileSync("apps/android-counter/capacitor.config.ts", "utf8");
@@ -30,7 +31,7 @@ test("Android Counter app uses dedicated com.printsetu.counter identity, API_BAS
   assert.match(wf, /aapt.*dump badging/);
   assert.match(wf, /PrintSetu-Counter\.apk\.sha256/);
 
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   assert.match(shop, /back-apps-hdr/);
   assert.match(sa, /back-apps-hdr/);

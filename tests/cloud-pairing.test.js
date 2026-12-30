@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrintSetuServer } from "@printsetu/windows-agent";
 import { createCloudPrintAgent } from "../apps/windows-agent/src/cloud-agent.js";
+import { readShopPortal } from "./helpers/read-shop.js";
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
@@ -170,7 +171,7 @@ test("Cloud print agent still sends agent-poll heartbeat when printer discovery 
 
 test("Live agent status refresh and remember-me persistence are wired without plaintext password storage", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const local = readFileSync("apps/admin-portal/index.html", "utf8");
 

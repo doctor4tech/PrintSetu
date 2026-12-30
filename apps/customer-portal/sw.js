@@ -1,8 +1,9 @@
-const CACHE = "printsetu-customer-v11";
+const CACHE = "printsetu-customer-v12";
 const ASSETS = [
   "./",
   "./manifest.webmanifest",
   "./assets/vendor/qrcode.min.js",
+  "./realtime-client.js",
   "./image-studio.js",
   "./tools-id-scanner.js",
   "./tools-passport.js",

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { readShopPortal } from "./helpers/read-shop.js";
 
 test("Separate PrintSetu Shop and PrintSetu Admin Android APKs and PWA manifests are cleanly isolated", () => {
   const shopCfg = readFileSync("apps/android-shop/capacitor.config.ts", "utf8");
@@ -9,7 +10,7 @@ test("Separate PrintSetu Shop and PrintSetu Admin Android APKs and PWA manifests
   const adminEntry = readFileSync("apps/android-admin/www/index.html", "utf8");
   const shopManifest = JSON.parse(readFileSync("apps/admin-portal/shop.webmanifest", "utf8"));
   const adminManifest = JSON.parse(readFileSync("apps/admin-portal/super-admin.webmanifest", "utf8"));
-  const shopHtml = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shopHtml = readShopPortal();
   const adminHtml = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const roleWf = readFileSync(".github/workflows/build-role-apks.yml", "utf8");
   const relWf = readFileSync(".github/workflows/publish-prerelease.yml", "utf8");
@@ -88,7 +89,7 @@ test("PrintSetu marketing website includes features, live plans, install guide, 
 });
 
 test("Unified dark mode, zero-FOUC loader, light print output, and compact mobile chrome work across Shop, Admin, and Customer portals", () => {
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const admin = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
   const sw = readFileSync("apps/customer-portal/sw.js", "utf8");
@@ -106,7 +107,7 @@ test("Unified dark mode, zero-FOUC loader, light print output, and compact mobil
   assert.match(shop, /@media print\{\s*html,body,html\[data-theme="dark"\]\{background:#fff!important/);
   assert.match(shop, /#home-pr-route-summary\{flex-wrap:nowrap!important;overflow-x:auto!important/);
   assert.match(cust, /\.upi-qr-box.*background:#fff!important/);
-  assert.match(sw, /printsetu-customer-v11/);
+  assert.match(sw, /printsetu-customer-v12/);
 });
 
 

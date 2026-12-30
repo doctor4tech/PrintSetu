@@ -16,6 +16,7 @@
   <script src="./tools-pdf.js"></script>
   <script src="./assets/vendor/qrcode.min.js"></script>
   <script src="./cloud-config.js"></script>
+  <script src="./realtime-client.js"></script>
   <script src="./tools-templates.js"></script>
   <style>
     :root{--g:#087ab7;--gd:#065a8c;--bd:#dbe6f2;--mut:#64748b;--bg:#f4f7fb;--card:#ffffff;--surf-2:#f8fbff;--ink:#0f172a;--shadow:0 6px 20px rgba(15,23,42,.06)}
@@ -803,10 +804,16 @@
     }
 
     let trackPollTimer = null;
+    let trackRealtimeHandle = null;
+    let trackRealtimeTopic = "";
+    let trackRealtimeDebounce = null;
     const upiDraftUtr = new Map();
     const lastCardSig = new WeakMap();
     function stopTrackPoll() {
       if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+      if (trackRealtimeDebounce) { clearTimeout(trackRealtimeDebounce); trackRealtimeDebounce = null; }
+      if (trackRealtimeHandle) { try { trackRealtimeHandle.close(); } catch {} trackRealtimeHandle = null; }
+      trackRealtimeTopic = "";
     }
 
     function buildUpiUri({ upiId, payeeName, amountPaise, tokenNumber }) {
@@ -1025,18 +1032,62 @@
         : api("/api/track/" + encodeURIComponent(tok));
     }
 
-    function startLiveTracking(tok, container) {
+    function startLiveTracking(tok, container, initialTopic) {
       stopTrackPoll();
       if (!tok) return;
+      let stopped = false;
+      let wsLive = false;
+
+      const schedulePoll = () => {
+        if (trackPollTimer) { clearInterval(trackPollTimer); trackPollTimer = null; }
+        if (stopped) return;
+        trackPollTimer = setInterval(poll, wsLive ? 15000 : 4000);
+      };
+
+      const connectRealtimeTopic = (topic) => {
+        if (stopped || !topic || topic === trackRealtimeTopic) return;
+        if (!window.PrintSetuRealtime || !cloudCfg.supabaseUrl || !cloudCfg.supabaseAnonKey) return;
+        if (trackRealtimeHandle) { try { trackRealtimeHandle.close(); } catch {} trackRealtimeHandle = null; }
+        trackRealtimeTopic = String(topic);
+        trackRealtimeHandle = window.PrintSetuRealtime.connect({
+          url: cloudCfg.supabaseUrl,
+          anonKey: cloudCfg.supabaseAnonKey,
+          topic: trackRealtimeTopic,
+          event: "order_update",
+          onStatus: (st) => {
+            wsLive = st === "live";
+            schedulePoll();
+          },
+          onMessage: () => {
+            if (trackRealtimeDebounce) clearTimeout(trackRealtimeDebounce);
+            trackRealtimeDebounce = setTimeout(() => {
+              trackRealtimeDebounce = null;
+              poll();
+            }, 250);
+          },
+        });
+      };
+
       const poll = async () => {
         try {
           const res = await fetchTrackData(tok);
           renderLiveOrderCard(container, res.order, tok, res.events || []);
           const st = String(res.order?.status || "").toUpperCase();
-          if (["COMPLETED", "COLLECTED", "FAILED", "CANCELLED"].includes(st)) stopTrackPoll();
+          if (["COMPLETED", "COLLECTED", "FAILED", "CANCELLED"].includes(st)) {
+            stopped = true;
+            stopTrackPoll();
+            return;
+          }
+          if (res.order?.realtime_topic) connectRealtimeTopic(res.order.realtime_topic);
         } catch { /* keep last known card */ }
       };
-      trackPollTimer = setInterval(poll, 4000);
+
+      schedulePoll();
+      if (initialTopic) {
+        connectRealtimeTopic(initialTopic);
+      } else if (cloudMode || (cloudCfg.supabaseUrl && cloudCfg.supabaseAnonKey && !API_BASE && IS_STATIC)) {
+        poll();
+      }
     }
 
     const TOOL_FEATURE_MAP = {
@@ -1291,7 +1342,7 @@
         renderLiveOrderCard($("trackOut"), res.order, tok, res.events || []);
         const st = String(res.order?.status || "").toUpperCase();
         if (!["COMPLETED", "COLLECTED", "FAILED", "CANCELLED"].includes(st)) {
-          startLiveTracking(tok, $("trackOut"));
+          startLiveTracking(tok, $("trackOut"), res.order?.realtime_topic || "");
         }
       } catch (e) { $("trackOut").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
     }

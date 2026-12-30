@@ -244,6 +244,75 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Zero-PII Realtime Broadcast via Supabase REST API (no RLS loosening on ps_orders).
+  async function broadcastRealtime(messages: Array<{ topic: string; event: string; payload: Record<string, unknown> }>) {
+    if (!messages.length) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      await fetch(`${supabaseUrl}/realtime/v1/api/broadcast`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "apikey": serviceKey,
+          "authorization": `Bearer ${serviceKey}`,
+        },
+        body: JSON.stringify({ messages }),
+        signal: controller.signal,
+      });
+    } catch {
+      // Non-fatal: clients gracefully fall back to polling.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function notifyOrderUpdate(opts: {
+    tenantId?: string | null;
+    branchId?: string | null;
+    orderId?: string | null;
+    trackingHash?: string | null;
+    ev: string;
+    status?: string | null;
+    paymentStatus?: string | null;
+  }) {
+    const t = Date.now();
+    const messages: Array<{ topic: string; event: string; payload: Record<string, unknown> }> = [];
+    if (opts.tenantId) {
+      messages.push({
+        topic: `ps_shop_${String(opts.tenantId)}`,
+        event: "order_update",
+        payload: {
+          t,
+          ev: opts.ev,
+          branch_id: opts.branchId || null,
+          order_id: opts.orderId || null,
+          status: opts.status || null,
+          payment_status: opts.paymentStatus || null,
+        },
+      });
+    }
+    if (opts.trackingHash && String(opts.trackingHash).length >= 32) {
+      messages.push({
+        topic: `ps_track_${String(opts.trackingHash).slice(0, 32)}`,
+        event: "order_update",
+        payload: {
+          t,
+          ev: opts.ev,
+          status: opts.status || null,
+          payment_status: opts.paymentStatus || null,
+        },
+      });
+    }
+    if (!messages.length) return;
+    const p = broadcastRealtime(messages);
+    const ert = (globalThis as { EdgeRuntime?: { waitUntil?: (pr: Promise<unknown>) => void } }).EdgeRuntime;
+    if (ert?.waitUntil) {
+      try { ert.waitUntil(p); return; } catch { /* fall through */ }
+    }
+    return p;
+  }
+
   async function getAuthUser() {
     const auth = req.headers.get("authorization") || "";
     const jwt = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -534,6 +603,16 @@ Deno.serve(async (req) => {
 
       const { data: tenantUpi } = await admin.from("ps_tenants").select("name,upi_id,upi_payee_name").eq("id", order.tenant_id).maybeSingle();
 
+      await notifyOrderUpdate({
+        tenantId: order.tenant_id,
+        branchId: order.branch_id,
+        orderId: order.id,
+        trackingHash: hash,
+        ev: "UPLOAD_FINALIZED",
+        status: nextStatus,
+        paymentStatus: order.payment_status,
+      });
+
       return json({
         success: true,
         status: nextStatus,
@@ -560,6 +639,7 @@ Deno.serve(async (req) => {
           counter_name: branch?.name || "Counter",
           upi_id: tenantUpi?.upi_id || null,
           upi_payee_name: tenantUpi?.upi_payee_name || tenantUpi?.name || null,
+          realtime_topic: `ps_track_${hash.slice(0, 32)}`,
         },
         events: events || [],
       });
@@ -572,7 +652,7 @@ Deno.serve(async (req) => {
       if (!trackingToken) return json({ error: "Tracking token is required." }, 400);
       const hash = await sha256Hex(trackingToken);
       const { data: order } = await admin.from("ps_orders")
-        .select("id,tenant_id,status,payment_status,total_paise,tracking_expires_at")
+        .select("id,tenant_id,branch_id,status,payment_status,total_paise,tracking_expires_at")
         .eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found." }, 404);
       if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
@@ -598,6 +678,15 @@ Deno.serve(async (req) => {
         from_status: order.status,
         to_status: order.status,
         detail: { utr: utr || null },
+      });
+      await notifyOrderUpdate({
+        tenantId: order.tenant_id,
+        branchId: order.branch_id,
+        orderId: order.id,
+        trackingHash: hash,
+        ev: "CUSTOMER_UPI_CLAIMED",
+        status: order.status,
+        paymentStatus: order.payment_status,
       });
       return json({
         ok: true,
@@ -723,6 +812,16 @@ Deno.serve(async (req) => {
       const { data: claimed } = await admin.rpc("ps_claim_next_print_job", { p_branch_id: branch.id, p_order_id: chosenOrder.id, p_printer_name: printer });
       if (!claimed) return json({ job: null });
 
+      await notifyOrderUpdate({
+        tenantId: tenant.id,
+        branchId: branch.id,
+        orderId: claimed.id,
+        trackingHash: chosenOrder.tracking_token_hash,
+        ev: "JOB_PROCESSING",
+        status: "PROCESSING",
+        paymentStatus: chosenOrder.payment_status,
+      });
+
       const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(claimed.storage_path, 300);
       return json({
         shop: { name: tenant.name, short_code: branch.short_code },
@@ -765,6 +864,15 @@ Deno.serve(async (req) => {
         await admin.storage.from(BUCKET).remove([order.storage_path]).catch(() => {});
         await admin.from("ps_orders").update({ file_deleted_at: new Date().toISOString() }).eq("id", order.id);
       }
+      await notifyOrderUpdate({
+        tenantId: order.tenant_id,
+        branchId: order.branch_id,
+        orderId: order.id,
+        trackingHash: order.tracking_token_hash,
+        ev: ok ? "PRINT_COMPLETED" : "PRINT_FAILED",
+        status: nextStatus,
+        paymentStatus: order.payment_status,
+      });
       return json({ ok: true, status: nextStatus });
     }
 
@@ -1651,6 +1759,15 @@ Deno.serve(async (req) => {
         status: nextStatus, last_error: null, reconcile_required: false, updated_at: new Date().toISOString(),
       }).eq("id", curOrder.id).eq("tenant_id", auth.membership.tenant_id).select("*").single();
       if (error || !updated) return json({ error: "Order update failed." }, 500);
+      await notifyOrderUpdate({
+        tenantId: auth.membership.tenant_id,
+        branchId: updated.branch_id,
+        orderId: updated.id,
+        trackingHash: updated.tracking_token_hash,
+        ev: action === "job-cancel" ? "JOB_CANCELLED" : action === "job-retry" ? "JOB_RETRIED" : "JOB_APPROVED",
+        status: updated.status,
+        paymentStatus: updated.payment_status,
+      });
       return json({ ok: true, order: updated });
     }
 
@@ -1661,8 +1778,8 @@ Deno.serve(async (req) => {
       const amount = Math.floor(Number(input.amount_paise));
       const method = String(input.method || "CASH").toUpperCase();
       if (!["CASH", "UPI"].includes(method) || !Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid payment." }, 400);
+      const { data: ordChk } = await admin.from("ps_orders").select("branch_id,tracking_token_hash").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
       if (!["BUSINESS_OWNER", "BUSINESS_MANAGER", "ACCOUNTANT"].includes(String(auth.membership.role_code)) && auth.membership.branch_id) {
-        const { data: ordChk } = await admin.from("ps_orders").select("branch_id").eq("id", orderId).eq("tenant_id", auth.membership.tenant_id).maybeSingle();
         if (!ordChk) return json({ error: "Order not found." }, 404);
         if (ordChk.branch_id !== auth.membership.branch_id) {
           return json({ error: "You can only record payments on your assigned counter." }, 403);
@@ -1678,6 +1795,17 @@ Deno.serve(async (req) => {
       });
       if (payErr) return json({ error: payErr.message }, 500);
       if (!payRes?.ok) return json({ error: payRes?.error || "Payment failed." }, Number(payRes?.code) || 400);
+      if (!payRes.duplicate) {
+        await notifyOrderUpdate({
+          tenantId: auth.membership.tenant_id,
+          branchId: ordChk?.branch_id || null,
+          orderId,
+          trackingHash: ordChk?.tracking_token_hash || null,
+          ev: "PAYMENT_RECORDED",
+          status: payRes.status,
+          paymentStatus: payRes.payment_status,
+        });
+      }
       return json({ ok: true, duplicate: Boolean(payRes.duplicate), payment_status: payRes.payment_status, status: payRes.status });
     }
 
@@ -1805,6 +1933,16 @@ Deno.serve(async (req) => {
         from_status: null,
         to_status: "COMPLETED",
         detail: { service_label: itemLabel, qty, unit_paise: unitPaise, discount_paise: discountPaise, total_paise: totalPaise, method: payMethod },
+      });
+
+      await notifyOrderUpdate({
+        tenantId: tid,
+        branchId: branch.id,
+        orderId,
+        trackingHash,
+        ev: "QUICK_BILL_CREATED",
+        status: "COMPLETED",
+        paymentStatus: finalPaymentStatus,
       });
 
       return json({

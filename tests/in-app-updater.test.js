@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrintSetuServer } from "@printsetu/windows-agent";
+import { readShopPortal } from "./helpers/read-shop.js";
 
 function listen(server) {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
@@ -118,7 +119,7 @@ test("Native Android updater plugin, FileProvider, Relaunch modal, and CI hooks 
   const xml = readFileSync("apps/android-shared/file_paths.xml", "utf8");
   const patcher = readFileSync("apps/android-shared/patch-android-updater.py", "utf8");
   const js = readFileSync("apps/admin-portal/assets/app-updater.js", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const counter = readFileSync("apps/android-counter/www/index.html", "utf8");
   const localPortal = readFileSync("apps/admin-portal/index.html", "utf8");

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCloudPrintAgent } from "@printsetu/windows-agent/cloud-agent";
 import { MockPrintDriver } from "@printsetu/print-engine";
+import { readShopPortal } from "./helpers/read-shop.js";
 
 test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job claims, and Super Admin isolation", () => {
   const sql = readFileSync("supabase/migrations/20261228000100_printsetu_saas_core.sql", "utf8");
@@ -64,7 +65,7 @@ test("Supabase multi-tenant SaaS schema enforces RLS, quotas, SKIP LOCKED job cl
   assert.match(cust, /submit-rating/);
 
   // Shop Owner Cloud Portal & Printable QR Standee Poster
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   for (const act of ["tenant-signup", "my-session", "agent-key-create", "queue-list", "branch-update-settings", "my-invoices", "job-download-url", "subscription-request-upgrade"]) {
     assert.match(shop, new RegExp(act));
     assert.match(fn, new RegExp(act));
@@ -184,7 +185,7 @@ test("Subscription plan feature controls and per-shop overrides are wired across
   const mig = readFileSync("supabase/migrations/20261229000500_printsetu_plan_features.sql", "utf8");
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
 
   assert.match(mig, /feature_overrides/);
@@ -276,7 +277,7 @@ test("Security hardening enforces branch ownership, PUBLIC revokes, magic-byte c
 
 test("Staff Management and Multiple Counters enforce plan limits, RBAC branch scoping, and wire shop portal UI", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
 
   // Multi-counter APIs & max_branches limit
   for (const act of ["branches-list", "branch-create", "staff-list", "staff-create", "staff-toggle-active", "staff-update-role"]) {
@@ -388,7 +389,7 @@ test("Compact Super Admin quick cards and Super Admin-managed website Contact Us
 test("Free direct UPI payment gateway generates dynamic exact-amount QR and requires owner verification", () => {
   const mig = readFileSync("supabase/migrations/20261229000900_printsetu_upi_payments.sql", "utf8");
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
   const sw = readFileSync("apps/customer-portal/sw.js", "utf8");
 
@@ -429,7 +430,7 @@ test("Free direct UPI payment gateway generates dynamic exact-amount QR and requ
 
 test("All Android APKs wire native OnBackPressedCallback and portal back-navigation handlers without redirect loops", () => {
   const patchPy = readFileSync("apps/android-shared/patch-android-updater.py", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const sa = readFileSync("apps/admin-portal/super-admin.html", "utf8");
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
 
@@ -454,7 +455,7 @@ test("All Android APKs wire native OnBackPressedCallback and portal back-navigat
 });
 
 test("Shop/Counter portal shows floating popup notifications for queue jobs with direct UPI/Cash/Print approval", () => {
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   assert.match(shop, /id="hdr-alert-btn"/);
   assert.match(shop, /id="hdr-alert-cnt"/);
   assert.match(shop, /id="job-pop-wrap"/);
@@ -467,14 +468,16 @@ test("Shop/Counter portal shows floating popup notifications for queue jobs with
   assert.match(shop, /window\.__popAct\s*=/);
   assert.match(shop, /UPI Payment Claimed/);
   assert.match(shop, /Confirm UPI/);
-  assert.match(shop, /setInterval\(\(\) => \{ if \(\$\("auto-refresh"\)\.checked\) loadQueue\(true\); \}, 8000\)/);
+  assert.match(shop, /function scheduleQueuePoll\(/);
+  assert.match(shop, /realtimeState === "live" \? 30000 : 8000/);
+  assert.match(shop, /if \(\$\("auto-refresh"\) && \$\("auto-refresh"\)\.checked\) loadQueue\(true\);/);
   assert.doesNotMatch(shop, /supabase\.co|aentgtjbgwhjksjcjuio/i);
 });
 
 test("Color and B&W printer routing configuration strictly routes customer print jobs to matching printers", () => {
   const bal = readFileSync("supabase/functions/printsetu-api/balancing.ts", "utf8");
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
 
   // Strict pool isolation: never fall back to wrong printer when explicit pool is configured
   assert.match(bal, /if \(configuredPool\.length > 0 && validPool\.length === 0\) return null;/);
@@ -501,7 +504,7 @@ test("Color and B&W printer routing configuration strictly routes customer print
 
 test("Active subscription plan max_printers limit is enforced across API, agent-poll fallback, and shop portal UI", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
 
   // branch-update-settings enforces tenant-wide unique assigned printers <= plan.max_printers
   assert.match(api, /PRINTER_LIMIT_REACHED/);
@@ -521,7 +524,7 @@ test("Active subscription plan max_printers limit is enforced across API, agent-
 
 test("Counter and Reports page enforces branch RBAC, aggregates IST sales/pages/payments, and exports safe CSV & PDF", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
 
   // API action & RBAC scoping + safe column select
   assert.match(api, /if \(action === "shop-reports"\)/);
@@ -554,7 +557,7 @@ test("Counter and Reports page enforces branch RBAC, aggregates IST sales/pages/
 
 test("Walk-in Quick Billing, 1-tap WhatsApp receipts, and Customer Portal EN/Hindi toggle work end-to-end", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
 
   // Quick Bill API: RBAC, integer-paise server calculation, atomic payment RPC, idempotency
@@ -585,7 +588,7 @@ test("Walk-in Quick Billing, 1-tap WhatsApp receipts, and Customer Portal EN/Hin
 
 test("Thermal/GST Receipt printing, optional GSTIN, Z-Report WhatsApp share, and Customer privacy countdown work end-to-end", () => {
   const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
-  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const shop = readShopPortal();
   const cust = readFileSync("apps/customer-portal/index.html", "utf8");
 
   // API exposes real file expiry/deletion fields and lets owner save tax_id (GSTIN)
