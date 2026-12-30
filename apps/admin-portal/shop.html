@@ -184,6 +184,21 @@
     .qb-done .tok{font-size:26px;font-weight:900;color:var(--ok);letter-spacing:.03em;margin:4px 0}
     .qb-home-tile{flex-direction:row!important;align-items:center!important;text-align:left!important;min-height:0!important;padding:11px 12px!important;gap:9px!important;background:linear-gradient(135deg,#eff6ff 0%,#ecfdf5 100%);border-color:#93c5fd}
     html[data-theme="dark"] .qb-home-tile{background:linear-gradient(135deg,rgba(14,165,233,.16) 0%,rgba(22,163,74,.14) 100%);border-color:rgba(56,189,248,.38)}
+    .rcpt-preview-wrap{background:#e2e8f0;padding:14px;border-radius:14px;display:flex;justify-content:center;overflow-x:auto;margin:10px 0}
+    html[data-theme="dark"] .rcpt-preview-wrap{background:#0b1220}
+    .rcpt-paper{background:#fff!important;color:#0f172a!important;border:1px solid #cbd5e1;border-radius:4px;padding:14px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.14);width:302px;max-width:100%}
+    .rcpt-paper.w-58{width:220px;font-size:10.5px;padding:10px 9px}
+    .rcpt-paper.w-80{width:302px;font-size:12px;padding:14px 12px}
+    .rcpt-paper.w-a4{width:100%;max-width:620px;font-family:"Inter",system-ui,sans-serif;font-size:13px;padding:22px 24px}
+    .rcpt-center{text-align:center}
+    .rcpt-hr{border:0;border-top:1px dashed #94a3b8;margin:8px 0}
+    .rcpt-kv{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+    .rcpt-tok{font-size:18px;font-weight:900;letter-spacing:.04em;margin:3px 0}
+    .rcpt-logo{width:40px;height:40px;object-fit:cover;border-radius:8px;margin:0 auto 4px;display:block}
+    .rcpt-paper.w-a4 .rcpt-logo{width:54px;height:54px}
+    .rcpt-paper table{width:100%;border-collapse:collapse;margin:6px 0;font-size:inherit}
+    .rcpt-paper th,.rcpt-paper td{padding:4px 0;border-bottom:1px dashed #cbd5e1;text-align:left;vertical-align:top}
+    .rcpt-paper th:last-child,.rcpt-paper td:last-child{text-align:right;white-space:nowrap}
     .btn.danger{background:#fff;color:#b91c1c;border-color:var(--err-line)}
     .btn.danger:hover{background:var(--err-bg)}
     .btn.danger-solid{background:#dc2626;color:#fff}
@@ -483,9 +498,18 @@
 
     @media print{
       html,body,html[data-theme="dark"]{background:#fff!important;color:#0f172a!important;--surface:#fff;--surface-2:#f8fafc;--ink:#0f172a;--ink-2:#334155;--mut:#64748b;--line:#e2e8f0}
-      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,#qb-modal,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff,#tab-reports{display:none!important}
+      header,#shop-home,#shop-back-bar,#toast,#job-pop-wrap,#qb-modal,#rcpt-modal,.no-print,#auth-screen,#onboarding-screen,#tab-queue,#tab-agent,#tab-settings,#tab-billing,#tab-tools,#tab-updates,#tab-counters,#tab-staff,#tab-reports{display:none!important}
       #tab-qr{display:block!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
       #tab-qr .panel-pad{padding:0!important}
+      body.printing-receipt #tab-qr,body.printing-receipt #tab-reports{display:none!important}
+      body.printing-receipt #rcpt-modal{display:block!important;position:static!important;inset:auto!important;background:#fff!important;padding:0!important;backdrop-filter:none!important}
+      body.printing-receipt #rcpt-modal .qb-modal{border:0!important;box-shadow:none!important;padding:0!important;max-width:none!important;max-height:none!important;overflow:visible!important}
+      body.printing-receipt #rcpt-modal .qb-head,body.printing-receipt #rcpt-modal .rcpt-ctl{display:none!important}
+      body.printing-receipt .rcpt-preview-wrap{background:#fff!important;padding:0!important;margin:0!important}
+      body.printing-receipt .rcpt-paper{border:0!important;box-shadow:none!important;margin:0 auto!important}
+      body.printing-receipt .rcpt-paper.w-58{width:54mm!important;padding:2mm!important}
+      body.printing-receipt .rcpt-paper.w-80{width:76mm!important;padding:3mm!important}
+      body.printing-receipt .rcpt-paper.w-a4{width:190mm!important;max-width:190mm!important;padding:8mm!important}
       body.printing-report #tab-qr{display:none!important}
       body.printing-report #tab-reports{display:block!important;border:0!important;box-shadow:none!important;margin:0!important}
       body.printing-report #tab-reports .rep-filters,body.printing-report #tab-reports .rep-ledger-acts,body.printing-report #tab-reports .card-list.resp{display:none!important}
@@ -926,6 +950,7 @@
             </div>
             <div class="row" style="gap:6px">
               <button type="button" class="btn sm" id="rep-qb-btn">🧾 + Quick Bill</button>
+              <button type="button" class="btn wa sm" id="rep-zrep-btn">💬 Z-Report</button>
               <button type="button" class="btn sec sm" id="rep-csv-btn">⬇ CSV</button>
               <button type="button" class="btn ok sm" id="rep-print-btn">🖨 Print / PDF</button>
             </div>
@@ -1123,6 +1148,10 @@
                 </div>
               </div>
               <div class="mut" id="s-upi-owner-note" style="font-size:11.5px;margin-top:6px">Leave UPI ID blank if you only want cash/manual counter payments.</div>
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+                <label for="s-gstin" style="margin-top:0">GSTIN / Tax ID (optional — printed on receipts)</label>
+                <input id="s-gstin" type="text" maxlength="20" placeholder="e.g. 27ABCDE1234F1Z5" autocomplete="off" style="text-transform:uppercase">
+              </div>
             </div>
             <div class="sub-card" style="margin-top:12px" id="s-printer-routing-card">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
@@ -1233,11 +1262,32 @@
           <div class="tok" id="qb-done-tok">—</div>
           <div id="qb-done-meta" style="font-size:13px;color:var(--ink-2)"></div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
-            <a class="btn wa" id="qb-done-wa" href="#" target="_blank" rel="noopener">💬 Send WhatsApp Receipt</a>
+            <button type="button" class="btn ok" id="qb-done-rcpt">🖨 Print Bill</button>
+            <a class="btn wa" id="qb-done-wa" href="#" target="_blank" rel="noopener">💬 WhatsApp</a>
             <button type="button" class="btn" id="qb-new-btn">+ New Bill</button>
             <button type="button" class="btn sec" id="qb-done-close">Done</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="rcpt-modal" class="qb-bg hidden" role="dialog" aria-modal="true" aria-labelledby="rcpt-title">
+    <div class="qb-modal" style="max-width:660px">
+      <div class="qb-head">
+        <h3 id="rcpt-title">🧾 Print Receipt / GST Bill</h3>
+        <button type="button" class="btn sec sm icon" id="rcpt-close" aria-label="Close">✕</button>
+      </div>
+      <div class="rcpt-ctl" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="chips" id="rcpt-widths">
+          <button type="button" class="chip" data-rw="58">58mm Thermal</button>
+          <button type="button" class="chip active" data-rw="80">80mm Thermal</button>
+          <button type="button" class="chip" data-rw="a4">A4 Bill</button>
+        </div>
+        <button type="button" class="btn ok sm" id="rcpt-print-btn">🖨 Print / Save PDF</button>
+      </div>
+      <div class="rcpt-preview-wrap">
+        <div class="rcpt-paper w-80" id="rcpt-paper"></div>
       </div>
     </div>
   </div>
@@ -1774,6 +1824,10 @@
         const ownerEditable = isOwner();
         $("s-upi-id").disabled = !ownerEditable;
         $("s-upi-name").disabled = !ownerEditable;
+        if ($("s-gstin")) {
+          $("s-gstin").value = t.tax_id || "";
+          $("s-gstin").disabled = !ownerEditable;
+        }
         $("s-upi-owner-note").textContent = ownerEditable
           ? "Leave UPI ID blank if you only want cash/manual counter payments."
           : "Only the Shop Owner can change the shop UPI ID and payee name.";
@@ -1838,6 +1892,7 @@
              <button type="button" class="btn ${claimed ? "upi-confirm" : "ok"} sm" onclick="window.__payJob('${esc(o.id)}',${due},'UPI')">${claimed ? "✓ Confirm UPI" : "UPI"}</button>` : "") +
         (o.status === "AWAITING_PAYMENT" ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-approve','${esc(o.id)}')">Print</button>` : "") +
         (o.status === "FAILED" || o.reconcile_required ? `<button type="button" class="btn sm" onclick="window.__jobAct('job-retry','${esc(o.id)}')">Retry</button>` : "") +
+        (o.status !== "CANCELLED" ? `<button type="button" class="btn sec sm" onclick="window.__openOrderReceipt('${esc(o.id)}')" title="Print 58mm / 80mm / A4 Receipt">🧾 Bill</button>` : "") +
         (o.status !== "CANCELLED" ? `<a class="btn wa sm" href="${esc(buildOrderWaUrl(o))}" target="_blank" rel="noopener" title="Send WhatsApp update / receipt">💬 WA</a>` : "") +
         (!["COMPLETED","CANCELLED","COLLECTED"].includes(o.status) ? `<button type="button" class="btn danger sm" onclick="window.__jobAct('job-cancel','${esc(o.id)}')">Cancel</button>` : "")
       );
@@ -2572,11 +2627,13 @@
         if (isOwner() && $("s-upi-id")) {
           const upiIdVal = $("s-upi-id").value.trim();
           const upiNameVal = $("s-upi-name").value.trim();
+          const gstVal = ($("s-gstin")?.value || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
           if (upiIdVal && !/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(upiIdVal)) {
             return toast("Enter a valid UPI ID (example: myshop@okaxis).", "err");
           }
           payload.upi_id = upiIdVal || null;
           payload.upi_payee_name = upiNameVal || null;
+          payload.tax_id = gstVal || null;
         }
         if (pendingLogoUrl !== undefined) payload.logo_url = pendingLogoUrl;
         const res = await callFn("branch-update-settings", payload);
@@ -2587,6 +2644,7 @@
         if (isOwner() && $("s-upi-id")) {
           activeTenant.upi_id = payload.upi_id;
           activeTenant.upi_payee_name = payload.upi_payee_name;
+          activeTenant.tax_id = payload.tax_id;
         }
         if (pendingLogoUrl !== undefined) {
           activeTenant.logo_path = pendingLogoUrl;
@@ -3094,7 +3152,7 @@
         const spec = `${o.paper_size} · ${o.is_color ? "Color" : "B&W"} · ${o.page_count}p×${o.copies}${o.is_duplex ? " · 2S" : ""}`;
         return `<tr>
           <td style="white-space:nowrap;font-size:12px">${esc(dt)}</td>
-          <td><b>${esc(o.token_number)}</b></td>
+          <td><b>${esc(o.token_number)}</b>${o.status !== "CANCELLED" ? `<div style="margin-top:2px"><button type="button" class="btn sec sm" style="padding:2px 6px;font-size:10.5px" onclick="window.__openOrderReceipt('${esc(o.id)}')">🧾 Bill</button></div>` : ""}</td>
           <td style="font-size:12px">${esc(o.branch_name)}</td>
           <td><div style="font-weight:600;font-size:12.5px">${esc(o.customer_name)}</div><div class="mut" style="font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.file_name)}</div></td>
           <td style="font-size:12px;white-space:nowrap">${esc(spec)}</td>
@@ -3114,9 +3172,9 @@
           </div>
           <div style="font-size:12.5px"><b>${esc(o.customer_name)}</b> · ${esc(o.file_name)}</div>
           <div class="mut" style="font-size:11.5px;margin-top:2px">${esc(spec)} · ${esc(o.payment_method)}</div>
-          <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums">
-            <span>Total: <b>${fmt(o.total_paise)}</b></span>
-            <span style="color:${o.payment_status === "PAID" ? "var(--ok)" : "var(--warn)"};font-weight:700">Paid: ${fmt(o.paid_paise)}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums">
+            <span>Total: <b>${fmt(o.total_paise)}</b> · <span style="color:${o.payment_status === "PAID" ? "var(--ok)" : "var(--warn)"};font-weight:700">Paid: ${fmt(o.paid_paise)}</span></span>
+            ${o.status !== "CANCELLED" ? `<button type="button" class="btn sec sm" style="padding:3px 8px;font-size:11px" onclick="window.__openOrderReceipt('${esc(o.id)}')">🧾 Bill</button>` : ""}
           </div>
         </div>`;
       }).join("");
@@ -3292,6 +3350,40 @@
       window.print();
       setTimeout(cleanup, 1500);
     }
+    function shareZReportWa() {
+      const d = lastReportData;
+      if (!d) { toast("Generate a report first.", "warn"); return; }
+      const s = d.summary || {};
+      const r = d.range || {};
+      const pm = d.payments_by_method || {};
+      const shopTitle = (typeof activeTenant !== "undefined" && activeTenant?.name) ? activeTenant.name : "PrintSetu Shop";
+      const ctrLabel = r.scoped_branch_id
+        ? ((d.counters || []).find((b) => String(b.id) === String(r.scoped_branch_id))?.name || "Counter")
+        : "All Counters";
+      const lines = [
+        `*${shopTitle} — Z-Report*`,
+        `Period: ${r.from_date} to ${r.to_date} (IST)`,
+        `Counter: ${ctrLabel}`,
+        `───────────────`,
+        `Jobs: *${s.orders_total || 0}* (${s.orders_completed || 0} done · ${s.orders_cancelled || 0} cancelled)`,
+        `Pages: *${s.total_pages || 0}* (${s.bw_pages || 0} B&W · ${s.color_pages || 0} Color)`,
+        `───────────────`,
+        `UPI Direct: ${fmt(pm.UPI?.amount_paise || 0)} (${pm.UPI?.count || 0})`,
+        `Cash: ${fmt(pm.CASH?.amount_paise || 0)} (${pm.CASH?.count || 0})`,
+        pm.ONLINE?.amount_paise ? `Online: ${fmt(pm.ONLINE.amount_paise)} (${pm.ONLINE.count || 0})` : "",
+        `Pending Due: ${fmt(s.revenue_unpaid_paise || 0)}`,
+        `───────────────`,
+        `*Total Collected: ${fmt(s.revenue_collected_paise || 0)}*`,
+        `Total Billed: ${fmt(s.revenue_billed_paise || 0)}`,
+        s.avg_order_paise ? `Avg Order: ${fmt(s.avg_order_paise)}` : "",
+      ].filter(Boolean);
+      const digitsRaw = String(activeTenant?.contact_phone || "").replace(/\D/g, "");
+      const phone = digitsRaw.length === 10 ? "91" + digitsRaw : (digitsRaw.length >= 11 ? digitsRaw : "");
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`
+        : `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+      window.open(url, "_blank", "noopener");
+    }
     document.querySelectorAll("#rep-presets .chip").forEach((c) => {
       c.onclick = () => { applyReportPreset(c.dataset.preset); loadShopReports(); };
     });
@@ -3304,6 +3396,7 @@
     if ($("rep-pay-filter")) $("rep-pay-filter").onchange = renderReportLedger;
     if ($("rep-csv-btn")) $("rep-csv-btn").onclick = downloadReportCsv;
     if ($("rep-print-btn")) $("rep-print-btn").onclick = printReportPdf;
+    if ($("rep-zrep-btn")) $("rep-zrep-btn").onclick = shareZReportWa;
     if ($("br-open-reports")) $("br-open-reports").onclick = () => openShopFeature("reports");
 
     const SHOP_FEAT_TITLES = {
@@ -3457,6 +3550,7 @@
             idempotency_key: qbIdempKey,
           });
           const ord = res.order || {};
+          lastQuickBillOrder = ord;
           $("qb-done-tok").textContent = ord.token_number || "Saved";
           $("qb-done-meta").innerHTML = `<b>${esc(serviceLabel)}</b> · ${qty}× · <b>${fmt(ord.total_paise)}</b> (${esc(payMethod === "UNPAID" ? "Unpaid / Credit" : "Paid " + payMethod)})`;
           if ($("qb-done-wa")) $("qb-done-wa").href = buildOrderWaUrl(ord);
@@ -3480,11 +3574,116 @@
     if ($("qb-new-btn")) $("qb-new-btn").onclick = resetQuickBillForm;
     if ($("qb-modal")) $("qb-modal").addEventListener("click", (e) => { if (e.target === $("qb-modal")) closeQuickBill(); });
 
+    // ── Thermal / GST Bill Receipt Printing (58mm / 80mm / A4) ──
+    let lastQuickBillOrder = null;
+    let activeReceiptOrder = null;
+    let rcptWidth = (() => { try { const w = localStorage.getItem("ps-rcpt-w"); return ["58", "80", "a4"].includes(w) ? w : "80"; } catch { return "80"; } })();
+    function setReceiptWidth(w) {
+      rcptWidth = ["58", "80", "a4"].includes(w) ? w : "80";
+      try { localStorage.setItem("ps-rcpt-w", rcptWidth); } catch {}
+      const paper = $("rcpt-paper");
+      if (paper) paper.className = `rcpt-paper w-${rcptWidth}`;
+      document.querySelectorAll("#rcpt-widths .chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.rw === rcptWidth);
+      });
+    }
+    function openReceiptModal(o) {
+      if (!o) return;
+      activeReceiptOrder = o;
+      const shopName = activeTenant?.name || "PrintSetu Shop";
+      const shopAddr = activeTenant?.address || "";
+      const shopPhone = activeTenant?.contact_phone || "";
+      const gstin = activeTenant?.tax_id || "";
+      const logoUrl = activeTenant?.logo_path || "";
+      const ctrName = o.branch_name || activeBranch?.name || "Main Counter";
+      const dtStr = o.created_at ? new Date(o.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : new Date().toLocaleString("en-IN");
+      const qty = Math.max(1, Number(o.page_count || 1)) * Math.max(1, Number(o.copies || 1));
+      const totalP = Math.max(0, Math.round(Number(o.total_paise || 0)));
+      const paidP = Math.max(0, Math.round(Number(o.paid_paise || 0)));
+      const discP = Math.max(0, Math.round(Number(o.discount_paise || 0)));
+      const taxP = Math.max(0, Math.round(Number(o.tax_paise || 0)));
+      const subP = Math.max(0, Math.round(Number(o.subtotal_paise || (totalP + discP - taxP))));
+      const dueP = Math.max(0, totalP - paidP);
+      const spec = `${o.paper_size || "A4"} · ${o.is_color ? "Color" : "B&W"}${o.is_duplex ? " · Duplex" : ""} · ${Math.max(1, Number(o.page_count || 1))}p×${Math.max(1, Number(o.copies || 1))}`;
+      const payLabel = o.payment_status === "PAID" ? "PAID" : (paidP > 0 ? "PARTIAL" : "UNPAID");
+      const methodLabel = o.payment_method && o.payment_method !== "—" ? ` (${o.payment_method})` : "";
+
+      setReceiptWidth(rcptWidth);
+      $("rcpt-paper").innerHTML = `
+        <div class="rcpt-center">
+          ${logoUrl ? `<img class="rcpt-logo" src="${esc(logoUrl)}" alt="">` : ""}
+          <div style="font-size:1.15em;font-weight:900">${esc(shopName)}</div>
+          ${shopAddr ? `<div>${esc(shopAddr)}</div>` : ""}
+          ${shopPhone ? `<div>Ph: ${esc(shopPhone)}</div>` : ""}
+          ${gstin ? `<div><b>GSTIN: ${esc(gstin)}</b></div>` : ""}
+          <hr class="rcpt-hr">
+          <div style="font-weight:700;text-transform:uppercase;font-size:.9em">${gstin ? "Tax Invoice / Print Receipt" : "Print Receipt"}</div>
+          <div class="rcpt-tok">${esc(o.token_number || "—")}</div>
+        </div>
+        <div class="rcpt-kv"><span>Date:</span><span>${esc(dtStr)}</span></div>
+        <div class="rcpt-kv"><span>Counter:</span><span>${esc(ctrName)}</span></div>
+        <div class="rcpt-kv"><span>Customer:</span><span>${esc(o.customer_name || "Walk-in")}</span></div>
+        <hr class="rcpt-hr">
+        <table>
+          <thead><tr><th>Item / Spec</th><th>Amt</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>${esc(o.file_name || "Print Job")}</b><br><span style="color:#475569">${esc(spec)}</span></td>
+              <td>${esc(fmt(subP))}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="rcpt-kv"><span>Subtotal (${qty} pg)</span><span>${esc(fmt(subP))}</span></div>
+        ${discP > 0 ? `<div class="rcpt-kv"><span>Discount</span><span>-${esc(fmt(discP))}</span></div>` : ""}
+        ${taxP > 0 ? `<div class="rcpt-kv"><span>GST / Tax</span><span>${esc(fmt(taxP))}</span></div>` : ""}
+        <hr class="rcpt-hr">
+        <div class="rcpt-kv" style="font-size:1.18em;font-weight:900"><span>TOTAL</span><span>${esc(fmt(totalP))}</span></div>
+        <div class="rcpt-kv"><span>Paid${esc(methodLabel)}</span><span>${esc(fmt(paidP))}</span></div>
+        ${dueP > 0 ? `<div class="rcpt-kv" style="font-weight:800"><span>Balance Due</span><span>${esc(fmt(dueP))}</span></div>` : ""}
+        <div class="rcpt-center" style="margin-top:8px;font-weight:800">STATUS: ${esc(payLabel)}</div>
+        <hr class="rcpt-hr">
+        <div class="rcpt-center" style="font-size:.88em;color:#475569">
+          Thank you for printing with us!<br>
+          ${activeTenant?.upi_id ? `UPI: ${esc(activeTenant.upi_id)}<br>` : ""}
+          Powered by PrintSetu
+        </div>`;
+      $("rcpt-modal")?.classList.remove("hidden");
+    }
+    function closeReceiptModal() {
+      $("rcpt-modal")?.classList.add("hidden");
+      activeReceiptOrder = null;
+    }
+    function printReceiptPaper() {
+      if (!activeReceiptOrder) return;
+      document.body.classList.add("printing-receipt");
+      const cleanup = () => document.body.classList.remove("printing-receipt");
+      window.addEventListener("afterprint", cleanup, { once: true });
+      window.print();
+      setTimeout(cleanup, 1500);
+    }
+    window.__openOrderReceipt = (id) => {
+      const o = ordersCache.find((x) => String(x.id) === String(id))
+        || (lastReportData?.orders || []).find((x) => String(x.id) === String(id));
+      if (o) openReceiptModal(o);
+      else toast("Order details not loaded yet.", "warn");
+    };
+    if ($("qb-done-rcpt")) $("qb-done-rcpt").onclick = () => { if (lastQuickBillOrder) openReceiptModal(lastQuickBillOrder); };
+    if ($("rcpt-close")) $("rcpt-close").onclick = closeReceiptModal;
+    if ($("rcpt-print-btn")) $("rcpt-print-btn").onclick = printReceiptPaper;
+    if ($("rcpt-modal")) $("rcpt-modal").addEventListener("click", (e) => { if (e.target === $("rcpt-modal")) closeReceiptModal(); });
+    document.querySelectorAll("#rcpt-widths .chip").forEach((c) => {
+      c.onclick = () => setReceiptWidth(c.dataset.rw);
+    });
+
     window.__printsetuHandleBack = () => {
       const rm = document.getElementById("ps-relaunch-modal");
       if (rm) {
         const lb = document.getElementById("ps-rl-later");
         if (lb) lb.click(); else rm.remove();
+        return true;
+      }
+      if ($("rcpt-modal") && !$("rcpt-modal").classList.contains("hidden")) {
+        closeReceiptModal();
         return true;
       }
       if ($("qb-modal") && !$("qb-modal").classList.contains("hidden")) {

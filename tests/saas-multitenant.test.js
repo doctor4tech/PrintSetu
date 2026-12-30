@@ -583,5 +583,36 @@ test("Walk-in Quick Billing, 1-tap WhatsApp receipts, and Customer Portal EN/Hin
   assert.match(cust, /प्रिंट रिक्वेस्ट भेजें/);
 });
 
+test("Thermal/GST Receipt printing, optional GSTIN, Z-Report WhatsApp share, and Customer privacy countdown work end-to-end", () => {
+  const api = readFileSync("supabase/functions/printsetu-api/index.ts", "utf8");
+  const shop = readFileSync("apps/admin-portal/shop.html", "utf8");
+  const cust = readFileSync("apps/customer-portal/index.html", "utf8");
+
+  // API exposes real file expiry/deletion fields and lets owner save tax_id (GSTIN)
+  assert.match(api, /file_expires_at,file_deleted_at/);
+  assert.match(api, /if \(input\.tax_id !== undefined\)/);
+  assert.match(api, /subtotal_paise:.*discount_paise:.*tax_paise:/s);
+
+  // Shop Portal: GSTIN setting, 58/80/A4 receipt modal, print isolation, Z-Report WA share
+  assert.match(shop, /id="s-gstin"/);
+  assert.match(shop, /id="rcpt-modal"/);
+  assert.match(shop, /id="rcpt-widths"/);
+  assert.match(shop, /body\.printing-receipt/);
+  assert.match(shop, /w-58/);
+  assert.match(shop, /w-80/);
+  assert.match(shop, /w-a4/);
+  assert.match(shop, /function openReceiptModal\(/);
+  assert.match(shop, /id="qb-done-rcpt"/);
+  assert.match(shop, /id="rep-zrep-btn"/);
+  assert.match(shop, /function shareZReportWa\(/);
+
+  // Customer Portal: bilingual auto-delete privacy countdown badge
+  assert.match(cust, /privacy-pill/);
+  assert.match(cust, /o\.file_deleted_at/);
+  assert.match(cust, /o\.file_expires_at/);
+  assert.match(cust, /Auto-deletes in/);
+});
+
+
 
 

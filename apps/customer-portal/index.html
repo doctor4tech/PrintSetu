@@ -168,6 +168,10 @@
     .upi-claim-row input{flex:1;min-width:0;padding:8px 10px;font-size:13px;border:1px solid #cbd5e1;border-radius:8px;margin:0}
     .upi-claimed-banner{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:9px 10px;font-size:12.5px;margin-top:8px;text-align:left;line-height:1.4}
     .upi-paid-pill{display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:#dcfce7;border:1px solid #86efac;color:#15803d;font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px}
+    .privacy-pill{display:inline-flex;align-items:center;gap:5px;margin-top:10px;background:#f0f9ff;border:1px solid #bae6fd;color:#0369a1;font-weight:700;font-size:11.5px;padding:4px 11px;border-radius:999px}
+    .privacy-pill.deleted{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+    html[data-theme="dark"] .privacy-pill{background:rgba(14,165,233,.16);border-color:rgba(56,189,248,.35);color:#7dd3fc}
+    html[data-theme="dark"] .privacy-pill.deleted{background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.35);color:#6ee7b7}
   </style>
 </head>
 <body>
@@ -899,6 +903,27 @@
           ` : ""}
         </div>` : (isPaid ? `<div class="upi-paid-pill">✓ Payment Verified (${esc(fmt(totalPaise))})</div>` : "");
 
+      const isHi = (typeof custLang !== "undefined" && custLang === "hi");
+      let privacyBadgeHtml = "";
+      if (o.file_deleted_at) {
+        privacyBadgeHtml = `<div class="privacy-pill deleted">🔒 ${isHi ? "फ़ाइल सर्वर से हटाई जा चुकी है" : "File deleted from server"}</div>`;
+      } else if (o.file_expires_at) {
+        const msLeft = Date.parse(o.file_expires_at) - Date.now();
+        if (msLeft > 0) {
+          const mins = Math.ceil(msLeft / 60000);
+          const lbl = mins >= 60
+            ? `${Math.floor(mins / 60)}${isHi ? " घंटे" : "h"}${mins % 60 ? ` ${mins % 60}${isHi ? " मि." : "m"}` : ""}`
+            : `${mins}${isHi ? " मिनट" : " min"}`;
+          privacyBadgeHtml = `<div class="privacy-pill">🔒 ${isHi ? `प्रिंट के बाद ${esc(lbl)} में अपने-आप हटेगी` : `Auto-deletes in ${esc(lbl)}`}</div>`;
+        } else {
+          privacyBadgeHtml = `<div class="privacy-pill">🔒 ${isHi ? "जल्द ही सर्वर से अपने-आप हटेगी" : "Queued for automatic deletion"}</div>`;
+        }
+      } else if (isDone) {
+        privacyBadgeHtml = `<div class="privacy-pill deleted">🔒 ${isHi ? "प्रिंट पूरा — फ़ाइल सुरक्षित रूप से हटेगी" : "Auto-deleted after printing"}</div>`;
+      } else {
+        privacyBadgeHtml = `<div class="privacy-pill">🔒 ${isHi ? "निजी · प्रिंट के बाद अपने-आप हटेगी" : "Private · Auto-deleted after printing"}</div>`;
+      }
+
       container.innerHTML = `
         <div class="${cls}">
           <div class="tok-label">Your Print Token</div>
@@ -912,6 +937,7 @@
             <div class="${sCls(2)}">Printing</div>
             <div class="${sCls(3)}">Completed</div>
           </div>
+          ${privacyBadgeHtml}
           ${upiHtml}
           ${trackingToken ? `<div class="mut" style="margin-top:8px">Tracking: <code style="font-size:11px;word-break:break-all">${esc(trackingToken)}</code></div>` : ""}
           ${isDone && !o.rating && trackingToken ? `<div style="margin-top:12px" id="rateBox"><span class="mut">Rate your print:</span><div id="stars" style="font-size:28px;letter-spacing:5px;cursor:pointer">${[1,2,3,4,5].map((n) => `<span data-n="${n}" style="opacity:.35">★</span>`).join("")}</div></div>` : ""}

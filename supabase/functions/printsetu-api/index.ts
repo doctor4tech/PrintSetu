@@ -547,7 +547,7 @@ Deno.serve(async (req) => {
     if (action === "track-status") {
       const hash = await sha256Hex(String(input.tracking_token || ""));
       const { data: order } = await admin.from("ps_orders")
-        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id,tracking_expires_at,customer_upi_ref,customer_paid_claimed_at")
+        .select("id,token_number,status,payment_status,total_paise,page_count,copies,paper_size,is_color,is_duplex,rating,created_at,branch_id,tenant_id,tracking_expires_at,file_expires_at,file_deleted_at,customer_upi_ref,customer_paid_claimed_at")
         .eq("tracking_token_hash", hash).maybeSingle();
       if (!order) return json({ error: "Order not found." }, 404);
       if (isTrackingExpired(order)) return json({ error: "Tracking link has expired." }, 410);
@@ -1202,6 +1202,10 @@ Deno.serve(async (req) => {
           const rawName = input.upi_payee_name === null ? "" : String(input.upi_payee_name).trim().slice(0, 60);
           tenantPatch.upi_payee_name = rawName || null;
         }
+        if (input.tax_id !== undefined) {
+          const rawTax = input.tax_id === null ? "" : String(input.tax_id).trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+          tenantPatch.tax_id = rawTax || null;
+        }
         if (input.logo_url === null || input.logo_url === "") {
           tenantPatch.logo_path = null;
         } else if (typeof input.logo_url === "string") {
@@ -1591,6 +1595,9 @@ Deno.serve(async (req) => {
           is_duplex: Boolean(o.is_duplex),
           page_count: Math.max(1, Number(o.page_count || 1)),
           copies: Math.max(1, Number(o.copies || 1)),
+          subtotal_paise: Math.max(0, Math.round(Number(o.subtotal_paise || 0))),
+          discount_paise: Math.max(0, Math.round(Number(o.discount_paise || 0))),
+          tax_paise: Math.max(0, Math.round(Number(o.tax_paise || 0))),
           total_paise: Math.max(0, Math.round(Number(o.total_paise || 0))),
           paid_paise: Math.max(0, Math.round(Number(o.paid_paise || 0))),
           payment_status: o.payment_status,
