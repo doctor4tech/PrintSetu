@@ -107,7 +107,7 @@ test("Unified dark mode, zero-FOUC loader, light print output, and compact mobil
   assert.match(shop, /@media print\{\s*html,body,html\[data-theme="dark"\]\{background:#fff!important/);
   assert.match(shop, /#home-pr-route-summary\{flex-wrap:nowrap!important;overflow-x:auto!important/);
   assert.match(cust, /\.upi-qr-box.*background:#fff!important/);
-  assert.match(sw, /printsetu-customer-v13/);
+  assert.match(sw, /printsetu-customer-v14/);
 });
 
 

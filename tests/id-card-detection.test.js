@@ -199,6 +199,22 @@ test("ID card v2 detector accurately finds all 4 corners & orientation across re
       orient: "landscape",
       maxErr: 8,
     },
+    {
+      name: "Portrait pastel gradient ID card on multi-color woven carpet",
+      w: 240, h: 420,
+      quad: makeRotatedQuad(112, 248, 108, 172, -1),
+      cardBase: [204, 198, 206],
+      accent: [215, 165, 155],
+      accent2: [140, 202, 185],
+      bgFn: (x, y) => {
+        const weave = Math.sin(x * 1.1 + y * 0.35) * Math.cos(y * 1.05 - x * 0.25) * 28;
+        if (y < 140 && x > 140) return [218 + weave, 148 + weave * 0.7, 192 + weave * 0.8];
+        if (y < 230) return [178 + weave, 156 + weave * 0.8, 72 + weave * 0.4];
+        return [122 + weave, 86 + weave * 0.7, 56 + weave * 0.4];
+      },
+      orient: "portrait",
+      maxErr: 12,
+    },
   ];
 
   const report = [];

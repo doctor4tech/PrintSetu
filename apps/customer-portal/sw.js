@@ -1,4 +1,4 @@
-const CACHE = "printsetu-customer-v13";
+const CACHE = "printsetu-customer-v14";
 const ASSETS = [
   "./",
   "./manifest.webmanifest",

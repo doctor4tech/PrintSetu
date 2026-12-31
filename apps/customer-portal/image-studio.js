@@ -1032,8 +1032,32 @@
       acc += gHist[v];
       if (acc >= gCnt * 0.85) { gP85 = v; break; }
     }
+    // Local structure-tensor orientation coherence (0..1):
+    // Straight card borders score ~0.70-0.99 even on noisy woven carpets; chaotic weave scores ~0.05-0.35.
+    const jxxRaw = new Float32Array(n);
+    const jyyRaw = new Float32Array(n);
+    const jxyRaw = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = gx[i], b2 = gy[i];
+      jxxRaw[i] = a * a;
+      jyyRaw[i] = b2 * b2;
+      jxyRaw[i] = a * b2;
+    }
+    const cohRad = Math.max(2, Math.min(4, Math.round(Math.min(w, h) / 72)));
+    const jxx = blurPlane(jxxRaw, w, h, cohRad);
+    const jyy = blurPlane(jyyRaw, w, h, cohRad);
+    const jxy = blurPlane(jxyRaw, w, h, cohRad);
+    const coh = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const tr = jxx[i] + jyy[i];
+      if (tr < 2) continue;
+      const diff = jxx[i] - jyy[i];
+      const num = Math.hypot(diff, 2 * jxy[i]);
+      coh[i] = num / (tr + 1e-4);
+    }
+
     const edgeThr = Math.max(7, Math.min(28, gP85 * 0.55));
-    return { w, h, n, rgba, L, gx, gy, grad, bg, bgSpread, edgeThr };
+    return { w, h, n, rgba, L, gx, gy, grad, coh, bg, bgSpread, edgeThr };
   }
 
   function _samplePlaneBilinear(plane, w, h, x, y) {
@@ -1193,9 +1217,9 @@
   }
 
   function _findHoughCardQuads(work) {
-    const { w, h, grad, gx, gy } = work;
+    const { w, h, grad, gx, gy, coh } = work;
     const out = [];
-    // Compute 90th-percentile gradient threshold for crisp straight card borders
+    // Compute 84th-percentile gradient threshold; structure-tensor coherence suppresses random texture noise.
     const hist = new Uint32Array(256);
     let total = 0;
     for (let y = 2; y < h - 2; y++) {
@@ -1204,12 +1228,12 @@
         total++;
       }
     }
-    let acc = 0, thr = 20;
+    let acc = 0, thr = 16;
     for (let v = 0; v < 256; v++) {
       acc += hist[v];
-      if (acc >= total * 0.9) { thr = v; break; }
+      if (acc >= total * 0.84) { thr = v; break; }
     }
-    thr = Math.max(10, thr);
+    thr = Math.max(8, thr);
 
     const nTheta = 90; // 2° resolution
     const cosT = new Float32Array(nTheta);
@@ -1224,18 +1248,20 @@
     const nRho = Math.ceil((diag * 2) / rhoStep) + 2;
     const hough = new Float32Array(nTheta * nRho);
 
-    // Vote along the pixel's gradient normal (±4°) to suppress random clutter/text noise!
+    // Vote along the pixel's gradient normal (±2°), weighted by structure-tensor coherence²
+    // so straight card edges dominate over woven carpet / cloth / wood grain!
     const step = Math.max(1, Math.round(Math.max(w, h) / 360));
     for (let y = 2; y < h - 2; y += step) {
       for (let x = 2; x < w - 2; x += step) {
         const i = y * w + x;
         const g = grad[i];
         if (g < thr) continue;
-        // Light local NMS along gradient axis
-        const ang = Math.atan2(gy[i], gx[i]); // 0..pi normal angle
+        const cVal = coh ? coh[i] : 1;
+        if (cVal < 0.4) continue;
+        const ang = Math.atan2(gy[i], gx[i]); // normal angle
         let tDeg = ((ang * 180 / Math.PI) % 180 + 180) % 180;
         const t0 = Math.round(tDeg / 2) % nTheta;
-        const weight = Math.min(4, g / thr);
+        const weight = Math.min(4, g / thr) * cVal * cVal;
         for (let dt = -1; dt <= 1; dt++) {
           const ti = (t0 + dt + nTheta) % nTheta;
           const rho = x * cosT[ti] + y * sinT[ti];
@@ -1245,13 +1271,13 @@
       }
     }
 
-    // Non-maximum suppression to collect top distinct lines
+    // Non-maximum suppression to collect top distinct coherent lines
     const peaks = [];
     for (let ti = 0; ti < nTheta; ti++) {
       const row = ti * nRho;
       for (let ri = 2; ri < nRho - 2; ri++) {
         const v = hough[row + ri];
-        if (v < 14) continue;
+        if (v < 8) continue;
         let isMax = true;
         for (let dt = -2; dt <= 2 && isMax; dt++) {
           const t2 = (ti + dt + nTheta) % nTheta;
@@ -1274,8 +1300,16 @@
       }
     }
     peaks.sort((a, b) => b.v - a.v);
-    const lines = peaks.slice(0, 18);
-    if (lines.length < 4) return out;
+    const lines = peaks.slice(0, 26);
+    // Also add exact image-edge line when a card touches an edge of the photo (e.g., left border)
+    const borderLines = [
+      { angle: 0, nx: 1, ny: 0, c: 0, v: 6 },
+      { angle: 0, nx: 1, ny: 0, c: w - 1, v: 6 },
+      { angle: 90, nx: 0, ny: 1, c: 0, v: 6 },
+      { angle: 90, nx: 0, ny: 1, c: h - 1, v: 6 },
+    ];
+    const allLines = lines.concat(borderLines);
+    if (lines.length < 3) return out;
 
     const minDim = Math.min(w, h);
     const maxDim = Math.max(w, h);
@@ -1287,21 +1321,19 @@
     // Group strong near-parallel line pairs
     const pairs = [];
     for (let i = 0; i < lines.length; i++) {
-      for (let j = i + 1; j < lines.length; j++) {
-        if (angDiff(lines[i].angle, lines[j].angle) > 16) continue;
-        // Compute signed separation at image center
+      for (let j = i + 1; j < allLines.length; j++) {
+        if (angDiff(lines[i].angle, allLines[j].angle) > 16) continue;
         const cx = w / 2, cy = h / 2;
         const d1 = lines[i].nx * cx + lines[i].ny * cy - lines[i].c;
-        const d2 = lines[j].nx * cx + lines[j].ny * cy - lines[j].c;
-        // Re-orient second normal to match first if opposite
-        const dot = lines[i].nx * lines[j].nx + lines[i].ny * lines[j].ny;
+        const d2 = allLines[j].nx * cx + allLines[j].ny * cy - allLines[j].c;
+        const dot = lines[i].nx * allLines[j].nx + lines[i].ny * allLines[j].ny;
         const sep = Math.abs(dot >= 0 ? d1 - d2 : d1 + d2);
         if (sep < minDim * 0.16 || sep > maxDim * 0.96) continue;
-        pairs.push({ a: lines[i], b: lines[j], angle: lines[i].angle, score: lines[i].v + lines[j].v });
+        pairs.push({ a: lines[i], b: allLines[j], angle: lines[i].angle, score: lines[i].v + allLines[j].v });
       }
     }
     pairs.sort((a, b) => b.score - a.score);
-    const topPairs = pairs.slice(0, 12);
+    const topPairs = pairs.slice(0, 22);
 
     const intersect = (l1, l2) => {
       const det = l1.nx * l2.ny - l2.nx * l1.ny;
@@ -1370,7 +1402,7 @@
   }
 
   function _refineQuadToEdges(work, quad, searchFrac = 0.08, maxSearchPx = 36) {
-    const { w, h, gx, gy, grad } = work;
+    const { w, h, gx, gy, coh } = work;
     const ord = orderQuad(quad);
     const lines = [];
     for (let i = 0; i < 4; i++) {
@@ -1380,57 +1412,91 @@
       const tx = (p1[0] - p0[0]) / len, ty = (p1[1] - p0[1]) / len;
       // Outward normal for clockwise quad in screen coordinates
       const nx = ty, ny = -tx;
+      // Keep edges that already sit flush against the photo boundary (e.g. card clipped at x=0)
+      const nearBorder =
+        (p0[0] <= 2 && p1[0] <= 2) ||
+        (p0[0] >= w - 2 && p1[0] >= w - 2) ||
+        (p0[1] <= 2 && p1[1] <= 2) ||
+        (p0[1] >= h - 2 && p1[1] >= h - 2);
+      if (nearBorder) {
+        lines.push({ nx, ny, c: nx * p0[0] + ny * p0[1] });
+        continue;
+      }
       const R = _clamp(Math.round(len * searchFrac), 4, maxSearchPx);
+      const R_out = searchFrac >= 0.06 ? _clamp(Math.round(len * 0.24), R, Math.max(maxSearchPx, 30)) : R;
+      const R_in = searchFrac >= 0.06 ? _clamp(Math.round(len * 0.06), 4, maxSearchPx) : R;
       const hits = [];
       const nSamples = 38;
+      // Compute expected outward luminance polarity (outer - inner) from interior vs far exterior
+      let polVotes = 0, polSum = 0;
+      const Lplane = work.L;
+      for (let k = 0; k < 12; k++) {
+        const t = 0.16 + (k / 11) * 0.68;
+        const bx = p0[0] + (p1[0] - p0[0]) * t;
+        const by = p0[1] + (p1[1] - p0[1]) * t;
+        const oL = _samplePlaneBilinear(Lplane, w, h, bx + nx * 6, by + ny * 6);
+        const iL = _samplePlaneBilinear(Lplane, w, h, bx - nx * 8, by - ny * 8);
+        if (oL && iL) { polSum += (oL - iL); polVotes++; }
+      }
+      const meanPol = polVotes >= 6 ? polSum / polVotes : 0;
+      const wantPol = Math.abs(meanPol) >= 24 ? (meanPol > 0 ? 1 : -1) : 0;
+
       // Skip 12% on each end to avoid rounded CR80 corner arcs skewing straight-line fit
       for (let k = 0; k < nSamples; k++) {
         const t = 0.12 + (k / (nSamples - 1)) * 0.76;
         const bx = p0[0] + (p1[0] - p0[0]) * t;
         const by = p0[1] + (p1[1] - p0[1]) * t;
-        const scores = new Float32Array(R * 2 + 1);
+        const scores = new Float32Array(R_out + R_in + 1);
+        const pols = new Int8Array(R_out + R_in + 1);
         let maxProj = 0, bestS = 0, bestD = 0;
-        for (let d = -R; d <= R; d++) {
+        for (let d = -R_in; d <= R_out; d++) {
           const sx = bx + nx * d, sy = by + ny * d;
           if (sx < 1 || sy < 1 || sx > w - 2 || sy > h - 2) continue;
           const sgx = _samplePlaneBilinear(gx, w, h, sx, sy);
           const sgy = _samplePlaneBilinear(gy, w, h, sx, sy);
-          const proj = Math.abs(sgx * nx + sgy * ny);
-          scores[d + R] = proj;
+          const cVal = coh ? _samplePlaneBilinear(coh, w, h, sx, sy) : 1;
+          const dot = sgx * nx + sgy * ny;
+          const proj = Math.abs(dot) * (0.35 + 0.65 * cVal);
+          scores[d + R_in] = proj;
+          pols[d + R_in] = dot >= 0 ? 1 : -1;
           if (proj > maxProj) maxProj = proj;
         }
-        if (maxProj >= work.edgeThr * 0.75) {
-          // Walk from OUTERMOST (+R, outside card) inward (-R, inside card) to lock onto
-          // the real card boundary instead of internal header bands / text / photo borders!
-          const outerPeakThr = Math.max(work.edgeThr * 0.85, maxProj * 0.42);
+        if (maxProj >= work.edgeThr * 0.65) {
+          // Walk from OUTERMOST (+R_out, outside card) inward (-R_in, inside card) so we lock onto
+          // the real card boundary instead of internal dark text / header bands / QR code!
+          // Ignore peaks with opposite outward polarity so we never jump across a gap onto another object.
+          const outerPeakThr = Math.max(work.edgeThr * 0.72, maxProj * 0.42);
           let foundOuter = false;
-          for (let d = R; d >= -R; d--) {
-            const p = scores[d + R];
+          for (let d = R_out; d >= -R_in; d--) {
+            const idx = d + R_in;
+            const p = scores[idx];
             if (p < outerPeakThr) continue;
-            const l = d > -R ? scores[d + R - 1] : 0;
-            const r = d < R ? scores[d + R + 1] : 0;
+            if (wantPol && d > 3 && pols[idx] !== wantPol) continue;
+            const l = d > -R_in ? scores[idx - 1] : 0;
+            const r = d < R_out ? scores[idx + 1] : 0;
             if (p >= l && p >= r) {
-              // Favor peaks slightly closer to the initial contour if a tiny dust speck sits at +R
-              const prox = Math.exp(-0.5 * (d / Math.max(2, R * 0.85)) ** 2);
-              if (p * (0.4 + 0.6 * prox) >= work.edgeThr * 0.65) {
+              const prox = Math.exp(-0.5 * (d / Math.max(2, R_out * 0.9)) ** 2);
+              if (p * (0.45 + 0.55 * prox) >= work.edgeThr * 0.55) {
                 bestD = d; bestS = p; foundOuter = true;
                 break;
               }
             }
           }
           if (!foundOuter) {
-            for (let d = -R; d <= R; d++) {
-              const prox = Math.exp(-0.5 * (d / Math.max(2, R * 0.7)) ** 2);
-              const sc = scores[d + R] * (0.45 + 0.55 * prox);
+            for (let d = -R_in; d <= R_out; d++) {
+              const idx = d + R_in;
+              if (wantPol && d > 3 && pols[idx] !== wantPol) continue;
+              const prox = Math.exp(-0.5 * (d / Math.max(2, R_out * 0.75)) ** 2);
+              const sc = scores[idx] * (0.45 + 0.55 * prox);
               if (sc > bestS) { bestS = sc; bestD = d; }
             }
           }
-          if (bestS >= work.edgeThr * 0.7) {
+          if (bestS >= work.edgeThr * 0.58) {
             let subD = bestD;
-            if (bestD > -R && bestD < R) {
-              const prevS = scores[bestD + R - 1];
-              const nextS = scores[bestD + R + 1];
-              const curS = scores[bestD + R];
+            if (bestD > -R_in && bestD < R_out) {
+              const prevS = scores[bestD + R_in - 1];
+              const nextS = scores[bestD + R_in + 1];
+              const curS = scores[bestD + R_in];
               const denom = prevS - 2 * curS + nextS;
               if (Math.abs(denom) > 1e-4) {
                 subD += _clamp(0.5 * (prevS - nextS) / denom, -0.5, 0.5);
@@ -1443,13 +1509,14 @@
       if (hits.length >= 10) {
         const fitted = _fitLineTLS(hits);
         if (fitted) {
-          // Guard against wild shifts if a side got grabbed by nearby background edge
           const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
           const shift = Math.abs(fitted.nx * mx + fitted.ny * my - fitted.c);
-          if (shift <= R * 1.15) { lines.push(fitted); continue; }
+          const cosAng = Math.abs(fitted.nx * nx + fitted.ny * ny);
+          const angShiftDeg = Math.acos(_clamp(cosAng, 0, 1)) * 180 / Math.PI;
+          const maxAngShift = searchFrac <= 0.045 ? 6 : 16;
+          if (shift <= R_out * 1.15 && angShiftDeg <= maxAngShift) { lines.push(fitted); continue; }
         }
       }
-      // Keep original edge line if too few reliable hits
       lines.push({ nx, ny, c: nx * p0[0] + ny * p0[1] });
     }
     const newPts = [];
@@ -1465,9 +1532,17 @@
     return refined;
   }
 
+  function _edgeAngDiffDeg(a, b, c, d) {
+    const a1 = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const a2 = Math.atan2(d[1] - c[1], d[0] - c[0]);
+    let diff = Math.abs((a1 - a2) * 180 / Math.PI) % 180;
+    if (diff > 90) diff = 180 - diff;
+    return diff;
+  }
+
   function _scoreCardQuad(work, quad) {
     if (!_isConvexQuad(quad)) return null;
-    const { w, h, rgba, gx, gy, grad, edgeThr } = work;
+    const { w, h, rgba, gx, gy, grad, coh, edgeThr } = work;
     const ord = orderQuad(quad);
     const area = _quadArea(ord);
     const frac = area / (w * h);
@@ -1488,34 +1563,70 @@
     const aspect = Math.max(avgW, avgH) / Math.max(1, Math.min(avgW, avgH));
     if (aspect < 1.18 || aspect > 2.15) return null;
 
-    // 1. Edge alignment, continuity, and inner-vs-outer color contrast along all 4 sides
+    // 1. Edge strength, continuity, coherence, normal alignment, signed consistency, and color contrast
     const sideMeans = [];
     const sideCont = [];
+    const sideCoh = [];
+    const sideAlign = [];
+    const sideSign = [];
     const sideContrast = [];
-    const ringOff = Math.max(3, Math.round(Math.min(avgW, avgH) * 0.045));
+    const sidePol = [];
+    const ringOff = Math.max(3, Math.round(Math.min(avgW, avgH) * 0.05));
+    let flushSides = 0;
+
     for (let i = 0; i < 4; i++) {
       const p0 = ord[i], p1 = ord[(i + 1) % 4];
       const len = _qDist(p0, p1);
       const tx = (p1[0] - p0[0]) / len, ty = (p1[1] - p0[1]) / len;
       const nx = ty, ny = -tx;
+      const isFlush =
+        (p0[0] <= 2 && p1[0] <= 2) ||
+        (p0[0] >= w - 2 && p1[0] >= w - 2) ||
+        (p0[1] <= 2 && p1[1] <= 2) ||
+        (p0[1] >= h - 2 && p1[1] >= h - 2);
+      if (isFlush) {
+        flushSides++;
+        sideMeans.push(edgeThr * 0.95);
+        sideCont.push(0.75);
+        sideCoh.push(0.65);
+        sideAlign.push(0.8);
+        sideSign.push(0.8);
+        sideContrast.push(48);
+        sidePol.push(0);
+        continue;
+      }
       let gSum = 0, gHit = 0, cSum = 0, cCnt = 0;
+      let cohSum = 0, alSum = 0, alCnt = 0, pos = 0, neg = 0;
       const ns = 28;
       for (let k = 0; k < ns; k++) {
         const t = 0.12 + (k / (ns - 1)) * 0.76;
         const bx = p0[0] + (p1[0] - p0[0]) * t;
         const by = p0[1] + (p1[1] - p0[1]) * t;
-        // Take max normal-aligned gradient within ±2px so slight rounding doesn't penalize true edge
-        let localMax = 0;
+        let localMax = 0, bestDot = 0, bestMag = 0, bestCoh = 0;
         for (let d = -2; d <= 2; d++) {
           const sx = bx + nx * d, sy = by + ny * d;
           if (sx < 1 || sy < 1 || sx > w - 2 || sy > h - 2) continue;
           const sgx = _samplePlaneBilinear(gx, w, h, sx, sy);
           const sgy = _samplePlaneBilinear(gy, w, h, sx, sy);
-          const p = Math.abs(sgx * nx + sgy * ny);
-          if (p > localMax) localMax = p;
+          const dot = sgx * nx + sgy * ny;
+          const p = Math.abs(dot);
+          if (p > localMax) {
+            localMax = p;
+            bestDot = dot;
+            bestMag = Math.hypot(sgx, sgy);
+            bestCoh = coh ? _samplePlaneBilinear(coh, w, h, sx, sy) : 1;
+          }
         }
         gSum += localMax;
-        if (localMax >= edgeThr) gHit++;
+        cohSum += bestCoh;
+        if (localMax >= edgeThr * 0.85) {
+          gHit++;
+          if (bestDot > 0) pos++; else neg++;
+        }
+        if (bestMag > 2) {
+          alSum += localMax / bestMag;
+          alCnt++;
+        }
 
         const ix = Math.round(bx - nx * ringOff), iy = Math.round(by - ny * ringOff);
         const ox = Math.round(bx + nx * ringOff), oy = Math.round(by + ny * ringOff);
@@ -1527,63 +1638,133 @@
       }
       sideMeans.push(gSum / ns);
       sideCont.push(gHit / ns);
+      sideCoh.push(cohSum / ns);
+      sideAlign.push(alCnt ? alSum / alCnt : 0);
+      sideSign.push(pos + neg > 0 ? Math.max(pos, neg) / (pos + neg) : 0);
       sideContrast.push(cCnt ? cSum / cCnt : 0);
+      sidePol.push(pos + neg >= 6 && Math.max(pos, neg) / (pos + neg) >= 0.72 ? (pos >= neg ? 1 : -1) : 0);
     }
 
     const avgEdge = sideMeans.reduce((a, b) => a + b, 0) / 4;
     const minEdge = Math.min(...sideMeans);
-    const edgeScore = _clamp(((avgEdge * 0.65 + minEdge * 0.35) / 28), 0, 1);
+    const edgeScore = _clamp((avgEdge * 0.65 + minEdge * 0.35) / 28, 0, 1);
     const contScore = _clamp((sideCont.reduce((a, b) => a + b, 0) / 4) * 0.65 + Math.min(...sideCont) * 0.35, 0, 1);
+    const cohScore = _clamp((sideCoh.reduce((a, b) => a + b, 0) / 4) * 0.65 + Math.min(...sideCoh) * 0.35, 0, 1);
+    const alignScore = _clamp(sideAlign.reduce((a, b) => a + b, 0) / 4, 0, 1);
+    const signScore = _clamp(sideSign.reduce((a, b) => a + b, 0) / 4, 0, 1);
+    const activePol = sidePol.filter((p) => p !== 0);
+    const polPos = activePol.filter((p) => p > 0).length;
+    const polNeg = activePol.filter((p) => p < 0).length;
+    const crossPolBonus = activePol.length >= 3 && Math.min(polPos, polNeg) === 0 ? 0.04 : 0;
     const avgContrast = sideContrast.reduce((a, b) => a + b, 0) / 4;
     const minContrast = Math.min(...sideContrast);
     const contrastScore = _clamp((avgContrast * 0.6 + minContrast * 0.4) / 72, 0, 1);
 
-    // 2. Content density inside quad (ID cards have text/photos/stripes — penalize blank table patches!)
-    let innerGrad = 0, innerHits = 0, innerN = 0;
-    for (let v = 0.2; v <= 0.8; v += 0.12) {
-      for (let u = 0.16; u <= 0.84; u += 0.12) {
+    // 2. Document Sparsity Score inside quad
+    const innerGrads = [];
+    for (let v = 0.14; v <= 0.86; v += 0.08) {
+      for (let u = 0.12; u <= 0.88; u += 0.08) {
         const topX = ord[0][0] + (ord[1][0] - ord[0][0]) * u;
         const topY = ord[0][1] + (ord[1][1] - ord[0][1]) * u;
         const botX = ord[3][0] + (ord[2][0] - ord[3][0]) * u;
         const botY = ord[3][1] + (ord[2][1] - ord[3][1]) * u;
         const px = topX + (botX - topX) * v;
         const py = topY + (botY - topY) * v;
-        const g = _samplePlaneBilinear(grad, w, h, px, py);
-        innerGrad += g;
-        if (g >= edgeThr * 0.8) innerHits++;
-        innerN++;
+        innerGrads.push(_samplePlaneBilinear(grad, w, h, px, py));
       }
     }
-    const contentDensity = innerN ? innerHits / innerN : 0;
-    const contentScore = _clamp(contentDensity * 4.5 + (innerN ? (innerGrad / innerN) / 36 : 0) * 0.35, 0, 1);
+    innerGrads.sort((a, b) => a - b);
+    const medG = innerGrads.length ? innerGrads[innerGrads.length >> 1] : 0;
+    const p90G = innerGrads.length ? innerGrads[Math.floor(innerGrads.length * 0.9)] : 0;
+    const sparsity = p90G / Math.max(0.8, medG);
+    const hasInk = _clamp(p90G / 16, 0, 1);
+    const docSparsity = _clamp((sparsity - 2.3) / 3.2, 0, 1);
+    const contentScore = hasInk * (0.25 + 0.75 * docSparsity);
 
-    // 3. CR80 aspect score + mild framing preference (penalize grabbing exact photo outer border)
+    // 3. Geometric parallelism sanity (punishes single-edge diagonal skew next to a straight opposite edge)
+    const diffTB = _edgeAngDiffDeg(ord[0], ord[1], ord[3], ord[2]);
+    const diffLR = _edgeAngDiffDeg(ord[0], ord[3], ord[1], ord[2]);
+    const cornerSkew = Math.max(...angles.map((a) => Math.abs(a - 90)));
+    // Mildly allow genuine perspective keystoning while penalizing bizarre one-sided 20° slant
+    const skewPenalty = diffTB > 9 && diffLR < 5 ? _clamp((diffTB - 7) * 0.02, 0, 0.24)
+      : diffLR > 9 && diffTB < 5 ? _clamp((diffLR - 7) * 0.02, 0, 0.24)
+      : _clamp((cornerSkew - 16) * 0.008, 0, 0.14);
+
+    // 4. CR80 aspect score + framing check (only penalize full-frame grabs, allow 1 flush edge!)
     const aspectScore = Math.exp(-Math.abs(Math.log(aspect / CR80_RATIO)) * 2.5);
     const cx = (ord[0][0] + ord[1][0] + ord[2][0] + ord[3][0]) / 4 / w;
     const cy = (ord[0][1] + ord[1][1] + ord[2][1] + ord[3][1]) / 4 / h;
     const centerScore = 1 - Math.min(1, Math.hypot(cx - 0.5, cy - 0.5) * 1.4);
-    const marginTouch = ord.filter((p) => p[0] <= 2 || p[0] >= w - 2 || p[1] <= 2 || p[1] >= h - 2).length;
-    const framePenalty = marginTouch >= 3 && frac > 0.88 ? 0.22 : (marginTouch === 4 ? 0.3 : 0);
+    const framePenalty = flushSides >= 3 || (flushSides >= 2 && frac > 0.72) ? 0.28 : 0;
 
     const score =
-      edgeScore * 0.36 +
-      contScore * 0.20 +
-      contrastScore * 0.16 +
+      edgeScore * 0.11 +
+      contScore * 0.17 +
+      cohScore * 0.20 +
+      alignScore * 0.07 +
+      signScore * 0.07 +
+      contrastScore * 0.08 +
       aspectScore * 0.14 +
-      contentScore * 0.10 +
-      centerScore * 0.04 -
-      framePenalty;
+      contentScore * 0.14 +
+      centerScore * 0.02 +
+      crossPolBonus -
+      framePenalty -
+      skewPenalty;
 
     return {
       quad: ord,
       score,
       edgeScore,
       contScore,
+      cohScore,
       contrastScore,
       contentScore,
       aspectScore,
       orientation: avgH > avgW * 1.05 ? "portrait" : "landscape",
     };
+  }
+
+  function _addParallelRepairs(candidates) {
+    // If a mask-quad has 3 clean orthogonal edges and 1 bitten/tilted edge (e.g. shadow or dark barcode
+    // chewing a corner), also propose the rectangle-completed quad aligned to the straight opposite edge!
+    const extra = [];
+    for (const c of candidates) {
+      const q = orderQuad(c.quad);
+      const diffTB = _edgeAngDiffDeg(q[0], q[1], q[3], q[2]);
+      const diffLR = _edgeAngDiffDeg(q[0], q[3], q[1], q[2]);
+      if (diffLR < 6 && diffTB > 6) {
+        // Bottom edge defines direction; build parallel top through midpoint or outer corner
+        const bx = q[2][0] - q[3][0], by = q[2][1] - q[3][1];
+        const bl = Math.hypot(bx, by);
+        if (bl > 10) {
+          const ux = bx / bl, uy = by / bl, nx = uy, ny = -ux;
+          const h0 = (q[0][0] - q[3][0]) * nx + (q[0][1] - q[3][1]) * ny;
+          const h1 = (q[1][0] - q[2][0]) * nx + (q[1][1] - q[2][1]) * ny;
+          const useH = Math.max(h0, h1);
+          extra.push({
+            quad: orderQuad([
+              [q[3][0] + nx * useH, q[3][1] + ny * useH],
+              [q[2][0] + nx * useH, q[2][1] + ny * useH],
+              q[2], q[3],
+            ]),
+            src: "mask-rect",
+          });
+          // Also try bottom-from-top in case bottom was the bitten edge
+          const hMin = Math.min(h0, h1);
+          if (hMin > 20 && Math.abs(useH - hMin) > 6) {
+            extra.push({
+              quad: orderQuad([
+                [q[3][0] + nx * hMin, q[3][1] + ny * hMin],
+                [q[2][0] + nx * hMin, q[2][1] + ny * hMin],
+                q[2], q[3],
+              ]),
+              src: "mask-rect",
+            });
+          }
+        }
+      }
+    }
+    return extra;
   }
 
   function _dedupeQuads(cands, w, h) {
@@ -1601,14 +1782,9 @@
     return out;
   }
 
-  function _detectCardQuadOnWork(rgba, w, h, hiRgba, hiW, hiH, origW, origH) {
-    const work = _buildCardWorkFromRgba(rgba, w, h);
-    const { n, L, rgba: px, bg, bgSpread } = work;
-    const candidates = [];
-
-    // Generator 1A: Otsu bright & dark connected components (with 3×3 closing to bridge text/photo gaps)
+  function _otsuOnPlane(vals, n) {
     const hist = new Uint32Array(256);
-    for (let i = 0; i < n; i++) hist[_clamp(L[i] | 0, 0, 255)]++;
+    for (let i = 0; i < n; i++) hist[_clamp(vals[i] | 0, 0, 255)]++;
     let sumAll = 0;
     for (let t = 0; t < 256; t++) sumAll += t * hist[t];
     let wB = 0, sB = 0, bestV = 0, otsu = 128;
@@ -1620,13 +1796,45 @@
       const v = wB * wF * (mB - mF) * (mB - mF);
       if (v > bestV) { bestV = v; otsu = t; }
     }
+    return otsu;
+  }
+
+  function _detectCardQuadOnWork(rgba, w, h, hiRgba, hiW, hiH, origW, origH) {
+    const work = _buildCardWorkFromRgba(rgba, w, h);
+    const { n, L, rgba: px, bg, bgSpread } = work;
+    const candidates = [];
+
+    // Generator 1A: Otsu bright & dark connected components (with 3×3 closing)
+    const otsu = _otsuOnPlane(L, n);
     for (const wantBright of [true, false]) {
       const m = new Uint8Array(n);
       for (let i = 0; i < n; i++) m[i] = (L[i] >= otsu) === wantBright ? 1 : 0;
       _extractMaskQuads(_closeMask3x3(m, w, h), w, h, candidates);
     }
 
-    // Generator 1B: Adaptive border-color-distance masks (handles colored cards & wood/desk/cloth backgrounds)
+    // Generator 1B: Color-opponency (B-R) & low-saturation masks!
+    const satPlane = new Float32Array(n);
+    const oppBR = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const j = i * 4, r = px[j], g = px[j + 1], b2 = px[j + 2];
+      const mx = Math.max(r, g, b2), mn = Math.min(r, g, b2);
+      satPlane[i] = mx ? ((mx - mn) / mx) * 255 : 0;
+      oppBR[i] = _clamp(128 + (b2 - r) * 0.85, 0, 255);
+    }
+    const satOtsu = _otsuOnPlane(satPlane, n);
+    {
+      const m = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (satPlane[i] <= satOtsu) m[i] = 1;
+      _extractMaskQuads(_closeMask3x3(m, w, h), w, h, candidates);
+    }
+    const brOtsu = _otsuOnPlane(oppBR, n);
+    for (const wantHigh of [true, false]) {
+      const m = new Uint8Array(n);
+      for (let i = 0; i < n; i++) m[i] = (oppBR[i] >= brOtsu) === wantHigh ? 1 : 0;
+      _extractMaskQuads(_closeMask3x3(m, w, h), w, h, candidates);
+    }
+
+    // Generator 1C: Adaptive border-color-distance masks
     const distMap = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const j = i * 4;
@@ -1640,17 +1848,20 @@
       _extractMaskQuads(_closeMask3x3(m, w, h), w, h, candidates);
     }
 
-    // Generator 1C: Glossy/bright low-saturation PVC card mask (Aadhaar/PAN/white cards on warm/dark desks)
+    // Generator 1D: Glossy/bright low-saturation PVC card mask
     const brightMask = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const j = i * 4, r = px[j], g = px[j + 1], b2 = px[j + 2];
-      const mx = Math.max(r, g, b2), mn = Math.min(r, g, b2);
-      const sat = mx ? ((mx - mn) / mx) * 255 : 0;
-      if (mx >= 172 && sat < 95) brightMask[i] = 1;
+      const mx = Math.max(r, g, b2);
+      if (mx >= 172 && satPlane[i] < 95) brightMask[i] = 1;
     }
     _extractMaskQuads(_closeMask3x3(brightMask, w, h), w, h, candidates);
 
-    // Generator 2: Multi-channel Hough line quad finder (works even on busy/textured or white-on-white surfaces)
+    // Repair any mask-quad whose single edge got bitten by a dark barcode/shadow
+    const repairs = _addParallelRepairs(candidates);
+    for (const rp of repairs) candidates.push(rp);
+
+    // Generator 2: Structure-tensor-filtered Hough line quad finder
     const houghCands = _findHoughCardQuads(work);
     for (const hc of houghCands) candidates.push(hc);
 
@@ -1662,7 +1873,7 @@
     }
     if (!scored.length) return null;
     scored.sort((a, b) => b.score - a.score);
-    const top = _dedupeQuads(scored, w, h).slice(0, 5);
+    const top = _dedupeQuads(scored, w, h).slice(0, 8);
 
     // 2-pass sub-pixel TLS line-intersection refinement on the higher-res work image
     const hiWork = (hiRgba && hiW && hiH) ? _buildCardWorkFromRgba(hiRgba, hiW, hiH) : work;
@@ -1670,9 +1881,17 @@
     let best = null;
     for (const cand of top) {
       const scaledQ = cand.quad.map(([x, y]) => [x * sx, y * sy]);
+      const s0 = _scoreCardQuad(hiWork, scaledQ);
       const p1 = _refineQuadToEdges(hiWork, scaledQ, 0.085, Math.round(Math.max(hiWork.w, hiWork.h) * 0.065));
+      const s1 = _scoreCardQuad(hiWork, p1);
       const p2 = _refineQuadToEdges(hiWork, p1, 0.036, Math.round(Math.max(hiWork.w, hiWork.h) * 0.025));
-      const finalScore = _scoreCardQuad(hiWork, p2);
+      const s2 = _scoreCardQuad(hiWork, p2);
+      // Prefer refined quad (p2/p1) whenever it stays within 0.055 of coarse s0 (so bitten masks
+      // expand cleanly to the true outer border while wild laminate/shadow twists are still rejected!)
+      let finalScore = s2 || s1 || s0;
+      if (s0 && finalScore && finalScore !== s0 && finalScore.score < s0.score - 0.055) {
+        finalScore = s1 && s1.score >= s0.score - 0.055 ? s1 : s0;
+      }
       if (!finalScore) continue;
       if (!best || finalScore.score > best.score) {
         best = { ...finalScore, method: cand.method };
