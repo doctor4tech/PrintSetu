@@ -504,7 +504,7 @@
       applyShopAvatars();
 
       // Role-based UI scoping (Owner & Business Manager see everything; Counter staff see Queue/Tools/QR/Updates)
-      document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((btn) => {
+      document.querySelectorAll("#shop-home .feat-btn[data-open]").forEach((btn) => {
         const key = btn.dataset.open;
         if (RESTRICTED_STAFF_TABS.has(key)) {
           btn.classList.toggle("hidden", !isOwnerOrManager() && !(key === "billing" && currentRole() === "ACCOUNTANT"));
@@ -1450,7 +1450,7 @@
         tools: ["print_tools_doc", "print_tools_id", "print_tools_pp", "print_tools_tpl", "print_tools_pdf"],
       };
       for (const [openKey, reqKeys] of Object.entries(tileMap)) {
-        const btn = document.querySelector(`#shop-feat-grid .feat-btn[data-open="${openKey}"]`);
+        const btn = document.querySelector(`#shop-home .feat-btn[data-open="${openKey}"]`);
         if (!btn) continue;
         const allowedCnt = reqKeys.filter(hasFeature).length;
         const unlocked = allowedCnt > 0;
@@ -2478,7 +2478,7 @@
       openShopFeature("settings");
       setTimeout(() => $("s-printer-routing-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
     };
-    document.querySelectorAll("#shop-feat-grid .feat-btn").forEach((b) => {
+    document.querySelectorAll("#shop-home .feat-btn[data-open]").forEach((b) => {
       b.onclick = () => openShopFeature(b.dataset.open);
     });
 

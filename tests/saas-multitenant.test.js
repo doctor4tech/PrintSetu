@@ -542,6 +542,7 @@ test("Counter and Reports page enforces branch RBAC, aggregates IST sales/pages/
 
   // Shop Portal UI & export safety
   assert.match(shop, /data-open="reports"/);
+  assert.match(shop, /querySelectorAll\("#shop-home \.feat-btn\[data-open\]"\)/);
   assert.match(shop, /id="tab-reports"/);
   assert.match(shop, /id="br-open-reports"/);
   assert.match(shop, /id="rep-presets"/);
